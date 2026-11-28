@@ -33,21 +33,27 @@ function Get-WorkspacePlan([string]$Config, [string]$Profile = 'local') {
     $python = if ($settings['python']) { Resolve-WorkspacePath $base $settings['python'] } else { Join-Path $state '.venv/Scripts/python.exe' }
     $plugins = @()
     $ids = @{}
-    $pluginPaths = @()
-    if ($settings['plugins']) { $pluginPaths += $settings['plugins'] }
+    $pluginEntries = @()
+    if ($settings['plugins']) {
+        $pluginEntries += @($settings['plugins'] | ForEach-Object { [pscustomobject]@{ Path = $_; Mirror = $false } })
+    }
     $sourcePlugins = Join-Path $backendRoot 'plugins-src'
     if (Test-Path -LiteralPath $sourcePlugins -PathType Container) {
-        $pluginPaths += @(Get-ChildItem -LiteralPath $sourcePlugins -Directory | Sort-Object Name | Where-Object {
+        $pluginEntries += @(Get-ChildItem -LiteralPath $sourcePlugins -Directory | Sort-Object Name | Where-Object {
             Test-Path -LiteralPath (Join-Path $_.FullName 'plugin.json') -PathType Leaf
-        } | ForEach-Object { $_.FullName })
+        } | ForEach-Object { [pscustomobject]@{ Path = $_.FullName; Mirror = $true } })
     }
-    foreach ($path in $pluginPaths) {
-        $root = Resolve-WorkspacePath $base $path
+    foreach ($entry in $pluginEntries) {
+        $root = Resolve-WorkspacePath $base $entry.Path
         $manifestPath = Join-Path $root 'plugin.json'
         $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json -AsHashtable
         if ($manifest.id -notmatch '^[a-z0-9][a-z0-9_-]*$') { throw "Invalid plugin id in $manifestPath" }
         if ($ids.ContainsKey($manifest.id)) {
             if ($ids[$manifest.id] -eq $root) { continue }
+            if ($entry.Mirror) {
+                Write-Verbose "plugins-src mirror '$($manifest.id)' skipped: workspace plugins[] entry wins"
+                continue
+            }
             throw "Duplicate plugin id: $($manifest.id)"
         }
         $ids[$manifest.id] = $root
