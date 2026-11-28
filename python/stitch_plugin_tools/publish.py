@@ -381,14 +381,47 @@ def dev_install(package_dir: Path, *, link: bool = False) -> Path:
     return dest
 
 
-# Canonical ids resolve via pack_provider's <slug>-autoreg rule.
-_PUBLISH_ALL_PROVIDERS = (
-    "kiro", "kiro_v2", "windsurf", "trae", "fireworks", "qoder", "v0_app",
-    "dahl", "vani", "abliteration", "codebuff", "notion", "kauz", "intern",
-    "apodex", "moda", "outlook", "logicc", "tokenharbor", "remalt", "grok",
-    "mlh", "jev", "octopusx", "type", "leonardo", "newapi_panels", "beatapi",
-    "wispbyte", "gname_eucc",
-)
+def publishable_providers(repo_root: Path | None = None) -> tuple[str, ...]:
+    """Provider package dir names eligible for publish.
+
+    A ``providers/<id>/plugin.json`` is publishable when ``kind == "provider"``
+    and ``distribution.channel`` is not ``"none"`` (absent → publishable;
+    ``"none"`` withholds the artifact deliberately).  This is the single
+    source for every publish list — the farm matrix, ``publish-all``, and the
+    canonical-parity gate all derive from it, so the lists cannot drift.
+    """
+    import json
+
+    root = (
+        repo_root or Path(__file__).resolve().parents[2]
+    ) / "python" / "autoreg" / "providers"
+    ids: list[str] = []
+    if not root.is_dir():
+        return ()
+    for entry in sorted(root.iterdir()):
+        manifest_path = entry / "plugin.json"
+        if (
+            not entry.is_dir()
+            or entry.name.startswith((".", "_"))
+            or not manifest_path.is_file()
+        ):
+            continue
+        try:
+            raw = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            continue
+        if raw.get("kind") != "provider":
+            continue
+        dist = raw.get("distribution")
+        if isinstance(dist, dict) and dist.get("channel") == "none":
+            continue
+        ids.append(entry.name)
+    return tuple(ids)
+
+
+# Canonical ids resolve via pack_provider's <slug>-autoreg rule.  Derived from
+# the manifests — do not hand-edit (see publishable_providers).
+_PUBLISH_ALL_PROVIDERS = publishable_providers()
 
 # Official publish set only: plugins-src dirs may hold WIP service plugins
 # (stitch-quickwork, stitch-ramp) that are not released through publish-all yet.

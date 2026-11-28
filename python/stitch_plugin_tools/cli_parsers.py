@@ -31,6 +31,7 @@ from stitch_plugin_tools.cli_commands_package import (
     _cmd_pack_service,
     _cmd_publish,
     _cmd_publish_all,
+    _cmd_publishable_providers,
     _cmd_run,
     _cmd_sign,
     _cmd_sync_template,
@@ -313,6 +314,15 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
     )
     p_pack_provider.set_defaults(func=_hub_only(_cmd_pack_provider))
+
+    p_publishable = sub.add_parser(
+        "publishable-providers",
+        help=(
+            "emit the provider publish matrix as JSON (scans "
+            "providers/*/plugin.json; distribution.channel=='none' withholds)"
+        ),
+    )
+    p_publishable.set_defaults(func=_hub_only(_cmd_publishable_providers))
 
     p_new = sub.add_parser(
         "new",

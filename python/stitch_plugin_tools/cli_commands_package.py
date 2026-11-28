@@ -368,6 +368,20 @@ def _cmd_pack_provider(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_publishable_providers(args: argparse.Namespace) -> int:
+    """Emit the provider publish matrix as JSON on stdout.
+
+    The farm's prepare job consumes this directly (``fromJSON``), so the
+    workflow matrix can never drift from the manifests again.
+    """
+    import json
+
+    from stitch_plugin_tools.publish import publishable_providers
+
+    print(json.dumps({"provider": list(publishable_providers())}))
+    return 0
+
+
 # ── new ───────────────────────────────────────────────────────────────────
 
 
