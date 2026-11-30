@@ -75,7 +75,7 @@ export function RotationStrategySelector({
         </p>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 min-[700px]:grid-cols-4">
+      <div className="grid grid-cols-2 gap-1.5 min-[1100px]:grid-cols-4">
         {strategies.map(strategy => {
           const Icon = strategy.icon;
           const isSelected = value === strategy.id;
@@ -101,7 +101,7 @@ export function RotationStrategySelector({
                   <div className="mb-0.5 text-xs font-medium text-white">
                     {t(strategy.title)}
                   </div>
-                  <div className="text-[10px] leading-4 text-slate-500 min-[700px]:sr-only">
+                  <div className="text-[10px] leading-4 text-slate-500 min-[1100px]:sr-only">
                     {t(strategy.description)}
                   </div>
                 </div>

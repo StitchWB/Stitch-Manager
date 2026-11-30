@@ -466,11 +466,11 @@ export default function Codes() {
                           key={String(code.id)}
                           className="border-b border-white/[0.03] last:border-0 hover:bg-white/[0.02] transition-colors"
                         >
-                          <TableCell className="px-5 py-3 text-slate-400 font-mono text-xs">
+                          <TableCell className="px-5 py-3 text-slate-400 font-mono text-xs max-w-[140px] truncate" title={String(code.id)}>
                             {code.id}
                           </TableCell>
-                          <TableCell className="px-5 py-3">
-                            <span className="text-slate-200 font-mono text-xs">
+                          <TableCell className="px-5 py-3 max-w-[200px]">
+                            <span className="block truncate text-slate-200 font-mono text-xs" title={code.code_hash_prefix}>
                               {code.code_hash_prefix}
                             </span>
                           </TableCell>

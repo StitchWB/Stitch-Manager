@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
+import { toast } from 'sonner';
 import { getSettings, updateSettings, getRegistrationStatus } from '@/lib/backend';
+import { t } from '@/lib/i18n';
 import { useRegistrationStore } from '../../../stores/registration';
 import { useAccountsStore } from '../../../stores/accounts';
 import { RegistrationStatus, SettingsData } from '../../../types/generated';
@@ -101,13 +103,17 @@ export function useAutomationTab() {
   }, [loadSettings]);
 
   const handleRegUpdate = async (updates: Partial<AutomationConfig>) => {
+    const prevConfig = regConfig;
     const newConfig = { ...regConfig, ...updates };
     setRegConfig(newConfig);
     try {
       await updateSettings(newConfig as Partial<SettingsData>);
       addLog({ level: 'info', message: 'Настройки автоматизации обновлены' });
     } catch (error) {
-      console.error(error);
+      // Roll back the optimistic update — otherwise the UI shows a value the
+      // backend never persisted.
+      setRegConfig(prevConfig);
+      toast.error(error instanceof Error ? error.message : t('common.error'));
     }
   };
 

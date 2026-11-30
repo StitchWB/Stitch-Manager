@@ -65,6 +65,17 @@ export const common: CommonTranslations = {
     star: "Star",
     start: "Start",
     status: "Status",
+    statuses: {
+      active: "Active",
+      inactive: "Inactive",
+      error: "Error",
+      warning: "Warning",
+      success: "Success",
+      pending: "Pending",
+      info: "Info",
+      idle: "Idle"
+    },
+    secondsUnit: "sec",
     stop: "Stop",
     success: "Success",
     versionPrefix: "Version Prefix",

@@ -63,6 +63,17 @@ export interface CommonTranslations {
     star: string;
     start: string;
     status: string;
+    statuses: {
+      active: string;
+      inactive: string;
+      error: string;
+      warning: string;
+      success: string;
+      pending: string;
+      info: string;
+      idle: string;
+    };
+    secondsUnit: string;
     stop: string;
     success: string;
     versionPrefix: string;

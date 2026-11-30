@@ -348,7 +348,7 @@ export default function Users() {
                                   ? <ShieldCheck className="w-3.5 h-3.5" />
                                   : <UserIcon className="w-3.5 h-3.5" />}
                               </div>
-                              <span className="text-slate-200 font-medium">{u.username}</span>
+                              <span className="text-slate-200 font-medium truncate max-w-[220px]" title={u.username}>{u.username}</span>
                               {isCurrentUser && (
                                 // eslint-disable-next-line i18next/no-literal-string -- short parenthetical marker for the current user; no existing locale key
                                 <span className="text-[10px] text-slate-500 uppercase tracking-wider">

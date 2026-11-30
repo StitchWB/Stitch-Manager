@@ -82,8 +82,12 @@ export function FleetRow({
       data-testid={`fleet-row-${row.providerId}`}
       onClick={() => onOpenAccounts(row.providerId)}
       tabIndex={0}
+      role="button"
       onKeyDown={event => {
-        if (event.key === 'Enter') onOpenAccounts(row.providerId);
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpenAccounts(row.providerId);
+        }
       }}
       className={cn(
         compact ? FLEET_ROW_COMPACT : FLEET_ROW,

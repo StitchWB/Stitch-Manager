@@ -147,6 +147,7 @@ export interface AccountsTranslations {
     deleteProfile: string;
     email: string;
     entityAccounts: string;
+    entityAccountsShort: string;
     entityBrowserProfiles: string;
     entityProfiles: string;
     errorsLabel: string;

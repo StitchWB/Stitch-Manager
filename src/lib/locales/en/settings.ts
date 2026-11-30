@@ -177,6 +177,7 @@ export const settings: SettingsTranslations = {
       light: "Light",
       dark: "Dark",
       system: "System",
+      themeUnavailable: "Not available yet — the app is dark-theme only",
       scale: "Scale",
       scaleLarge: "Large (130%)",
       scaleReset: "Reset (100%)",

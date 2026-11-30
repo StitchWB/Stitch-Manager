@@ -203,7 +203,7 @@ export function SheetsExplorerPanel({
                 {filteredRows.slice(0, 20).map((row, index) =>
               <TableRow key={row.rowId ?? `${selectedSheet.id}-${index}`}>
                     {previewColumns.map((col) =>
-                <TableCell key={col.label}>
+                <TableCell key={col.label} className="max-w-[220px] truncate" title={resolvePreviewValue(row, col.keys)}>
                         {resolvePreviewValue(row, col.keys) ||
                   <span className="text-slate-500">—</span>
                   }

@@ -26,7 +26,7 @@ export function AccountsEntityTabs({
         label={
           <span className="flex items-center gap-1.5">
             <span className="hidden sm:inline">{t('accounts.entityAccounts')}</span>
-            <span className="sm:hidden">{t('accounts.entityAccounts').slice(0, 3)}</span>
+            <span className="sm:hidden">{t('accounts.entityAccountsShort')}</span>
             <span className="text-[10px] text-slate-400 font-normal">{accountsCount}</span>
           </span>
         }

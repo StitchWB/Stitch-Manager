@@ -349,7 +349,7 @@ export function AccountsToolbar({
 
             {/* Filters - fills remaining space */}
             {isProfilesList ? (
-              <div className="flex items-center gap-3 w-[60%]">
+              <div className="flex items-center gap-3 w-[60%] overflow-x-auto">
                 <FilterDropdown
                   value={profileListFilter}
                   onChange={value =>

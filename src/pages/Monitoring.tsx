@@ -365,7 +365,7 @@ function ServicePluginsSection({ hosts }: { hosts: PluginHostHealth[] | null }) 
             <TableBody>
               {hosts.map(h => (
                 <TableRow key={h.plugin_id} className="border-b border-white/[0.03] last:border-0 hover:bg-white/[0.02] transition-colors">
-                  <TableCell className="px-5 py-3 text-slate-200 font-mono text-xs">
+                  <TableCell className="px-5 py-3 text-slate-200 font-mono text-xs max-w-[240px] truncate" title={h.plugin_id}>
                     {h.plugin_id}
                     {h.last_error && (
                       <p className="text-red-400/80 text-xs mt-0.5 font-sans truncate max-w-[400px]" title={h.last_error}>{h.last_error}</p>

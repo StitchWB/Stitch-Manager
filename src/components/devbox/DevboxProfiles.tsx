@@ -1057,7 +1057,7 @@ export function DevboxProfiles({
                         title={line}
                         data-testid="devbox-profile-error-project_dir"
                       >
-                        {profileErrorTitle(line) ?? <span className="font-mono">{line}</span>}
+                        {profileErrorTitle(line) ?? <span className="font-mono break-all">{line}</span>}
                       </span>
                     ))}
                     <span className="mt-2 flex items-center gap-1 text-2xs uppercase tracking-wider text-slate-400">
@@ -1283,7 +1283,7 @@ export function DevboxProfiles({
                   </span>
                   {generalErrors.map((line, i) => (
                     <span key={i} className="text-2xs text-red-300" title={line}>
-                      {profileErrorTitle(line) ?? <span className="font-mono">{line}</span>}
+                      {profileErrorTitle(line) ?? <span className="font-mono break-all">{line}</span>}
                     </span>
                   ))}
                 </div>

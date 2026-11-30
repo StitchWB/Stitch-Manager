@@ -5,7 +5,8 @@ import { useUIState } from '../../hooks/useUIState';
 import { t } from '../../lib/i18n';
 import { cn, formatDateTime } from '../../lib/utils';
 import { copyToClipboard as copyTextToClipboard } from '@/lib/backend/modules/utils';
-import { Badge, Button } from '@/components/ui';
+import { Badge, Button, Modal } from '@/components/ui';
+import { useMediaQuery } from '@/hooks/useMediaQuery';
 
 const DEFAULT_DETAILS_PANE_WIDTH = 360;
 
@@ -21,6 +22,7 @@ export function LogDetailsPane({ onCopyMessage }: LogDetailsPaneProps) {
     setLogsSelectedLogId,
   } = useUIPreferencesStore();
   const [isResizingPane, setIsResizingPane] = useUIState('logs-resizing-pane', false, 'session');
+  const isXl = useMediaQuery('(min-width: 1280px)');
 
   const errorLogs = useMemo(
     () => logs.filter(log => log.level === 'error' || log.level === 'warn'),
@@ -80,6 +82,116 @@ export function LogDetailsPane({ onCopyMessage }: LogDetailsPaneProps) {
     [errorLogIds, selectedErrorIndex, setLogsSelectedLogId]
   );
 
+  const detailsBody = !selectedLog ? (
+    <div className="text-sm text-slate-500">{t('logs.selectLogHint')}</div>
+  ) : (
+    <>
+      <div className="flex items-center justify-between gap-2">
+        <div className="text-[11px] text-slate-500">{t('logs.errorNavigation')}</div>
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" size="sm">
+            {errorLogIds.length === 0
+              ? `${t('logs.error')} 0/0`
+              : `${t('logs.error')} ${selectedErrorIndex >= 0 ? selectedErrorIndex + 1 : 1}/${errorLogIds.length}`}
+          </Badge>
+          <Button size="xs" variant="ghost" onClick={() => jumpToError('prev')}>
+            {t('logs.prevError')}
+          </Button>
+          <Button size="xs" variant="ghost" onClick={() => jumpToError('next')}>
+            {t('logs.nextError')}
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <Badge
+          variant={
+            selectedLog.level === 'error'
+              ? 'danger'
+              : selectedLog.level === 'warn'
+                ? 'warning'
+                : 'info'
+          }
+          size="sm"
+        >
+          {selectedLog.level}
+        </Badge>
+        <span className="text-xs text-slate-400">
+          {formatDateTime(selectedLog.timestamp)}
+        </span>
+      </div>
+
+      <div className="text-xs text-slate-400">{t('logs.sourceLabel')}</div>
+      <div className="text-sm text-slate-200">{selectedLog.source}</div>
+
+      <div className="text-xs text-slate-400">{t('logs.channelLabel')}</div>
+      <div className="text-sm text-slate-200">{selectedLog.channel || 'app'}</div>
+
+      {selectedLog.correlationId ? (
+        <>
+          <div className="text-xs text-slate-400">{t('logs.correlationIdLabel')}</div>
+          <div className="text-[11px] font-mono text-slate-300 break-all">
+            {selectedLog.correlationId}
+          </div>
+        </>
+      ) : null}
+
+      {selectedLog.sessionId ? (
+        <>
+          <div className="text-xs text-slate-400">{t('logs.sessionIdLabel')}</div>
+          <div className="text-[11px] font-mono text-slate-300 break-all">
+            {selectedLog.sessionId}
+          </div>
+        </>
+      ) : null}
+
+      <div className="text-xs text-slate-400">{t('logs.messageLabel')}</div>
+      <div className="text-sm text-slate-200 whitespace-pre-wrap break-words">
+        {selectedLog.message}
+      </div>
+
+      {selectedLog.context ? (
+        <>
+          <div className="text-xs text-slate-400">{t('logs.contextLabel')}</div>
+          <pre className="text-[11px] font-mono text-slate-300 bg-black/30 border border-white/10 rounded-md p-2 overflow-auto max-h-56">
+            {JSON.stringify(selectedLog.context, null, 2)}
+          </pre>
+        </>
+      ) : null}
+
+      {selectedLog.details ? (
+        <>
+          <div className="text-xs text-slate-400">{t('logs.detailsPanel')}</div>
+          <pre className="text-[11px] font-mono text-slate-300 bg-black/30 border border-white/10 rounded-md p-2 overflow-auto max-h-56">
+            {JSON.stringify(selectedLog.details, null, 2)}
+          </pre>
+        </>
+      ) : null}
+
+      <div className="flex gap-2 pt-2 border-t border-white/10">
+        <Button
+          size="xs"
+          variant="secondary"
+          onClick={() => {
+            void onCopyMessage(selectedLog.message, selectedLog.id);
+          }}
+        >
+          {t('logs.copyMessage')}
+        </Button>
+        <Button
+          size="xs"
+          variant="secondary"
+          onClick={() => {
+            const payload = JSON.stringify(selectedLog, null, 2);
+            void copyTextToClipboard({ text: payload });
+          }}
+        >
+          {t('logs.copyJson')}
+        </Button>
+      </div>
+    </>
+  );
+
   return (
     <>
       <div
@@ -97,116 +209,18 @@ export function LogDetailsPane({ onCopyMessage }: LogDetailsPaneProps) {
         style={{ width: `${detailsPaneWidth}px` }}
       >
         <div className="text-xs uppercase tracking-wider text-slate-500">{t('logs.detailsPanel')}</div>
-        {!selectedLog ? (
-          <div className="text-sm text-slate-500">{t('logs.selectLogHint')}</div>
-        ) : (
-          <>
-            <div className="flex items-center justify-between gap-2">
-              <div className="text-[11px] text-slate-500">{t('logs.errorNavigation')}</div>
-              <div className="flex items-center gap-2">
-                <Badge variant="outline" size="sm">
-                  {errorLogIds.length === 0
-                    ? `${t('logs.error')} 0/0`
-                    : `${t('logs.error')} ${selectedErrorIndex >= 0 ? selectedErrorIndex + 1 : 1}/${errorLogIds.length}`}
-                </Badge>
-                <Button size="xs" variant="ghost" onClick={() => jumpToError('prev')}>
-                  {t('logs.prevError')}
-                </Button>
-                <Button size="xs" variant="ghost" onClick={() => jumpToError('next')}>
-                  {t('logs.nextError')}
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Badge
-                variant={
-                  selectedLog.level === 'error'
-                    ? 'danger'
-                    : selectedLog.level === 'warn'
-                      ? 'warning'
-                      : 'info'
-                }
-                size="sm"
-              >
-                {selectedLog.level}
-              </Badge>
-              <span className="text-xs text-slate-400">
-                {formatDateTime(selectedLog.timestamp)}
-              </span>
-            </div>
-
-            <div className="text-xs text-slate-400">{t('logs.sourceLabel')}</div>
-            <div className="text-sm text-slate-200">{selectedLog.source}</div>
-
-            <div className="text-xs text-slate-400">{t('logs.channelLabel')}</div>
-            <div className="text-sm text-slate-200">{selectedLog.channel || 'app'}</div>
-
-            {selectedLog.correlationId ? (
-              <>
-                <div className="text-xs text-slate-400">{t('logs.correlationIdLabel')}</div>
-                <div className="text-[11px] font-mono text-slate-300 break-all">
-                  {selectedLog.correlationId}
-                </div>
-              </>
-            ) : null}
-
-            {selectedLog.sessionId ? (
-              <>
-                <div className="text-xs text-slate-400">{t('logs.sessionIdLabel')}</div>
-                <div className="text-[11px] font-mono text-slate-300 break-all">
-                  {selectedLog.sessionId}
-                </div>
-              </>
-            ) : null}
-
-            <div className="text-xs text-slate-400">{t('logs.messageLabel')}</div>
-            <div className="text-sm text-slate-200 whitespace-pre-wrap break-words">
-              {selectedLog.message}
-            </div>
-
-            {selectedLog.context ? (
-              <>
-                <div className="text-xs text-slate-400">{t('logs.contextLabel')}</div>
-                <pre className="text-[11px] font-mono text-slate-300 bg-black/30 border border-white/10 rounded-md p-2 overflow-auto max-h-56">
-                  {JSON.stringify(selectedLog.context, null, 2)}
-                </pre>
-              </>
-            ) : null}
-
-            {selectedLog.details ? (
-              <>
-                <div className="text-xs text-slate-400">{t('logs.detailsPanel')}</div>
-                <pre className="text-[11px] font-mono text-slate-300 bg-black/30 border border-white/10 rounded-md p-2 overflow-auto max-h-56">
-                  {JSON.stringify(selectedLog.details, null, 2)}
-                </pre>
-              </>
-            ) : null}
-
-            <div className="flex gap-2 pt-2 border-t border-white/10">
-              <Button
-                size="xs"
-                variant="secondary"
-                onClick={() => {
-                  void onCopyMessage(selectedLog.message, selectedLog.id);
-                }}
-              >
-                {t('logs.copyMessage')}
-              </Button>
-              <Button
-                size="xs"
-                variant="secondary"
-                onClick={() => {
-                  const payload = JSON.stringify(selectedLog, null, 2);
-                  void copyTextToClipboard({ text: payload });
-                }}
-              >
-                {t('logs.copyJson')}
-              </Button>
-            </div>
-          </>
-        )}
+        {detailsBody}
       </aside>
+      {/* Below xl the side pane is hidden — the details surface as a modal
+          so selecting a log still does something visible. */}
+      <Modal
+        isOpen={!isXl && Boolean(selectedLog)}
+        onClose={() => setLogsSelectedLogId(null)}
+        title={t('logs.detailsPanel')}
+        size="md"
+      >
+        <div className="flex flex-col gap-3">{detailsBody}</div>
+      </Modal>
     </>
   );
 }

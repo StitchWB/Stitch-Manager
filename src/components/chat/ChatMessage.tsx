@@ -66,7 +66,7 @@ function parseMarkdown(text: string): React.ReactNode[] {
         inlineElements.push(
           <code
             key={`code-${inlineKey++}`}
-            className="px-1.5 py-0.5 bg-vsc-input rounded text-vsc-green font-mono text-xs"
+            className="px-1.5 py-0.5 bg-vsc-input rounded text-vsc-green font-mono text-xs break-all"
           >
             {part.slice(1, -1)}
           </code>

@@ -114,6 +114,14 @@ export const AccountQuotaCell = React.memo(function AccountQuotaCell({
       )}
       onClick={canRefresh && !isBusy && !hasQuota ? handleRefreshQuota : undefined}
       onDoubleClick={canRefresh && !isChecking && hasQuota ? handleDoubleClick : undefined}
+      tabIndex={canRefresh ? 0 : undefined}
+      role={canRefresh ? 'button' : undefined}
+      onKeyDown={canRefresh ? (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleRefreshQuota();
+        }
+      } : undefined}
       title={checkError ? `Error: ${checkError}` : canRefresh ? !hasQuota ? t('accounts.quotaNoDataTooltip') : 'Double-click to refresh quota' : undefined}>
 
       {isBusy ?

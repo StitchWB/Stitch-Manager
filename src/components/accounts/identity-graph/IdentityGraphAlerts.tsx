@@ -10,8 +10,8 @@ export function IdentityGraphAlerts({ schemaIssues, invalidRows }: IdentityGraph
     <>
       {schemaIssues.length > 0 ?
       <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-amber-200">{t("accounts.identity_graph_alerts.schema_issues")}
-          {schemaIssues.length})
+          <div className="text-xs font-semibold uppercase tracking-wider text-amber-200">
+            {t("accounts.identity_graph_alerts.schema_issues")} ({schemaIssues.length})
           </div>
           <div className="mt-2 space-y-1">
             {schemaIssues.slice(0, 6).map((issue, idx) =>
@@ -25,8 +25,8 @@ export function IdentityGraphAlerts({ schemaIssues, invalidRows }: IdentityGraph
 
       {invalidRows.length > 0 ?
       <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-rose-200">{t("accounts.identity_graph_alerts.invalid_rows")}
-          {invalidRows.length})
+          <div className="text-xs font-semibold uppercase tracking-wider text-rose-200">
+            {t("accounts.identity_graph_alerts.invalid_rows")} ({invalidRows.length})
           </div>
           <div className="mt-2 space-y-1">
             {invalidRows.slice(0, 6).map((row) =>

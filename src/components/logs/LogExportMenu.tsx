@@ -5,6 +5,7 @@ import { useRegistrationStore } from '../../stores/registration';
 import { useUIPreferencesStore } from '../../stores/uiPreferences';
 import { t } from '../../lib/i18n';
 import { Badge, Button, ConfirmActionButton } from '@/components/ui';
+import { toast } from 'sonner';
 
 export function LogExportMenu() {
   const { logVerbosity } = useRegistrationStore();
@@ -20,7 +21,7 @@ export function LogExportMenu() {
       await clearLogs();
       setLogsSelectedLogId(null);
     } catch (err) {
-      console.error('Failed to clear logs:', err);
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     }
   }, [clearLogs, setLogsSelectedLogId]);
 
@@ -35,7 +36,7 @@ export function LogExportMenu() {
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('Failed to export logs:', err);
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     }
   }, [exportLogs]);
 

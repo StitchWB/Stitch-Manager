@@ -175,6 +175,7 @@ export interface SettingsTranslations {
       light: string;
       dark: string;
       system: string;
+      themeUnavailable: string;
       scale: string;
       scaleLarge: string;
       scaleReset: string;

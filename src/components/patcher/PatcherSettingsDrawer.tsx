@@ -42,6 +42,7 @@ import { applyPreset } from '../../types/kiro-patch';
 import type { Account } from '../../types/generated';
 import type { SettingsData } from '../../types/generated';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
+import { useOverlayChrome } from '../../hooks/useOverlayChrome';
 import {
   Button,
   ButtonBase,
@@ -81,6 +82,7 @@ export default function PatcherSettingsDrawer({
   const [showBindDialog, setShowBindDialog] = useState(false);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('');
   const [customMachineId, setCustomMachineId] = useState<string>('');
+  const [isBinding, setIsBinding] = useState(false);
 
   const { copy } = useCopyToClipboard();
   
@@ -166,21 +168,29 @@ export default function PatcherSettingsDrawer({
     }
   };
 
+  const closeBindDialog = useCallback(() => {
+    setShowBindDialog(false);
+    setSelectedAccountId('');
+    setCustomMachineId('');
+  }, []);
+
   const handleBindAccount = async () => {
     if (!selectedAccountId || !customMachineId) {
       toast.error(t('kiroPatch.bindError'));
       return;
     }
+    if (isBinding) return;
+    setIsBinding(true);
     try {
       await bindMachineIdToAccount(selectedAccountId, customMachineId);
       await loadData();
-      setShowBindDialog(false);
-      setSelectedAccountId('');
-      setCustomMachineId('');
+      closeBindDialog();
       toast.success(t('kiroPatch.bindSuccess'));
     } catch (error) {
       toast.error(t('kiroPatch.bindError'));
       console.error(error);
+    } finally {
+      setIsBinding(false);
     }
   };
 
@@ -195,6 +205,11 @@ export default function PatcherSettingsDrawer({
     }
   };
 
+  // Nested bind dialog owns Escape while it's open — closing it shouldn't
+  // dismiss the whole drawer underneath.
+  const drawerRef = useOverlayChrome(isOpen, onClose, { closeOnEscape: !showBindDialog });
+  const bindDialogRef = useOverlayChrome(showBindDialog, closeBindDialog);
+
   if (!isOpen) return null;
 
   return createPortal(
@@ -206,7 +221,12 @@ export default function PatcherSettingsDrawer({
         onClick={onClose}
       />
 
-      <div className="fixed right-0 top-0 bottom-0 w-[580px] max-w-full bg-vsc-bg border-l border-white/5 z-modal flex flex-col shadow-2xl animate-in slide-in-from-right duration-300">
+      <div
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        className="fixed right-0 top-0 bottom-0 w-[580px] max-w-full bg-vsc-bg border-l border-white/5 z-modal flex flex-col shadow-2xl animate-in slide-in-from-right duration-300"
+      >
         {/* Header */}
         <div className="shrink-0 p-6 flex items-center justify-between bg-white/[0.02] border-b border-white/5">
           <div className="flex items-center gap-4">
@@ -757,8 +777,17 @@ export default function PatcherSettingsDrawer({
 
       {/* Bind Account Dialog */}
       {showBindDialog && (
-        <div className="fixed inset-0 bg-void-base/80 backdrop-blur-md flex items-center justify-center z-modal p-4">
-          <div className="bg-vsc-panel border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200">
+        <div
+          className="fixed inset-0 bg-void-base/80 backdrop-blur-md flex items-center justify-center z-modal p-4"
+          onClick={closeBindDialog}
+        >
+          <div
+            ref={bindDialogRef}
+            role="dialog"
+            aria-modal="true"
+            onClick={e => e.stopPropagation()}
+            className="bg-vsc-panel border border-white/10 rounded-2xl p-6 w-full max-w-md shadow-2xl animate-in zoom-in-95 duration-200"
+          >
             <h3 className="text-base font-bold text-white mb-6 tracking-tight">
               {t('kiroPatch.bindModalTitle')}
             </h3>
@@ -795,8 +824,12 @@ export default function PatcherSettingsDrawer({
               <ButtonBase
                 type="button"
                 onClick={async () => {
-                  const newId = await generateNewMachineId();
-                  setCustomMachineId(newId);
+                  try {
+                    const newId = await generateNewMachineId();
+                    setCustomMachineId(newId);
+                  } catch (error) {
+                    toast.error(error instanceof Error ? error.message : t('common.error'));
+                  }
                 }}
                 className="text-primary text-[10px] font-bold uppercase tracking-widest hover:text-primary/80 transition-colors px-1"
               >
@@ -807,15 +840,11 @@ export default function PatcherSettingsDrawer({
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setShowBindDialog(false);
-                  setSelectedAccountId('');
-                  setCustomMachineId('');
-                }}
+                onClick={closeBindDialog}
               >
                 {t('kiroPatch.bindModalCancel')}
               </Button>
-              <Button variant="primary" size="sm" onClick={handleBindAccount}>
+              <Button variant="primary" size="sm" onClick={handleBindAccount} disabled={isBinding} isLoading={isBinding}>
                 {t('kiroPatch.bindModalBind')}
               </Button>
             </div>

@@ -177,6 +177,7 @@ export const settings: SettingsTranslations = {
       light: "Светлая",
       dark: "Тёмная",
       system: "Системная",
+      themeUnavailable: "Пока недоступно — приложение только в тёмной теме",
       scale: "Масштаб",
       scaleLarge: "Крупный (130%)",
       scaleReset: "Сброс (100%)",

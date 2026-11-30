@@ -848,7 +848,7 @@ export default function Chat() {
           <div className="border-t border-vsc-border bg-vsc-sidebar/50">
             {/* Endpoint + Model Selector Row */}
             <div className="px-4 py-2 border-b border-white/5">
-              <div className="max-w-4xl mx-auto flex items-center gap-3">
+              <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <StatusBadge
                   status={routeConnected ? 'active' : 'error'}
                   withDot
@@ -865,7 +865,7 @@ export default function Chat() {
                     disabled={setupLoading || modelList.length === 0}
                     className="flex items-center gap-2 px-3 py-1.5 bg-vsc-input border border-vsc-border 
                              rounded-lg text-sm text-vsc-text hover:border-vsc-blue/50 transition-colors
-                             disabled:opacity-50 min-w-[200px] justify-between"
+                             disabled:opacity-50 min-w-[200px] max-w-full justify-between"
                   >
                     <span className="truncate">
                       {setupLoading ? (
@@ -896,7 +896,7 @@ export default function Chat() {
                   >
                       {Object.entries(groupedMergedModels).map(([provider, providerModels]) => (
                         <div key={provider}>
-                          <div className="px-3 py-1.5 text-xs font-medium text-vsc-text-muted bg-vsc-panel/50 sticky top-0">
+                          <div className="px-3 py-1.5 text-xs font-medium text-vsc-text-muted bg-vsc-sidebar sticky top-0">
                             {provider}
                           </div>
                           {providerModels.map(m => (

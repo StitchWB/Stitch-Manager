@@ -1,6 +1,7 @@
 import { Minus, Plus } from 'lucide-react';
 import { Tooltip } from './Tooltip';
 import { cn } from '../../lib/utils';
+import { t } from '../../lib/i18n';
 
 export interface NumberInputProps {
   label?: string;
@@ -22,7 +23,7 @@ export function NumberInput({
   min,
   max,
   step = 1,
-  unit = 'сек',
+  unit = t('common.secondsUnit'),
   disabled,
   tooltip,
   className,

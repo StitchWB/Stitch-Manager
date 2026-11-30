@@ -463,7 +463,7 @@ export default function Mail() {
         }
       />
 
-      <div className="flex-1 min-h-0 overflow-hidden px-4 pb-4 md:px-6 md:pb-6">
+      <div className="flex-1 min-h-0 overflow-y-auto xl:overflow-hidden px-4 pb-4 md:px-6 md:pb-6">
         <div className="max-w-[1720px] mx-auto h-full pt-4 flex flex-col gap-3">
           {runtime.error ? (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 flex items-center justify-between gap-3">
@@ -513,7 +513,7 @@ export default function Mail() {
             </div>
           ) : null}
 
-          <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[240px_minmax(300px,1fr)_minmax(360px,1.2fr)] gap-3">
+          <div className="grid min-h-0 flex-1 grid-cols-1 xl:grid-cols-[240px_minmax(300px,1fr)_minmax(360px,1.2fr)] gap-3">
             {/* Left: sidebar with accounts/mailboxes */}
             <MailSidebar
               profiles={profiles}

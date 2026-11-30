@@ -518,7 +518,15 @@ export default function AiProvidersPage() {
           </div>
         ) : (
           <>
-            <div className="w-full shrink-0 md:w-[260px]">
+            <div
+              className={cn(
+                'w-full shrink-0 md:w-[260px]',
+                // Drill-down below md: the flex row would push the detail
+                // pane offscreen, so selection hides the roster (the detail
+                // header has a back affordance via setSelectedId(null)).
+                selectedEndpoint && 'hidden md:block'
+              )}
+            >
               <ProviderRoster
                 items={filteredItems}
                 allItems={rosterItems}
@@ -533,10 +541,10 @@ export default function AiProvidersPage() {
 
             <div
               className={cn(
-                'flex min-h-0 min-w-0 flex-1 flex-col rounded-xl border',
+                'min-h-0 min-w-0 flex-1 flex-col rounded-xl border',
                 selectedEndpoint
-                  ? 'border-white/[0.06] bg-white/[0.02]'
-                  : 'border-white/[0.08] bg-white/[0.03]'
+                  ? 'border-white/[0.06] bg-white/[0.02] flex'
+                  : 'border-white/[0.08] bg-white/[0.03] hidden md:flex'
               )}
             >
               {selectedEndpoint ? (

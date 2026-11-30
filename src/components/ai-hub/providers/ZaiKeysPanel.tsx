@@ -13,12 +13,13 @@ export function ZaiKeysPanel() {
   const [newBaseUrl, setNewBaseUrl] = useState('');
   const [newPrefix, setNewPrefix] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     queueMicrotask(() => {
       getZaiApiKeys()
         .then(setKeys)
-        .catch(error => console.error('Failed to load Z.AI keys:', error));
+        .catch(error => setLoadError(error instanceof Error ? error.message : t('common.error')));
     });
   }, []);
 
@@ -65,7 +66,11 @@ export function ZaiKeysPanel() {
         <p className="mt-0.5 text-xs text-slate-500">{t('aiHub.providersPage.zaiHint')}</p>
       </div>
 
-      {keys.length === 0 ? (
+      {loadError ? (
+        <div className="rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-xs text-red-300">
+          {loadError}
+        </div>
+      ) : keys.length === 0 ? (
         <EmptyState compact icon={KeyRound} title={t('aiHub.providersPage.zaiEmpty')} />
       ) : (
         <ul className="space-y-1.5">

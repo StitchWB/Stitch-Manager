@@ -125,7 +125,7 @@ export function PluginRuntimeStrip({ plugin, onChanged }: PluginRuntimeStripProp
   return (
     <div
       data-testid="plugin-runtime-strip"
-      className="flex items-center justify-between gap-3 border-b border-white/[0.06] bg-white/[0.02] px-4 py-2 sm:px-6 lg:px-8"
+      className="flex items-center justify-between gap-3 border-b border-white/[0.06] bg-vsc-panel-solid px-4 py-2 sm:px-6 lg:px-8"
     >
       <div className="flex items-center gap-3 min-w-0 flex-wrap text-xs text-slate-500">
         <Badge variant={badge.variant} size="sm">{badge.label}</Badge>

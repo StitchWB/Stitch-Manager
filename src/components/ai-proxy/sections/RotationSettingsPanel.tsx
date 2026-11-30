@@ -87,13 +87,15 @@ export function RotationSettingsPanel({
     };
   }, []);
 
-  const persist = useCallback(async (next: BackgroundManagerConfig) => {
+  const persist = useCallback(async (next: BackgroundManagerConfig): Promise<boolean> => {
     setSaving(true);
     try {
       await updateBackgroundManagerConfig(next);
+      return true;
     } catch (error) {
       console.error('[RotationSettingsPanel] Failed to save config:', error);
       toast.error(t('aiHub.rotation.toasts.saveFailed'));
+      return false;
     } finally {
       setSaving(false);
     }
@@ -101,18 +103,19 @@ export function RotationSettingsPanel({
 
   const update = useCallback(
     (patch: Partial<BackgroundManagerConfig>) => {
-      if (!config) return;
+      if (!config) return Promise.resolve(false);
       const next = { ...config, ...patch };
       setConfig(next);
-      void persist(next);
+      return persist(next);
     },
     [config, persist]
   );
 
   const handleStrategyChange = useCallback(
     (rotationStrategy: RotationStrategy) => {
-      update({ rotationStrategy });
-      toast.success(t('aiHub.rotation.toasts.strategySaved'));
+      void update({ rotationStrategy }).then(ok => {
+        if (ok) toast.success(t('aiHub.rotation.toasts.strategySaved'));
+      });
     },
     [update]
   );

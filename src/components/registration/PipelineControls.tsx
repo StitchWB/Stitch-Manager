@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { registrationControl, type PipelineControlAction } from '../../lib/backend';
 import { Button, Badge } from '@/components/ui';
+import { toast } from 'sonner';
 import { Play, SkipForward, Hand, X } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { useRegistrationStore } from '../../stores/registration';
@@ -86,6 +87,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
   const [waitingStep, setWaitingStep] = useState<PipelineStepWaitingEvent | null>(null);
   const [manualMode, setManualMode] = useState(false);
   const [runFinished, setRunFinished] = useState(false);
+  const [cmdPending, setCmdPending] = useState(false);
   const listenersRef = useRef<(() => void)[]>([]);
   const jobIdRef = useRef<string | null>(null);
   const alertIntervalRef = useRef<number | null>(null);
@@ -283,10 +285,15 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
 
   const sendCommand = useCallback(
     (command: PipelineControlAction, stepId?: string, data?: Record<string, unknown>) => {
-      if (!jobId) return;
-      registrationControl(jobId, command, stepId, data).catch(console.error);
+      if (!jobId || cmdPending) return;
+      setCmdPending(true);
+      registrationControl(jobId, command, stepId, data)
+        .catch(err => {
+          toast.error(err instanceof Error ? err.message : t('common.error'));
+        })
+        .finally(() => setCmdPending(false));
     },
-    [jobId]
+    [jobId, cmdPending]
   );
 
   // Fallback: detect waiting state from steps array if event was missed
@@ -340,6 +347,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
                   size="xs"
                   variant="danger"
                   onClick={() => sendCommand('skip', step.id)}
+                  disabled={cmdPending}
                   className="text-[10px] px-1 py-0.5 rounded bg-red-500/20 text-red-300 hover:bg-red-500/30"
                 >
                   {t('autoReg.pipeline.skip').toLowerCase()}
@@ -350,6 +358,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
                   size="xs"
                   variant="secondary"
                   onClick={() => sendCommand('retry', step.id)}
+                  disabled={cmdPending}
                   className="text-[10px] px-1 py-0.5 rounded bg-blue-500/20 text-blue-300 hover:bg-blue-500/30"
                 >
                   {t('common.retry')}
@@ -378,6 +387,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
               variant="primary"
               leftIcon={<Play className="w-3 h-3" />}
               onClick={() => sendCommand('resume', activeWaitingStep.stepId)}
+              disabled={cmdPending}
               className="animate-pulse"
             >
               {t('autoReg.pipeline.resume')}
@@ -389,6 +399,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
                 variant="ghost"
                 leftIcon={<SkipForward className="w-3 h-3" />}
                 onClick={() => sendCommand('skip', activeWaitingStep.stepId)}
+                disabled={cmdPending}
               >
                 {t('autoReg.pipeline.skip')}
               </Button>
@@ -400,6 +411,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
                 variant="ghost"
                 leftIcon={<Hand className="w-3 h-3" />}
                 onClick={() => sendCommand('manual', activeWaitingStep.stepId)}
+                disabled={cmdPending}
               >
                 {t('autoReg.pipeline.takeOver')}
               </Button>
@@ -411,6 +423,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
                 variant="primary"
                 leftIcon={<Play className="w-3 h-3" />}
                 onClick={() => sendCommand('resume', activeWaitingStep.stepId)}
+                disabled={cmdPending}
               >
                 {t('autoReg.pipeline.done')}
               </Button>
@@ -421,6 +434,7 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
               variant="danger"
               leftIcon={<X className="w-3 h-3" />}
               onClick={() => sendCommand('abort', activeWaitingStep.stepId)}
+              disabled={cmdPending}
             >
               {t('autoReg.pipeline.abort')}
             </Button>

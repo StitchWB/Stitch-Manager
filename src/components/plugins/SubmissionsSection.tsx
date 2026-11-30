@@ -730,7 +730,7 @@ export function SubmissionsSection() {
               >
                 <TableCell className="px-5 py-3">
                   {/* eslint-disable-next-line i18next/no-literal-string -- non-translatable id/version token */}
-                  <span className="text-slate-200 font-mono text-xs">
+                  <span className="block max-w-[240px] truncate text-slate-200 font-mono text-xs" title={`${r.plugin_id}@${r.version}`}>
                     #{r.id} · {r.plugin_id}@{r.version}
                   </span>
                 </TableCell>

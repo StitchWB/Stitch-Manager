@@ -263,13 +263,13 @@ export default function Marketplace() {
       {/* Master-detail split */}
       <div
         className={cn(
-          'flex-1 flex min-h-0',
+          'flex-1 flex min-h-0 flex-col lg:flex-row',
           (tab === 'submissions' || tab === 'access') && 'hidden',
         )}
       >
         {/* LEFT pane: search + compact list */}
         <div
-          className="w-[380px] max-w-full shrink-0 border-r border-white/[0.06] flex flex-col"
+          className="w-full lg:w-[380px] max-w-full shrink-0 h-2/5 min-h-[200px] lg:h-auto border-b lg:border-b-0 lg:border-r border-white/[0.06] flex flex-col"
           data-testid="plugin-list"
         >
           <MarketplaceFilterBar
@@ -306,7 +306,7 @@ export default function Marketplace() {
 
         {/* RIGHT pane: detail */}
         <div
-          className="flex-1 min-w-0 flex flex-col"
+          className="flex-1 min-w-0 min-h-0 flex flex-col"
           data-testid="plugin-detail"
         >
           {selectedItem ? (
