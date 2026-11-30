@@ -24,6 +24,7 @@ import type {
 import { PublicModelForm } from '@/components/ai-gateway/PublicModelForm';
 import { useAiProvidersController } from './hooks/useAiProvidersController';
 import { useUIState } from '@/hooks/useUIState';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { useLocalChatToken } from '../hooks/useLocalChatToken';
 import { useAiHubCopy } from './hooks/useAiHubCopy';
 import { ProxyStatusBar } from '@/components/ai-proxy/sections/ProxyStatusBar';
@@ -60,6 +61,9 @@ async function runPool<T>(items: T[], limit: number, worker: (item: T) => Promis
 
 export default function AiProvidersPage() {
   const navigate = useNavigate();
+  // legacy migration + opencode import commands are admin_only — hide the
+  // banner/actions for non-admin sessions instead of serving 403s.
+  const isAdmin = useEffectiveAdmin();
   const clientApiKey = useLocalChatToken();
   const controller = useAiProvidersController('providers');
   const {
@@ -136,10 +140,12 @@ export default function AiProvidersPage() {
     queueMicrotask(() => {
       void loadPublished();
     });
-    legacyMigrationSummary()
-      .then(summary => setLegacyCount(summary.total))
-      .catch(() => setLegacyCount(0));
-  }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished]);
+    if (isAdmin) {
+      legacyMigrationSummary()
+        .then(summary => setLegacyCount(summary.total))
+        .catch(() => setLegacyCount(0));
+    }
+  }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished, isAdmin]);
 
   // Access rows are not in the store; the catalog events (models_changed /
   // state_changed) rewrite credentials/upstreamModels, so keying this effect
@@ -389,6 +395,7 @@ export default function AiProvidersPage() {
   }, [selectedEndpoint, fetchUpstreamModels]);
 
   const handleMigrate = useCallback(async () => {
+    if (!isAdmin) return; // migrate_ai_gateway_legacy_data is admin_only
     setMigrating(true);
     try {
       const report = await migrateLegacyData();
@@ -399,9 +406,10 @@ export default function AiProvidersPage() {
     } finally {
       setMigrating(false);
     }
-  }, [migrateLegacyData, fetchEndpoints, fetchCredentials, fetchUpstreamModels]);
+  }, [migrateLegacyData, fetchEndpoints, fetchCredentials, fetchUpstreamModels, isAdmin]);
 
   const handleImportOpencode = useCallback(async () => {
+    if (!isAdmin) return; // import_opencode_providers is admin_only
     try {
       const report = await importOpencodeProviders();
       await Promise.all([fetchEndpoints(), fetchCredentials(), fetchUpstreamModels()]);
@@ -409,7 +417,7 @@ export default function AiProvidersPage() {
     } catch (error) {
       toast.error(error instanceof Error ? error.message : String(error));
     }
-  }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels]);
+  }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels, isAdmin]);
 
   const handleKeysAdded = useCallback((endpointIds: string[]) => {
     if (endpointIds.length === 0) return;

@@ -12,6 +12,7 @@ import {
 } from '@/lib/backend/modules/servicePlugins';
 import { useServicePluginLogs } from '@/hooks/useServicePluginLogs';
 import { useUIPreferencesStore } from '@/stores/uiPreferences';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 import { FleetRow, type FleetRowData } from './FleetRow';
 import { ServiceRow } from './ServiceRow';
@@ -140,7 +141,11 @@ export function OpsMatrix({
     r => r.spark.some(v => v > 0) || r.successDeltaPct !== null,
   );
 
+  // restart_service_plugin is admin_only — block the action for non-admin
+  // sessions instead of serving a guaranteed 403.
+  const isAdmin = useEffectiveAdmin();
   const handleRestart = useCallback(async (pluginId: string) => {
+    if (!isAdmin) return;
     setRestartingId(pluginId);
     try {
       await restartServicePlugin(pluginId);
@@ -150,7 +155,7 @@ export function OpsMatrix({
     } finally {
       setRestartingId(null);
     }
-  }, []);
+  }, [isAdmin]);
 
   return (
     <div

@@ -11,6 +11,17 @@ import type {
 } from '@/lib/backend/modules/aiGateway';
 import * as api from '@/lib/backend/modules/aiGateway';
 import { listen, type UnlistenFn } from '@/lib/events';
+import { useAuthStore, effectiveRole } from '@/stores/auth';
+
+/**
+ * True when the current session may call admin_only gateway commands
+ * (routing status, role-chain edits, legacy migration). Fails open on
+ * desktop (auth disabled).
+ */
+function isAdminSession(): boolean {
+  const { enabled, user } = useAuthStore.getState();
+  return !enabled || effectiveRole(user) === 'admin';
+}
 
 interface AiGatewayState {
   // Data
@@ -171,6 +182,7 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
   },
 
   fetchRoutingStatus: async () => {
+    if (!isAdminSession()) return; // get_ai_gateway_routing_status is admin_only
     set(s => ({ loading: { ...s.loading, routingStatus: true }, errors: { ...s.errors, routingStatus: null } }));
     try {
       const routingStatus = await api.getAiGatewayRoutingStatus();
@@ -313,21 +325,25 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
   },
 
   upsertRoleChainEntry: async (params) => {
+    if (!isAdminSession()) return; // admin_only
     await api.upsertRoleChainEntry(params);
     await get().fetchRoutingStatus();
   },
 
   disableRoleChainEntry: async (id) => {
+    if (!isAdminSession()) return; // admin_only
     await api.disableRoleChainEntry(id);
     await get().fetchRoutingStatus();
   },
 
   resetRoleChainEntry: async (id) => {
+    if (!isAdminSession()) return; // admin_only
     await api.resetRoleChainEntryToDefault(id);
     await get().fetchRoutingStatus();
   },
 
   migrateLegacyData: async () => {
+    if (!isAdminSession()) return { endpoints_created: 0, credentials_created: 0 }; // admin_only
     return await api.migrateLegacyData();
   },
 }));

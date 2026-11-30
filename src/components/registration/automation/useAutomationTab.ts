@@ -4,6 +4,7 @@ import { getSettings, updateSettings, getRegistrationStatus } from '@/lib/backen
 import { t } from '@/lib/i18n';
 import { useRegistrationStore } from '../../../stores/registration';
 import { useAccountsStore } from '../../../stores/accounts';
+import { useAuthStore } from '../../../stores/auth';
 import { RegistrationStatus, SettingsData } from '../../../types/generated';
 
 export interface AutomationConfig {
@@ -77,7 +78,16 @@ export function useAutomationTab() {
     };
   }, [regConfig.autoReplenishEnabled, replenishmentStatus?.isRunning, fetchAccounts]);
 
+  // get_settings / update_settings require section.settings — the parent
+  // Automation page is only gated by section.automation.
+  const hasPermission = useAuthStore(state => state.hasPermission);
+  const canUseSettings = hasPermission('section.settings');
+
   const loadSettings = useCallback(async () => {
+    if (!canUseSettings) {
+      setIsLoading(false);
+      return;
+    }
     try {
       const settings = await getSettings();
       setRegConfig({
@@ -94,7 +104,7 @@ export function useAutomationTab() {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [canUseSettings, hasPermission]);
 
   useEffect(() => {
     queueMicrotask(() => {
@@ -106,6 +116,7 @@ export function useAutomationTab() {
     const prevConfig = regConfig;
     const newConfig = { ...regConfig, ...updates };
     setRegConfig(newConfig);
+    if (!canUseSettings) return; // update_settings requires section.settings
     try {
       await updateSettings(newConfig as Partial<SettingsData>);
       addLog({ level: 'info', message: t('autoReg.automation.settingsUpdatedLog') });

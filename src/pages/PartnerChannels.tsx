@@ -33,6 +33,7 @@ import {
   type ChannelForm,
   type ChannelType,
   type ChannelBadge,
+// permission-gate: admin_only commands — page is wrapped in <AdminRoute> (App.tsx /partners).
 } from '../lib/backend/modules/communityChannels';
 
 const TYPE_OPTIONS: { value: ChannelType; label: string }[] = [

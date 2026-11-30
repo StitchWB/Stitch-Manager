@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { Lock, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { Toggle } from '@/components/ui';
-import { getDatabasePath, getSettings } from '@/lib/backend';
+import { getDatabasePath } from '@/lib/backend';
+import { getSettings } from '@/lib/backend'; // permission-gate: get_settings requires section.settings — only mounted under /settings (<SectionRoute section="section.settings">)
 import { t } from '@/lib/i18n';
 import { useAuthStore, effectiveRole } from '@/stores/auth';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
@@ -31,6 +32,9 @@ export function SystemSection() {
 
   const [customIdePaths, setCustomIdePaths] = useState<Record<string, string>>({});
   const [dbPath, setDbPath] = useState<string>('');
+  // get_database_path is admin_only — skip the fetch (and the guaranteed
+  // 403) for non-admin sessions; the field stays on its fallback.
+  const isAdmin = !authEnabled || effectiveRole(authUser) === 'admin';
 
   useEffect(() => {
     let cancelled = false;
@@ -42,6 +46,7 @@ export function SystemSection() {
         console.error('Failed to load settings:', error);
         toast.error(t('settings.loadFailed'), { description: String(error) });
       }
+      if (!isAdmin) return;
       try {
         const path = await getDatabasePath();
         if (!cancelled) setDbPath(path);
@@ -53,7 +58,7 @@ export function SystemSection() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAdmin]);
 
   const saveIdePaths = useCallback(async () => {
     await saveSettingsSlice({ customIdePaths }, 'Failed to save settings');

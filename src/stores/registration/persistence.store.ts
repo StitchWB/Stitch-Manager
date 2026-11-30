@@ -5,6 +5,12 @@
 
 import { create } from 'zustand';
 import { getSettings, updateSettings } from '../../lib/backend';
+import { useAuthStore } from '../auth';
+
+/** get_settings / update_settings require the section.settings permission key. */
+function canUseSettings(): boolean {
+  return useAuthStore.getState().hasPermission('section.settings');
+}
 import type { SettingsData } from '../../types/generated';
 import type { ProviderName } from '../../types/ui';
 
@@ -57,6 +63,7 @@ export const usePersistenceStore = create<PersistenceState>(set => ({
   gmailAppPasswordSet: false,
 
   loadSettings: async () => {
+    if (!canUseSettings()) return null; // section.settings gated
     log.debug('loadSettings: starting');
     try {
       const settings: ExtendedSettingsData = await getSettings();
@@ -321,6 +328,7 @@ export const usePersistenceStore = create<PersistenceState>(set => ({
         // ignore localStorage errors
       }
 
+      if (!canUseSettings()) return; // section.settings gated
       log.debug('saveSettings: calling updateSettings with data:', updateData);
       await updateSettings(updateData);
       log.debug('saveSettings: updateSettings completed successfully');

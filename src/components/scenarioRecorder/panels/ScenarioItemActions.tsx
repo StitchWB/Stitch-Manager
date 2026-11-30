@@ -10,6 +10,7 @@ import {
 'lucide-react';
 import { Button, ConfirmActionButton, IconButton, Tooltip } from '@/components/ui';
 import { openInFileManager, copyToClipboard } from '@/lib/backend/modules/utils';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import type { ScenarioRecordItem } from '@/lib/backend/modules/pythonJobs';
 import { t } from '@/lib/i18n';
 import { toast } from 'sonner';
@@ -43,6 +44,9 @@ export function ScenarioItemActions({
   onOpenHistory,
   onDeleteClick
 }: ScenarioItemActionsProps) {
+  // open_in_file_manager is admin_only — hide the folder button for
+  // non-admin sessions instead of serving a guaranteed 403.
+  const isAdmin = useEffectiveAdmin();
   const howToGetButton = isLocked && item.min_role ? (
     <IconButton
       size="md"
@@ -110,7 +114,7 @@ export function ScenarioItemActions({
     </IconButton>
   );
 
-  const openFolderButton = (
+  const openFolderButton = isAdmin && (
     <IconButton
       size="md"
       variant="ghost"

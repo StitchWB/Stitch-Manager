@@ -2,6 +2,12 @@ import { create } from 'zustand';
 import { listen, UnlistenFn } from '@/lib/events';
 import { getLogs, clearAppLogs, exportAppLogs, getLogStats } from '../lib/backend/modules/logs';
 import { BackendError } from '../lib/backend/core/types';
+import { useAuthStore } from './auth';
+
+/** get_logs / get_log_stats require the section.logs permission key. */
+function canReadLogs(): boolean {
+  return useAuthStore.getState().hasPermission('section.logs');
+}
 
 // ============================================
 // Types
@@ -157,6 +163,7 @@ export const useLogsStore = create<LogsState>((set, get) => ({
 
   // Fetch logs from backend
   fetchLogs: async (filter?: LogFilter) => {
+    if (!canReadLogs()) return; // section.logs gated
     const currentFilter = filter ?? get().filter;
     set({ isLoading: true, error: null, filter: { ...currentFilter, offset: 0 } });
 
@@ -181,6 +188,7 @@ export const useLogsStore = create<LogsState>((set, get) => ({
   loadMore: async () => {
     const { filter, logs, hasMore, isLoading } = get();
     if (!hasMore || isLoading) return;
+    if (!canReadLogs()) return; // section.logs gated
 
     const newOffset = (filter.offset ?? 0) + (filter.limit ?? 50);
     set({ isLoading: true });
@@ -228,6 +236,7 @@ export const useLogsStore = create<LogsState>((set, get) => ({
 
   // Fetch statistics
   fetchStats: async () => {
+    if (!canReadLogs()) return; // section.logs gated
     try {
       const stats = await getLogStats();
       // Backend returns { total, byLevel, bySource } (camelCase)

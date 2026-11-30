@@ -11,6 +11,7 @@ import {
 } from '@/lib/backend/modules/backgroundManager';
 import type { ProviderCapability } from '@/lib/backend/modules/aiProxy';
 import { useAppStore } from '@/stores/app';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { HealthCheckSettings } from './HealthCheckSettings';
 import { ProviderPriorityList } from './ProviderPriorityList';
 import { RateLimitPoliciesEditor } from './RateLimitPoliciesEditor';
@@ -28,6 +29,9 @@ export function RotationSettingsPanel({
   capabilities,
   visible = true,
 }: RotationSettingsPanelProps) {
+  // update_background_manager_config is admin_only — block saves for
+  // non-admin sessions instead of serving 403s.
+  const isAdmin = useEffectiveAdmin();
   // Subscribing to language keeps t() output in sync on locale switch.
   useAppStore(state => state.language);
   const copy = {
@@ -68,6 +72,7 @@ export function RotationSettingsPanel({
   }, []);
 
   const persist = useCallback(async (next: BackgroundManagerConfig): Promise<boolean> => {
+    if (!isAdmin) return false;
     setSaving(true);
     try {
       await updateBackgroundManagerConfig(next);
@@ -79,7 +84,7 @@ export function RotationSettingsPanel({
     } finally {
       setSaving(false);
     }
-  }, []);
+  }, [isAdmin]);
 
   const update = useCallback(
     (patch: Partial<BackgroundManagerConfig>) => {

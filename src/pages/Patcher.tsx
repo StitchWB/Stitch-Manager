@@ -6,6 +6,7 @@ import { LoadingOverlay } from '@/components/ui/LoadingOverlay';
 import Header from '../components/layout/Header';
 import { usePatcherStore } from '../stores/patcher';
 import { useAppStore } from '../stores/app';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '../lib/i18n';
 import type { UIBackupInfo } from '../types/ui';
 import { PATCH_VERSIONS, PATCH_OPTIONS } from '../constants/patcher';
@@ -162,7 +163,11 @@ export default function PatcherV2() {
     }
   };
 
+  // delete_backup is admin_only (the store action also guards) — skip for
+  // non-admin sessions.
+  const isAdmin = useEffectiveAdmin();
   const handleDeleteBackup = async (backupId: string) => {
+    if (!isAdmin) return;
     clearError();
     try {
       await deleteBackup(backupId);

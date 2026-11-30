@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Badge, Button, EmptyState, SectionHeader, Toggle } from '@/components/ui';
 import { cn, formatDateTime } from '@/lib/utils';
 import { t } from '@/lib/i18n';
-import { getSettings, updateSettings } from '@/lib/backend/modules/settings';
+import { getSettings, updateSettings } from '@/lib/backend/modules/settings'; // permission-gate: require section.settings — only mounted under /settings (<SectionRoute section="section.settings">)
 import {
   discardReport,
   getPendingReports,

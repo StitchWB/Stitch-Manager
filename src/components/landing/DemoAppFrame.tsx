@@ -49,6 +49,8 @@ interface BoundaryState {
 async function seedDemoStores(): Promise<void> {
   const [accounts, settings, bgConfig] = await Promise.all([
     safeInvoke<Account[]>('get_accounts'),
+    // permission-gate: demo showcase — enableDemoBackend() above routes
+    // safeInvoke to demoInvoke; the gated endpoint is never hit.
     safeInvoke<SettingsData>('get_settings'),
     safeInvoke<BackgroundManagerConfig>('get_background_manager_config'),
   ]);

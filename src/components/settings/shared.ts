@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { create } from 'zustand';
-import { updateSettings } from '@/lib/backend';
+import { updateSettings } from '@/lib/backend'; // permission-gate: requires section.settings — saveSettingsSlice is only called from /settings sections (<SectionRoute section="section.settings">)
 import { t } from '@/lib/i18n';
 import { useLogsStore } from '@/stores/logs';
 import type { SettingsData } from '@/types/generated';

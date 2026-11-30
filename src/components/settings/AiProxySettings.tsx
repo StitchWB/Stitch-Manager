@@ -6,6 +6,7 @@ import { safeInvoke } from '../../lib/backend/core/invoke';
 import { getEnabledModels, setEnabledModels } from '../../lib/backend/modules/aiProxy';
 import type { ProxyStatus, ProxySettings } from '../../types/generated';
 import { IdeConfigWizard } from '../ai-proxy/IdeConfigWizard';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { Button, Input, LoadingSpinner, Select, Toggle } from '@/components/ui';
 
 const OPENCODE_DEFAULT_MODEL_IDS = [
@@ -54,6 +55,9 @@ const opencodeModelLabel = (id: string) => {
 const normalizeModelIds = (models: string[]) => models.map((model) => model.trim()).filter(Boolean);
 
 export function AiProxySettings() {
+  // start/stop_kiro_proxy + update_proxy_settings are admin_only — disable
+  // the controls for non-admin sessions instead of serving 403s.
+  const isAdmin = useEffectiveAdmin();
   const { status, settings, setStatus, setSettings, setLoading, setError } = useAiProxyStore();
   const [localSettings, setLocalSettings] = useState(settings);
   const [showIdeWizard, setShowIdeWizard] = useState(false);
@@ -119,6 +123,7 @@ export function AiProxySettings() {
   }, [loadData, loadModels]);
 
   const handleStart = async () => {
+    if (!isAdmin) return;
     try {
       setLoading(true);
       setError(null);
@@ -132,6 +137,7 @@ export function AiProxySettings() {
   };
 
   const handleStop = async () => {
+    if (!isAdmin) return;
     try {
       setLoading(true);
       setError(null);
@@ -145,7 +151,7 @@ export function AiProxySettings() {
   };
 
   const handleSaveSettings = async () => {
-    if (!localSettings) return;
+    if (!localSettings || !isAdmin) return;
 
     try {
       setLoading(true);
@@ -271,11 +277,11 @@ export function AiProxySettings() {
         </div>
         <div className="flex gap-2">
           {status?.running ?
-          <Button variant="danger" onClick={handleStop}>{t("settings.ai_proxy_settings.stop")}
+          <Button variant="danger" onClick={handleStop} disabled={!isAdmin}>{t("settings.ai_proxy_settings.stop")}
 
           </Button> :
 
-          <Button variant="primary" onClick={handleStart}>{t("settings.ai_proxy_settings.start")}
+          <Button variant="primary" onClick={handleStart} disabled={!isAdmin}>{t("settings.ai_proxy_settings.start")}
 
           </Button>
           }
@@ -449,7 +455,7 @@ export function AiProxySettings() {
         <Button variant="ghost" onClick={() => setShowIdeWizard(true)}>{t("settings.ai_proxy_settings.configure_idecli")}
 
         </Button>
-        <Button variant="primary" onClick={handleSaveSettings}>{t("settings.ai_proxy_settings.save_settings")}
+        <Button variant="primary" onClick={handleSaveSettings} disabled={!isAdmin}>{t("settings.ai_proxy_settings.save_settings")}
 
         </Button>
       </div>

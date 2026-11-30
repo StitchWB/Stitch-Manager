@@ -18,6 +18,8 @@ import {
   pluginGrantsGroupList,
   pluginGrantsGroupSet,
   type PluginGrantsGroupListResponse,
+// permission-gate: admin_only commands — this panel only renders inside
+// PluginAccessPanel (hasPermission-gated) and other admin-gated containers.
 } from '@/lib/backend/modules/pluginGrants';
 
 const ALL_PLUGINS_ID = '*';

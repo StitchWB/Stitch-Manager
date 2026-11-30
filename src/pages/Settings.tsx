@@ -16,7 +16,7 @@ import { toast } from 'sonner';
 import { useAppStore } from '../stores/app';
 import { useUIState } from '../hooks/useUIState';
 import { useMediaQuery } from '../hooks/useMediaQuery';
-import { getSettings } from '@/lib/backend';
+import { getSettings } from '@/lib/backend'; // permission-gate: requires section.settings — page wrapped in <SectionRoute section="section.settings"> (App.tsx /settings)
 import { SettingsData } from '../types/generated';
 import Header from '../components/layout/Header';
 import { t } from '../lib/i18n';

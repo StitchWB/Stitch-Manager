@@ -91,6 +91,8 @@ async function flush(): Promise<void> {
 
   inFlight = true;
   try {
+    // permission-gate: obs_ingest is admin_only — the auth store only flips
+    // reportingEnabled on for admin sessions (setObsReportingEnabled).
     await safeInvoke<ObsEvent>('obs_ingest', { events: batch });
   } catch {
     // Re-queue each event exactly once; drop events that already exhausted

@@ -26,6 +26,7 @@ import {
   groupVerify,
   groupSuspend,
   type GroupAdminRow,
+// permission-gate: admin_only commands — page is wrapped in <AdminRoute> (App.tsx /admin/groups).
 } from '../lib/backend/modules/groups';
 import { getGroupsLimits, setGroupsLimits } from '../lib/backend/modules/settings';
 import { askConfirm } from '../components/ui/ConfirmDialogHost';

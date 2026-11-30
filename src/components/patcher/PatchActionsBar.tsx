@@ -2,6 +2,7 @@ import { Download, Trash2, Globe } from 'lucide-react';
 import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
 import { usePatcherStore } from '@/stores/patcher';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { cn } from '@/lib/utils';
 
 import PatchVersionSelector from './PatchVersionSelector';
@@ -57,7 +58,11 @@ export default function PatchActionsBar({
   const startKiroProxy = usePatcherStore(s => s.startKiroProxy);
   const stopKiroProxy = usePatcherStore(s => s.stopKiroProxy);
 
+  // start/stop_kiro_proxy are admin_only — disable the proxy toggle for
+  // non-admin sessions instead of serving guaranteed 403s.
+  const isAdmin = useEffectiveAdmin();
   const handleToggleProxy = async () => {
+    if (!isAdmin) return;
     try {
       if (proxyRunning) {
         await stopKiroProxy();
@@ -85,7 +90,7 @@ export default function PatchActionsBar({
         {/* Proxy Toggle Button */}
         <Button
           onClick={handleToggleProxy}
-          disabled={proxyLoading}
+          disabled={proxyLoading || !isAdmin}
           variant={proxyRunning ? 'primary' : 'secondary'}
           size="md"
           leftIcon={<Globe size={16} />}

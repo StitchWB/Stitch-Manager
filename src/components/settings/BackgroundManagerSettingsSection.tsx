@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { RefreshCw, AlertCircle, CheckCircle, Activity, Clock, Hash, ShieldAlert } from 'lucide-react';
 import { Button, Toggle, SectionHeader } from '@/components/ui';
 import { backgroundManager } from '@/lib/backend';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import type { BackgroundManagerConfig, BackgroundManagerStatus } from '@/lib/backend/modules/backgroundManager';
 
 function formatDuration(iso: string | null): string {
@@ -28,6 +29,9 @@ function formatNextCheck(lastIso: string | null, intervalSeconds: number): strin
 }
 
 export function BackgroundManagerSettingsSection() {
+  // update_background_manager_config is admin_only — disable the controls
+  // for non-admin sessions instead of serving 403s.
+  const isAdmin = useEffectiveAdmin();
   const [config, setConfig] = useState<BackgroundManagerConfig | null>(null);
   const [status, setStatus] = useState<BackgroundManagerStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +68,7 @@ export function BackgroundManagerSettingsSection() {
   }, []);
 
   const handleToggleQuotaRefresh = useCallback(async () => {
-    if (!config) return;
+    if (!config || !isAdmin) return;
     const newConfig = { ...config, autoRefreshQuotaEnabled: !config.autoRefreshQuotaEnabled };
     setSaving(true);
     try {
@@ -77,10 +81,10 @@ export function BackgroundManagerSettingsSection() {
     } finally {
       setSaving(false);
     }
-  }, [config]);
+  }, [config, isAdmin]);
 
   const handleIntervalChange = useCallback(async (value: number) => {
-    if (!config) return;
+    if (!config || !isAdmin) return;
     const newConfig = { ...config, refreshQuotaIntervalSeconds: value };
     setSaving(true);
     try {
@@ -93,7 +97,7 @@ export function BackgroundManagerSettingsSection() {
     } finally {
       setSaving(false);
     }
-  }, [config]);
+  }, [config, isAdmin]);
 
   if (loading) {
     return (
@@ -136,7 +140,7 @@ export function BackgroundManagerSettingsSection() {
           label={t("settings.background_manager_settings_section.auto_refresh_quota")}
           checked={config.autoRefreshQuotaEnabled}
           onChange={handleToggleQuotaRefresh}
-          disabled={saving}
+          disabled={saving || !isAdmin}
         />
       </div>
 
@@ -150,7 +154,7 @@ export function BackgroundManagerSettingsSection() {
             size="xs"
             variant={config.refreshQuotaIntervalSeconds === interval.value ? 'primary' : 'secondary'}
             onClick={() => handleIntervalChange(interval.value)}
-            disabled={saving}
+            disabled={saving || !isAdmin}
             className={`px-3 py-1.5 rounded-md text-xs transition-colors ${
             config.refreshQuotaIntervalSeconds === interval.value ?
             'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :

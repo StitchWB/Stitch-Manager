@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   getSettings,
-  updateSettings,
+  updateSettings, // permission-gate: require section.settings — only used by MailSection under /settings (<SectionRoute section="section.settings">)
   testAddyioConnection,
   getAddyioAccount,
   getAddyioDomains,
