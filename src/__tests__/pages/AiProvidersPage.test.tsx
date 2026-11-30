@@ -335,7 +335,7 @@ describe('AiProvidersPage (unified master-detail)', () => {
     expect(within(dialog).queryAllByRole('combobox')).toHaveLength(0);
   });
 
-  it('leaves saved keys unverified without automatic probes', async () => {
+  it('runs model discovery on saved endpoints after adding keys', async () => {
     const user = userEvent.setup();
     gw.saveConnection.mockResolvedValue({
       endpoint: endpointOpenAi,
@@ -372,7 +372,7 @@ describe('AiProvidersPage (unified master-detail)', () => {
     await waitFor(() => expect(gw.saveConnection).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByText('Untested')).toBeTruthy());
     expect(toast.success).toHaveBeenCalledWith('Added 1 key(s) — not verified yet');
-    expect(gw.discoverModelsForEndpoint).not.toHaveBeenCalled();
+    await waitFor(() => expect(gw.discoverModelsForEndpoint).toHaveBeenCalledWith('ep-openai'));
     expect(gw.testCredentialConnection).not.toHaveBeenCalled();
   });
 

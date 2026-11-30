@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 
 import { Button, Checkbox, Input, Modal, Select, Textarea } from '@/components/ui';
 import { useAiGatewayStore } from '@/stores/aiGateway';
+import { probeEndpoint } from '@/lib/backend/modules/aiGateway';
 import { bulkTestOpenCodeApi } from '@/lib/backend/modules/opencodeConfig';
 import { looksLikeApiKey } from '@/lib/utils/parseProviderText';
 import { parsePastedProviders, extractKeyTokens } from '@/lib/utils/parsePastedProviders';
@@ -20,6 +21,37 @@ interface KeyResult {
 }
 
 type GroupTest = { status: 'testing' } | { status: 'done'; ok: number; invalid: number; badKeys: string[] };
+
+type KeyProbeRow = { key: string; status: KeyStatus; error?: string };
+
+// bulk_test_opencode_api is served by the stitch-opencode plugin; when it is
+// absent the same keys are probed through the built-in probe_endpoint.
+async function testApiKeys(url: string, keyList: string[]): Promise<KeyProbeRow[]> {
+  try {
+    const response = await bulkTestOpenCodeApi(url, keyList, 10);
+    return response.results.map(result => ({
+      key: result.key,
+      status: result.status,
+      error: result.error,
+    }));
+  } catch {
+    return Promise.all(keyList.map(async (key) => {
+      try {
+        const probe = await probeEndpoint({ baseUrl: url, apiKey: key });
+        const status: KeyStatus =
+          probe.authOk === true ? 'ok'
+          : probe.statusCode === 429 ? 'rate_limited'
+          : probe.authOk === false ? 'invalid'
+          : 'error';
+        return { key, status, error: status === 'ok' ? undefined : probe.error ?? undefined };
+      } catch {
+        return { key, status: 'error' as const };
+      }
+    }));
+  }
+}
+
+
 
 interface HeaderRow {
   id: number;
@@ -343,11 +375,11 @@ export function PasteKeysDialog({ open, endpoint, onClose, onAdded }: PasteKeysD
     if (!url) return;
     setGroupTests(prev => ({ ...prev, [group.id]: { status: 'testing' } }));
     try {
-      const response = await bulkTestOpenCodeApi(url, group.keys, 10);
+      const results = await testApiKeys(url, group.keys);
       let ok = 0;
       let invalid = 0;
       const badKeys: string[] = [];
-      for (const result of response.results) {
+      for (const result of results) {
         if (result.status === 'ok' || result.status === 'rate_limited') {
           ok += 1;
         } else if (result.status === 'invalid') {
@@ -442,9 +474,9 @@ export function PasteKeysDialog({ open, endpoint, onClose, onAdded }: PasteKeysD
     setTesting(true);
     setResults(Object.fromEntries(keys.map(key => [key, { status: 'testing' as const }])));
     try {
-      const response = await bulkTestOpenCodeApi(targetUrl, keys, 10);
+      const results = await testApiKeys(targetUrl, keys);
       const next: Record<string, KeyResult> = {};
-      for (const result of response.results) {
+      for (const result of results) {
         next[result.key] = {
           status: result.status === 'ok' ? 'ok' : result.status,
           error: result.error,

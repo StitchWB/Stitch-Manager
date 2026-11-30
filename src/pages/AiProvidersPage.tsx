@@ -386,10 +386,23 @@ export default function AiProvidersPage() {
 
   const handleKeysAdded = useCallback((endpointIds: string[]) => {
     if (endpointIds.length === 0) return;
-    // autoDiscovered blocks the selection effect from probing endpoints that were just saved
-    for (const endpointId of endpointIds) autoDiscovered.current.add(endpointId);
     setSelectedId(endpointIds[0]);
-  }, []);
+    for (const endpointId of endpointIds) {
+      // Mark first so the selection effect does not start a duplicate sweep.
+      autoDiscovered.current.add(endpointId);
+      void discoverModelsForEndpoint(endpointId)
+        .then(outcome => {
+          void fetchUpstreamModels(endpointId);
+          const count = outcome.models_count ?? 0;
+          if (count > 0) {
+            toast.success(t('aiHub.providersPage.discoveredCount', { count }));
+          }
+        })
+        .catch(error => {
+          toast.error(error instanceof Error ? error.message : String(error));
+        });
+    }
+  }, [fetchUpstreamModels]);
 
   useEffect(() => {
     if (!selectedEndpoint || !selectedEndpoint.enabled) return;
@@ -451,7 +464,7 @@ export default function AiProvidersPage() {
             busy={loading.endpoints}
             onAddConnection={openAddConnection}
             onImportOpencode={() => void handleImportOpencode()}
-            onImportPackage={() => navigate('/ai/integrations')}
+            onImportPackage={() => navigate('/ai/integrations?transfer=import')}
           />
         }
       />

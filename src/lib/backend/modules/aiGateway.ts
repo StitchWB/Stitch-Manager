@@ -745,6 +745,25 @@ export async function refreshEndpointModels(
   return safeInvoke('refresh_endpoint_models', params, { noCache: true });
 }
 
+export interface ProbeEndpointResult {
+  reachable: boolean;
+  statusCode?: number | null;
+  authOk?: boolean | null;
+  latencyMs?: number | null;
+  models?: string[];
+  error?: string | null;
+  chatOk?: boolean;
+  chatLatencyMs?: number | null;
+}
+
+export async function probeEndpoint(params: {
+  baseUrl: string;
+  apiKey?: string | null;
+  timeoutSeconds?: number;
+}): Promise<ProbeEndpointResult> {
+  return safeInvoke('probe_endpoint', params, { noCache: true });
+}
+
 export interface RefreshEndpointQuotaResult {
   checked: number;
   suspended: number;
