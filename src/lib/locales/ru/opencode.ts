@@ -2,6 +2,22 @@ import type { OpencodeTranslations } from '../../i18n/types/opencode';
 
 export const opencode: OpencodeTranslations = {
   opencode: {
+    configPage: {
+      eyebrow: "AI Hub / Подключения / OpenCode",
+      title: "Конфигурация OpenCode",
+      description: "Провайдеры, роли агентов, модели и инструменты проверки в одном месте.",
+      sectionsLabel: "Разделы OpenCode",
+      unsaved: "Есть несохранённые изменения",
+      save: "Сохранить конфигурацию",
+      loading: "Загрузка конфигурации…",
+      connected: "Stitch добавлен в конфигурацию OpenCode",
+      connectFailed: "Не удалось подключить OpenCode к Stitch",
+      tabProviders: "Провайдеры",
+      tabAgents: "Агенты",
+      tabGeneral: "Общее",
+      tabModels: "Модели",
+      tabTester: "API-тестер"
+    },
     title: "Конфигурация OpenCode",
     ui: {
       add: "Добавить",
@@ -92,6 +108,15 @@ export const opencode: OpencodeTranslations = {
     output: "Вывод",
     caps: "Возможности",
     assign: "Назначить",
+    },
+    modelsSection: {
+      noModels: "Модели недоступны",
+      noModelsDesc: "Добавьте провайдера с моделями, чтобы увидеть их здесь",
+      filterPlaceholder: "Фильтр по модели, провайдеру или семейству...",
+      defaultModelTip: "Модель по умолчанию",
+      smallModelTip: "Малая модель (быстрые задачи)",
+      setDefaultTip: "Назначить моделью по умолчанию",
+      setSmallTip: "Назначить малой моделью",
     },
     stats: {
       providers: "Настроено: {configured}, активно: {enabled}",

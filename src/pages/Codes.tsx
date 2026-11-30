@@ -28,6 +28,7 @@ import { useAppStore } from '../stores/app';
 import { useUIState } from '@/hooks/useUIState';
 import { useSelection } from '../hooks/useSelection';
 import { t } from '@/lib/i18n';
+import { StatCard } from '@/components/ui';
 import {
   listDistCodes,
   issueDistCode,
@@ -303,10 +304,10 @@ export default function Codes() {
           {/* Stats row */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <StatCard label={t('codes.stats.total')} value={stats.total} />
-            <StatCard label={t('codes.stats.unused')} value={stats.unused} variant="info" />
-            <StatCard label={t('codes.stats.used')} value={stats.used} variant="success" />
-            <StatCard label={t('codes.stats.revoked')} value={stats.revoked} variant="danger" />
-            <StatCard label={t('codes.stats.expired')} value={stats.expired} variant="warning" />
+            <StatCard label={t('codes.stats.unused')} value={stats.unused} valueClassName="text-sky-300" />
+            <StatCard label={t('codes.stats.used')} value={stats.used} valueClassName="text-emerald-300" />
+            <StatCard label={t('codes.stats.revoked')} value={stats.revoked} valueClassName="text-red-300" />
+            <StatCard label={t('codes.stats.expired')} value={stats.expired} valueClassName="text-amber-300" />
           </div>
 
           {/* Issued codes one-time display */}
@@ -618,30 +619,3 @@ export default function Codes() {
   );
 }
 
-// ── StatCard subcomponent ────────────────────────────────────────────────────
-
-interface StatCardProps {
-  label: string;
-  value: number;
-  variant?: 'default' | 'info' | 'success' | 'danger' | 'warning';
-}
-
-function StatCard({ label, value, variant = 'default' }: StatCardProps) {
-  const accentClasses: Record<NonNullable<StatCardProps['variant']>, string> = {
-    default: 'text-slate-300',
-    info: 'text-sky-300',
-    success: 'text-emerald-300',
-    danger: 'text-red-300',
-    warning: 'text-amber-300',
-  };
-  return (
-    <div className="rounded-xl border border-white/[0.06] bg-black/40 backdrop-blur-sm px-4 py-3">
-      <div className="text-[10px] font-medium text-slate-500 uppercase tracking-wider mb-1">
-        {label}
-      </div>
-      <div className={`text-2xl font-bold ${accentClasses[variant]}`}>
-        {value}
-      </div>
-    </div>
-  );
-}

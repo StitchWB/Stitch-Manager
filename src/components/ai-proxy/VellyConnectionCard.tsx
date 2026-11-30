@@ -7,9 +7,11 @@ import { API_BASE_URL } from '@/lib/backend/core/invoke';
 import { isDesktopApp } from '@/lib/backend/core/url';
 import { getAvailableModelsSafe, getLocalChatToken } from '@/lib/backend/modules/aiProxy';
 import { useAppStore } from '@/stores/app';
+import { t } from '@/lib/i18n';
 
 export function VellyConnectionCard() {
-  const isRu = useAppStore(state => state.language) === 'ru';
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const [count, setCount] = useState(0);
   const [copying, setCopying] = useState(false);
   const desktop = isDesktopApp();
@@ -45,9 +47,9 @@ export function VellyConnectionCard() {
     setCopying(true);
     try {
       await navigator.clipboard.writeText(key ? await getLocalChatToken() : baseUrl);
-      toast.success(isRu ? 'Скопировано' : 'Copied');
+      toast.success(t('velly.copied'));
     } catch {
-      toast.error(isRu ? 'Не удалось скопировать данные Gateway' : 'Could not copy Gateway connection');
+      toast.error(t('velly.copyGatewayFailed'));
     } finally {
       setCopying(false);
     }
@@ -60,12 +62,8 @@ export function VellyConnectionCard() {
       <GlassCard className="w-full max-w-[1600px] p-4">
         <EmptyState
           icon={Server}
-          title={isRu ? 'Модели Velly не найдены' : 'No Velly models found'}
-          description={
-            isRu
-              ? 'Мост Velly не отдаёт модели. Запустите мост и добавьте ключ, чтобы модели появились в каталоге.'
-              : 'The Velly bridge is not returning models. Start the bridge and add a key to populate the catalog.'
-          }
+          title={t('velly.noModelsTitle')}
+          description={t('velly.noModelsDescription')}
         />
       </GlassCard>
     );
@@ -73,22 +71,20 @@ export function VellyConnectionCard() {
 
   return (
     <GlassCard className="w-full max-w-[1600px] space-y-3 p-4">
-      <h2 className="text-sm font-semibold text-white">Velly → AI Gateway</h2>
+      <h2 className="text-sm font-semibold text-white">{t('velly.cardTitle')}</h2>
       <p className="text-xs text-slate-400">
-        {isRu
-          ? `В каталоге ${count} моделей. Путь: клиент → Gateway → Velly. Используйте ID velly/…; поддерживаются Chat Completions, Messages и Responses. Мост Velly должен быть запущен.`
-          : `${count} catalog models. Route: client → Gateway → Velly. Use velly/… model IDs; Chat Completions, Messages and Responses are supported. The Velly bridge must be running.`}
+        {t('velly.cardDescription', { count })}
       </p>
       <Input label="Velly Gateway URL" value={baseUrl} readOnly className="font-mono text-xs" />
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" variant="secondary" disabled={copying} onClick={() => { void copy(false); }}>
-          {isRu ? 'Копировать URL Gateway' : 'Copy Gateway URL'}
+          {t('velly.copyGatewayUrl')}
         </Button>
         <Button size="sm" variant="secondary" disabled={copying} onClick={() => { void copy(true); }}>
-          {isRu ? 'Копировать ключ Gateway' : 'Copy Gateway key'}
+          {t('velly.copyGatewayKey')}
         </Button>
         <Link to="/ai/routing?tab=models" className="text-xs text-indigo-300">
-          {isRu ? 'Модели и маршруты Velly' : 'Velly models and routes'}
+          {t('velly.modelsAndRoutes')}
         </Link>
       </div>
     </GlassCard>

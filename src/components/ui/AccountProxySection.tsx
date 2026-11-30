@@ -47,7 +47,7 @@ export function AccountProxySection({
       setBoundProxy(entry);
       setIsExpanded(false);
       onProxyChanged();
-      toast.success(`Прокси привязан: ${entry.label || entry.host}`);
+      toast.success(t('profileProxy.boundToast', { label: entry.label || entry.host }));
     } catch (e) {
       toast.error(String(e));
     } finally {
@@ -61,7 +61,7 @@ export function AccountProxySection({
       await setAccountProxy({ accountId, proxyId: null });
       setBoundProxy(null);
       onProxyChanged();
-      toast.success('Прокси отвязан');
+      toast.success(t('profileProxy.unboundToast'));
     } catch (e) {
       toast.error(String(e));
     } finally {
@@ -124,7 +124,7 @@ export function AccountProxySection({
         onClick={() => setIsExpanded(!isExpanded)}
         className="mt-3 w-full flex items-center justify-center gap-2 px-3 py-2 text-xs text-slate-400 hover:text-slate-200 hover:bg-white/5 rounded-lg transition-colors"
       >
-        <span>{isExpanded ? 'Скрыть список' : 'Выбрать из библиотеки'}</span>
+        <span>{isExpanded ? t('profileProxy.hideList') : t('profileProxy.selectFromLibrary')}</span>
         <ChevronDown className={cn('w-3.5 h-3.5 transition-transform', isExpanded && 'rotate-180')} />
       </button>
 

@@ -208,6 +208,7 @@ export const settings: SettingsTranslations = {
       schemaInitedWithWarnings: "Схема инициализирована с предупреждениями",
       securityHint: "Храните только доверенный JSON сервисного аккаунта. Не коммитьте ключи в репозиторий.",
       serviceAccountJson: "JSON сервисного аккаунта",
+      savedJsonHint: "JSON сохранён (скрыт). Можно оставить поле пустым — кнопки будут использовать сохранённый ключ.",
       spreadsheetId: "Spreadsheet ID",
       spreadsheetIdHint: "Можно вставить полную ссылку Google Sheets (docs.google.com/spreadsheets/...). Она автоматически преобразуется в Spreadsheet ID.",
       testConnection: "Проверить подключение",

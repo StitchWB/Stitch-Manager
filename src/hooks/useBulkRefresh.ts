@@ -144,15 +144,9 @@ export function useBulkRefresh(options: UseBulkRefreshOptions = {}) {
 
     // Show toast summary
     if (failed === 0) {
-      toast.success(
-        t('accounts.syncComplete', { success: success.toString() }) || 
-        `Synced ${success} accounts`
-      );
+      toast.success(t('accounts.syncComplete', { success: success.toString() }));
     } else {
-      toast.warning(
-        t('accounts.syncPartial', { success: success.toString(), failed: failed.toString() }) ||
-        `Synced ${success}, ${failed} failed`
-      );
+      toast.warning(t('accounts.syncPartial', { success: success.toString(), failed: failed.toString() }));
     }
 
     return { success, failed };

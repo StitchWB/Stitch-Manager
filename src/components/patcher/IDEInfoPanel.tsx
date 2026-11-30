@@ -17,9 +17,9 @@ export default function IDEInfoPanel({ ide, isOperating, operation }: IDEInfoPan
   const handleLaunchIDE = async () => {
     try {
       await launchIDE(ide.id);
-      toast.success(`Запущен ${ide.displayName}`);
+      toast.success(t('patcher.ideLaunchOk', { name: ide.displayName ?? ide.id }));
     } catch {
-      toast.error(`Не удалось запустить ${ide.displayName}`);
+      toast.error(t('patcher.ideLaunchFailed', { name: ide.displayName ?? ide.id }));
     }
   };
 

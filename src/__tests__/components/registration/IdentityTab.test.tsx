@@ -33,9 +33,9 @@ describe('IdentityTab', () => {
 
   it('shows OpenAI requirement callout when provider=openai', () => {
     render(<IdentityTab provider="openai" {...baseProps} />);
-    // PROVIDER_REQUIREMENT_HINTS.openai.title is a plain string 'Требования OpenAI'
-    // (not translated via t()), so it renders as-is.
-    expect(screen.getByText('Требования OpenAI')).toBeTruthy();
+    // PROVIDER_REQUIREMENT_HINTS.openai.title is an i18n key; the t() stub
+    // returns the last key segment: 'autoReg.providerRequirements.openaiTitle' -> 'openaiTitle'.
+    expect(screen.getByText('openaiTitle')).toBeTruthy();
   });
 
   it('renders AWS special panel when provider=aws', () => {

@@ -56,7 +56,43 @@ export const autoReg: AutoRegTranslations = {
       passwordLengthTooltip: "Длина пароля",
       rust: "Rust",
       symbolUnit: "симв.",
-      v2: "v2"
+      v2: "v2",
+      kiroOnly: "Доступно для Kiro v2",
+      shardNotInstalled: "ShardX SDK не установлен (pip install shardx)",
+      cloakInstalled: "Бинарь установлен (resources/cloakbrowser)",
+      cloakMissing: "Бинарь не найден — скачается автоматически при первом запуске",
+      engineDownloading: "Движок скачивается…",
+      engineInstalledVersion: "Движок {version} установлен",
+      fingerprintsSuffix: " · отпечатков: {count}",
+      engineNotInstalled: "Движок не установлен (~170 МБ)",
+      downloading: "Качается…",
+      downloadNow: "Скачать сейчас",
+      browserWindow: "Окно браузера",
+      browserWindowTip: "Показывать браузерное окно во время выполнения.",
+      realisticTyping: "Плавный набор",
+      realisticTypingTip: "Добавляет задержки между вводимыми символами.",
+      humanDelays: "Паузы",
+      humanDelaysTip: "Добавляет небольшие паузы между действиями.",
+      errorScreenshots: "Скриншоты ошибок",
+      errorScreenshotsTip: "Сохраняет скриншоты для отладки ошибок.",
+      speedLabel: "Скорость",
+      speedTip: "Скорость выполнения операций",
+      delayLabel: "Задержка",
+      delayTip: "Задержка между задачами",
+      passwordLengthLabel: "Длина пароля",
+      timeoutsGroup: "Таймауты",
+      timeoutEmailTip: "Ожидание верификации email",
+      timeoutOauthTip: "Ожидание OAuth авторизации",
+      timeoutAccessLabel: "Доступ",
+      timeoutAccessTip: "Ожидание страницы разрешения",
+      timeoutPageLabel: "Страница",
+      timeoutPageTip: "Загрузка страницы",
+      timeoutElementLabel: "Элемент",
+      timeoutElementTip: "Появление элемента на странице",
+      timeoutImapTip: "Интервал проверки почты",
+      cardsGroup: "Карты",
+      planFreeSub: "$0·50кр",
+      v2Tooltip: "Новый Rust-based поток с улучшенной обработкой ошибок"
     },
     host: "Хост",
     identity_tab: {
@@ -66,10 +102,142 @@ export const autoReg: AutoRegTranslations = {
       recommended: "Рекомендуется"
     },
     imapCredentials: "Учётные данные IMAP",
+    inboxConfirm: {
+      deleteTitle: "Удалить сообщение",
+      deleteMessage: "Удалить это сообщение безвозвратно?",
+      deleteConfirm: "Удалить"
+    },
+    inboxLog: {
+      connected: "Подключено к {provider}. delete={canDelete}, markAsRead={canMarkAsRead}",
+      connectFailed: "Ошибка подключения: {error}",
+      disconnected: "Отключено",
+      disconnectFailed: "Ошибка отключения: {error}",
+      loaded: "Загружено {count} сообщений",
+      listFailed: "Ошибка списка: {error}",
+      received: "Получено письмо: {subject}",
+      noSubject: "(без темы)",
+      waitFinished: "Ожидание завершено: {error}",
+      markedRead: "Помечено прочитанным: {id}",
+      markReadFailed: "Ошибка отметки прочитанным: {error}",
+      deleted: "Удалено сообщение: {id}",
+      deleteFailed: "Ошибка удаления: {error}"
+    },
+    configTabs: {
+      all: "Все",
+      identity: "Почта",
+      browser: "Браузер",
+      network: "Сеть",
+      launch: "Запуск",
+      notify: "Звук"
+    },
+    soundOptions: {
+      taksi: "Такси",
+      pkh: "Пх",
+      fotoapparat: "Фотоаппарат",
+      skypeError: "Skype Error",
+      otkaz1: "Отказ 1",
+      grustnyiyBip: "Грустный бип",
+      rezkiyBip: "Резкий бип",
+      oshibochnoeDeystvie: "Ошибочное действие"
+    },
+    launchPad: {
+      runCountAriaLabel: "Количество запусков"
+    },
+    providerRequirements: {
+      openaiTitle: "Требования OpenAI",
+      openaiPoint1: "Требуется верификация email (IMAP/почтовый ящик должен быть настроен)",
+      openaiPoint2: "Могут появляться CAPTCHA/проверка оплаты/телефона; держите браузер видимым",
+      openaiPoint3: "Возможно ручное вмешательство во время регистрации",
+      awsTitle: "Примечание AWS Builder ID",
+      awsPoint1: "Для потока AWS не требуется IMAP/верификация email"
+    },
+    strategyOptions: {
+      mail33: "33mail",
+      customDomain: "Свой домен",
+      gmail: "Gmail",
+      standard: "Стандарт"
+    },
+    logVerbosity: {
+      minimal: "Минимальный - Только результаты",
+      normal: "Обычный - важные шаги",
+      verbose: "Подробный - Все детали",
+      debug: "Отладка - Всё"
+    },
+    pipelineSteps: {
+      signup: "Создание профиля",
+      confirm_email: "Подтверждение email",
+      onboarding: "Первичная настройка",
+      api_key: "Создание API-ключа",
+      billing: "Настройка оплаты",
+      landing: "Переход к входу",
+      builder_id: "Профиль Builder ID",
+      verification: "Подтверждение email",
+      password: "Создание пароля",
+      oauth_redirect: "Авторизация",
+      mfa_registration: "Настройка 2FA",
+      stripe_billing: "Настройка оплаты",
+      plan_selection: "Выбор плана",
+      otp_verify: "Подтверждение кода",
+      create_token: "Создание токена доступа",
+      verify_email: "Подтверждение email"
+    },
+    consolePanel: {
+      closeAria: "Закрыть",
+      emptyTitle: "Журнал пока пуст",
+      emptyDescReady: "Настройте параметры слева и запустите процесс.",
+      emptyDescNotReady: "Завершите обязательные настройки перед запуском."
+    },
+    donorPanel: {
+      refreshAria: "Обновить список доноров",
+      loadError: "Ошибка загрузки доноров: {error}",
+      noDonors: "Нет доступных доноров — регистрация пойдёт по стартовой ссылке.",
+      exhaustedSuffix: " · исчерпан",
+      customLinkSelected: "Регистрация пойдёт по этой ссылке — выбор донора игнорируется.",
+      customLinkEmpty: "Оставьте пустым, чтобы использовать выбор донора выше."
+    },
+    commandCenter: {
+      secondsShort: "с",
+      customDomain: "Свой домен",
+      proxyChip: "Прокси",
+      directChip: "Прямое",
+      soundOn: "звук вкл",
+      soundOff: "звук выкл"
+    },
+    automation: {
+      activeVsTargetTooltip: "Текущее количество активных аккаунтов / целевое количество",
+      settingsUpdatedLog: "Настройки автоматизации обновлены"
+    },
+    inboxAdvancedSection: {
+      sectionTitle: "Расширенные настройки",
+      sectionDescription: "Опции опроса и таймаутов",
+      timeoutTooltip: "Максимальное время ожидания письма (в миллисекундах)",
+      timeoutLabel: "Таймаут",
+      pollTooltip: "Как часто проверять почту (в миллисекундах)",
+      pollLabel: "Интервал опроса",
+      dedupeTooltip: "Поле для уникальной идентификации писем. Оставьте пустым для авто",
+      dedupeLabel: "Ключ дедупликации",
+      waitTooltip: "Ожидать новое письмо с заданными фильтрами"
+    },
     inboxFiltersSection: {
-      listButton: "Список"
+      listButton: "Список",
+      sectionTitle: "Фильтры",
+      sectionDescription: "Критерии поиска писем",
+      fromTooltip: "Фильтр по отправителю. Оставьте пустым для всех писем",
+      fromLabel: "Отправитель содержит",
+      fromPlaceholder: "например, noreply@",
+      subjectTooltip: "Фильтр по теме письма",
+      subjectLabel: "Тема содержит",
+      subjectPlaceholder: "например, verification",
+      bodyTooltip: "Фильтр по содержимому письма",
+      bodyLabel: "Тело содержит",
+      bodyPlaceholder: "например, код подтверждения",
+      unreadTooltip: "Проверять только непрочитанные письма",
+      unreadLabel: "Только непрочитанные",
+      listTooltip: "Показать список полученных писем"
     },
     inboxMessagesSection: {
+      sectionTitle: "Сообщения ({count})",
+      sectionDescription: "Полученные письма",
       deleteButton: "Удалить",
       deleteTooltip: "Удалить сообщение",
       emptyDescription: "Сообщений пока нет",
@@ -82,7 +250,20 @@ export const autoReg: AutoRegTranslations = {
     inboxProviderSection: {
       connectButton: "Подключить",
       disconnectButton: "Отключить",
-      sessionLabel: "Сессия"
+      sessionLabel: "Сессия",
+      sectionTitle: "Провайдер почты",
+      sectionDescription: "Настройки подключения к email",
+      providerLabel: "Провайдер",
+      providerTooltip: "IMAP — подключение к своему ящику, Mail.tm — временная почта",
+      mailtmAddressTooltip: "Адрес временной почты Mail.tm",
+      mailtmAddressLabel: "Mail.tm адрес",
+      mailtmPasswordTooltip: "Пароль от временной почты Mail.tm",
+      mailtmPasswordLabel: "Mail.tm пароль",
+      mailtmPasswordPlaceholder: "пароль",
+      mailtmBaseUrlTooltip: "Адрес сервера Mail.tm (оставьте пустым для стандартного)",
+      mailtmBaseUrlLabel: "Mail.tm базовый URL (опционально)",
+      connectTooltip: "Подключиться к почтовому сервису",
+      disconnectTooltip: "Отключиться от почтового сервиса"
     },
     launchContextProfile: "Профиль запуска",
     launchContextTarget: "Цель запуска",

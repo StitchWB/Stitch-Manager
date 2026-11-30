@@ -570,15 +570,6 @@ export default function Accounts() {
     }
   }, []);
 
-  const handleRefreshRefUrl = useCallback(async (_accountId: number) => {
-    try {
-      // TODO: wire to Backend command that runs fetch_referral step on existing account
-      toast.info(t('accounts.account_ref_cell.ref_refresh_pending'));
-    } catch {
-      toast.error(t('accounts.account_ref_cell.ref_refresh_failed'));
-    }
-  }, []);
-
   const handleRelationEdgeClickInAll = useCallback(
     (edgeType: string, targetProvider: string) => {
       handleRelationFilterChange(`edge:${edgeType}:${targetProvider}`);
@@ -747,7 +738,6 @@ export default function Accounts() {
                 onCaptureWebCookies: handleCaptureWebCookies,
                 onAuthorizeKiroAccount: handleAuthorizeKiroAccount,
                 onCopyRefUrl: handleCopyRefUrl,
-                onRefreshRefUrl: handleRefreshRefUrl,
                 onUpdate: handleUpdateAccount,
                 onClaim: handleClaimAccount,
                 onShareToGroup: handleOpenShareToGroup,

@@ -2,6 +2,8 @@ import type { CommonTranslations } from '../../i18n/types/common';
 
 export const common: CommonTranslations = {
   common: {
+    collapseAll: "Collapse all",
+    expandAll: "Expand all",
     actions: "Actions",
     back: "Back",
     bullet: "Bullet",
@@ -13,6 +15,12 @@ export const common: CommonTranslations = {
     sure: "Sure?",
     copy: "Copy",
     copyToClipboard: "Copy To Clipboard",
+    copied: "Copied!",
+    copyFailed: "Failed to copy",
+    copyNothing: "Nothing to copy",
+    copySensitiveMessage: "This value is sensitive. Copy to clipboard? (Clipboard may be readable by other apps.)",
+    copyConfirmMessage: "Copy to clipboard?",
+    sensitiveDataTitle: "Sensitive data",
     creatingTask: "Creating Task",
     created: "Created",
     cross: "Cross",

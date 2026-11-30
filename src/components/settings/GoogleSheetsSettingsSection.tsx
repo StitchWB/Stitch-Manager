@@ -172,7 +172,7 @@ export function GoogleSheetsSettingsSection({
               placeholder='{"type":"service_account", ...}'
               hint={
                 hasStoredServiceAccountJson
-                  ? 'JSON сохранён (скрыт). Можно оставить поле пустым — кнопки будут использовать сохранённый ключ.'
+                  ? t('settings.googleSheets.savedJsonHint')
                   : undefined
               }
             />

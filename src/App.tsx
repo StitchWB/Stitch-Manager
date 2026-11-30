@@ -89,7 +89,6 @@ const Codes = lazy(() => import('./pages/Codes'));
 const PartnerChannels = lazy(() => import('./pages/PartnerChannels'));
 const Monitoring = lazy(() => import('./pages/Monitoring'));
 const Privileges = lazy(() => import('./pages/Privileges'));
-const Plugins = lazy(() => import('./pages/Plugins'));
 const PluginPageHost = lazy(() => import('./components/plugin-ui/DeclarativePage').then(m => ({ default: m.PluginPageHost })));
 const NotFound = lazy(() => import('./pages/NotFound'));
 
@@ -176,21 +175,30 @@ function RouteTracker() {
         '/app',
         '/accounts',
         '/groups',
+        '/radar',
+        '/friends',
         '/autoreg',
         '/ai',
-        '/ai/antigravity',
-        '/ai/devbox',
-        '/ai/chat',
-        '/ai/:section',
         '/patcher',
         '/scheduler',
         '/automation',
+        '/automation/:tab',
         '/mail',
         '/settings',
         '/logs',
         '/scenarios',
         '/tools',
+        '/totp',
         '/marketplace',
+        '/store',
+        '/admin',
+        '/admin/groups',
+        '/users',
+        '/users/:userId',
+        '/codes',
+        '/partners',
+        '/monitoring',
+        '/privileges',
       ];
       const aiHubSections = [
         'providers',
@@ -203,16 +211,21 @@ function RouteTracker() {
         'notebooklm',
         'antigravity',
         'devbox',
-        'overview',
-        'groups',
-        'usage',
-        'diagnostics',
-        'freemodel',
-        'gateway',
+        'velly',
       ].map(section => `/ai/${section}`);
+      // Match a path against a route pattern; ':param' segments are wildcards.
+      const matchesPattern = (path: string, pattern: string) => {
+        const pathSegments = path.split('/');
+        const patternSegments = pattern.split('/');
+        return (
+          pathSegments.length === patternSegments.length &&
+          patternSegments.every((segment, i) => segment === pathSegments[i] || segment.startsWith(':'))
+        );
+      };
       const exists = (path: string) =>
-        validRoutes.includes(path) ||
+        validRoutes.some(pattern => matchesPattern(path, pattern)) ||
         aiHubSections.includes(path) ||
+        matchesPattern(path, '/ai/plugin/:id') ||
         (path.startsWith('/ai/') && LEGACY_REDIRECTS.some(redirect => redirect.from === path));
       const resolved = resolveRestoreRoute(activeRoute, exists, LEGACY_REDIRECTS);
       if (resolved) {
@@ -644,7 +657,6 @@ function App() {
             <Route path="/partners" element={<AdminRoute><PartnerChannels /></AdminRoute>} />
             <Route path="/monitoring" element={<AdminRoute><Monitoring /></AdminRoute>} />
             <Route path="/privileges" element={<AdminRoute><Privileges /></AdminRoute>} />
-            <Route path="/plugins" element={<AdminRoute><Plugins /></AdminRoute>} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Suspense>

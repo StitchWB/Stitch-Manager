@@ -432,7 +432,7 @@ export function useProfileDraftState({
         },
       });
     } catch {
-      toast.error('Failed to pick cookie file');
+      toast.error(t('profiles.toasts.cookieFilePickFailed'));
     }
   };
 

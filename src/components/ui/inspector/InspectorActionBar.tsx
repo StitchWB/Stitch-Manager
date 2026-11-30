@@ -27,7 +27,6 @@ interface InspectorActionBarProps {
   onRefreshToken: () => void;
   onCopyToken: (token: string) => void;
   onCopyRefUrl?: (refUrl: string) => void;
-  onRefreshRefUrl?: (id: number) => void;
   onRequestDelete: (accountId: number) => void;
   copy: (text: string, opts?: { sensitive?: boolean; successMessage?: string }) => void;
 }
@@ -45,7 +44,6 @@ export function InspectorActionBar({
   onRefreshToken,
   onCopyToken,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onRequestDelete,
   copy,
 }: InspectorActionBarProps) {
@@ -118,7 +116,6 @@ export function InspectorActionBar({
         copy={copy}
         onCopyToken={onCopyToken}
         onCopyRefUrl={onCopyRefUrl}
-        onRefreshRefUrl={onRefreshRefUrl}
         onRequestDelete={onRequestDelete}
       />
     </div>

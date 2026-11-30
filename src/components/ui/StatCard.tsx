@@ -1,12 +1,13 @@
 import { cn } from '../../lib/utils';
 
 interface StatCardProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   label: string;
   value: string | number | null;
   placeholder?: string;
   gradient?: string;
   className?: string;
+  valueClassName?: string;
 }
 
 export function StatCard({
@@ -16,6 +17,7 @@ export function StatCard({
   placeholder = '—',
   gradient,
   className = '',
+  valueClassName,
 }: StatCardProps) {
   const displayValue = value !== null && value !== undefined ? value : placeholder;
   const isPlaceholder = value === null || value === undefined;
@@ -29,16 +31,18 @@ export function StatCard({
       )}
     >
       <div className="flex items-center gap-1.5 mb-1.5">
-        <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400">
-          {icon}
-        </div>
+        {icon && (
+          <div className="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center text-slate-400">
+            {icon}
+          </div>
+        )}
         <span className="text-2xs uppercase text-slate-400 tracking-wider">
           {label}
         </span>
       </div>
       <div className={cn(
         'text-xl font-bold tabular-nums',
-        isPlaceholder ? 'text-slate-600' : 'text-white'
+        valueClassName ?? (isPlaceholder ? 'text-slate-600' : 'text-white')
       )}>
         {displayValue}
       </div>

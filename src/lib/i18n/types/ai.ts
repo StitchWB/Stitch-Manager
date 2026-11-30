@@ -1,5 +1,30 @@
 export interface AiTranslations {
   ai: {
+    integrationsPage: {
+      workspaceTitle: string; workspaceDescription: string;
+      endpointTitle: string; endpointHint: string;
+      gatewayRunning: string; gatewayStopped: string;
+      localTokenLabel: string; installKeyHint: string;
+      proxySettings: string; testInChat: string;
+      transferTitle: string; transferDescription: string;
+      importModalDescription: string;
+      importAccounts: string; exportAccounts: string;
+      copyFailed: string; copied: string; sensitiveConfirm: string;
+    };
+    overviewPage: {
+      g1Title: string; g1Desc: string;
+      accountsTitle: string; accountsDesc: string;
+      keysTitle: string; keysDesc: string;
+      antigravityDesc: string;
+      g2Title: string; g2Desc: string;
+      routingTitle: string; routingDesc: string;
+      integrationsTitle: string; integrationsDesc: string;
+      monitoringTitle: string; monitoringDesc: string;
+      g3Title: string; g3Desc: string;
+      chatTitle: string; chatDesc: string;
+      notebooklmDesc: string;
+      pageTitle: string; pageDesc: string; openProviders: string;
+    };
     groups: {
       title: string;
       tabAccounts: string;

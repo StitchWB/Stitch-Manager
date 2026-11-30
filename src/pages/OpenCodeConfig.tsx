@@ -38,54 +38,28 @@ export default function OpenCodeConfig() {
   const rawTab = searchParams.get('tab');
   const activeTab = normalizeTab(rawTab);
   const migratedLegacyTab = useRef(false);
-  const language = useAppStore(state => state.language);
-  const copy =
-    language === 'ru'
-      ? {
-          eyebrow: 'AI Hub / Подключения / OpenCode',
-          title: 'Конфигурация OpenCode',
-          description: 'Провайдеры, роли агентов, модели и инструменты проверки в одном месте.',
-          sectionsLabel: 'Разделы OpenCode',
-          unsaved: 'Есть несохранённые изменения',
-          save: 'Сохранить конфигурацию',
-          loading: 'Загрузка конфигурации…',
-          connectToStitch: t('modelSync.connectToStitch'),
-          connectHint: t('modelSync.connectToStitchHint'),
-          connected: 'Stitch добавлен в конфигурацию OpenCode',
-          connectFailed: 'Не удалось подключить OpenCode к Stitch',
-        }
-      : {
-          eyebrow: 'AI Hub / Connections / OpenCode',
-          title: 'OpenCode configuration',
-          description: 'Manage providers, agent roles, model assignments and testing tools in one place.',
-          sectionsLabel: 'OpenCode sections',
-          unsaved: 'Unsaved changes',
-          save: 'Save configuration',
-          loading: 'Loading configuration…',
-          connectToStitch: t('modelSync.connectToStitch'),
-          connectHint: t('modelSync.connectToStitchHint'),
-          connected: 'Stitch added to the OpenCode configuration',
-          connectFailed: 'Could not connect OpenCode to Stitch',
-        };
-  const tabOptions = useMemo(
-    () =>
-      language === 'ru'
-        ? [
-            { value: 'providers', label: 'Провайдеры', icon: Server },
-            { value: 'agents', label: 'Агенты', icon: Bot },
-            { value: 'general', label: 'Общее', icon: Sliders },
-            { value: 'models', label: 'Модели', icon: Package },
-            { value: 'tester', label: 'API-тестер', icon: TestTube },
-          ]
-        : [
-            { value: 'providers', label: 'Providers', icon: Server },
-            { value: 'agents', label: 'Agents', icon: Bot },
-            { value: 'general', label: 'General', icon: Sliders },
-            { value: 'models', label: 'Models', icon: Package },
-            { value: 'tester', label: 'API Tester', icon: TestTube },
-          ],
-    [language]
-  );
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
+  const copy = {
+    eyebrow: t('opencode.configPage.eyebrow'),
+    title: t('opencode.configPage.title'),
+    description: t('opencode.configPage.description'),
+    sectionsLabel: t('opencode.configPage.sectionsLabel'),
+    unsaved: t('opencode.configPage.unsaved'),
+    save: t('opencode.configPage.save'),
+    loading: t('opencode.configPage.loading'),
+    connectToStitch: t('modelSync.connectToStitch'),
+    connectHint: t('modelSync.connectToStitchHint'),
+    connected: t('opencode.configPage.connected'),
+    connectFailed: t('opencode.configPage.connectFailed'),
+  };
+  const tabOptions = [
+    { value: 'providers', label: t('opencode.configPage.tabProviders'), icon: Server },
+    { value: 'agents', label: t('opencode.configPage.tabAgents'), icon: Bot },
+    { value: 'general', label: t('opencode.configPage.tabGeneral'), icon: Sliders },
+    { value: 'models', label: t('opencode.configPage.tabModels'), icon: Package },
+    { value: 'tester', label: t('opencode.configPage.tabTester'), icon: TestTube },
+  ];
   const [config, setConfig] = useState<OpenCodeConfig>({});
   const [ohMyConfig, setOhMyConfig] = useState<OhMyOpenAgentConfig>({});
   const [savedSnapshot, setSavedSnapshot] = useState('');

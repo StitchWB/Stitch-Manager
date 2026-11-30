@@ -202,12 +202,12 @@ export function ModelCatalogTable({
                       <div className="flex max-w-[220px] flex-wrap gap-1">
                         {model.inputModalities.map(modality => (
                           <Badge key={`in-${modality}`} variant="info" size="sm">
-                            in:{modality}
+                            {t('modelSync.catalog.modalityIn', { modality })}
                           </Badge>
                         ))}
                         {model.outputModalities.map(modality => (
                           <Badge key={`out-${modality}`} variant="slate" size="sm">
-                            out:{modality}
+                            {t('modelSync.catalog.modalityOut', { modality })}
                           </Badge>
                         ))}
                       </div>

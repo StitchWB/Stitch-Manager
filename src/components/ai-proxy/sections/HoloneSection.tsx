@@ -340,15 +340,15 @@ export function HoloneSection() {
         {enabled && (
           <div className="grid grid-cols-3 gap-2">
             <GlassCard className="p-3">
-              <div className="text-xl font-bold text-white">{status?.rule_count ?? 0}</div>
+              <div className="text-xl font-bold text-white tabular-nums">{status?.rule_count ?? 0}</div>
               <div className="text-[10px] text-slate-400 mt-0.5">{t('aiHub.holone.activeRules')}</div>
             </GlassCard>
             <GlassCard className="p-3">
-              <div className="text-xl font-bold text-white">{severityCounts.low + severityCounts.medium + severityCounts.high}</div>
+              <div className="text-xl font-bold text-white tabular-nums">{severityCounts.low + severityCounts.medium + severityCounts.high}</div>
               <div className="text-[10px] text-slate-400 mt-0.5">{t('aiHub.holone.findingsLastHour')}</div>
             </GlassCard>
             <GlassCard className="p-3">
-              <div className="text-xl font-bold text-red-400">{severityCounts.high}</div>
+              <div className="text-xl font-bold text-red-400 tabular-nums">{severityCounts.high}</div>
               <div className="text-[10px] text-slate-400 mt-0.5">{t('aiHub.holone.highSeverityBlocked')}</div>
             </GlassCard>
           </div>

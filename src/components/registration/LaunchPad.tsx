@@ -53,7 +53,7 @@ export function LaunchPad({
           value={count.toString()}
           onChange={event => onCountChange(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
           disabled={isRunning}
-          aria-label="Количество запусков"
+          aria-label={t('autoReg.launchPad.runCountAriaLabel')}
           className="w-[52px] text-center font-mono font-bold tabular-nums text-white"
           containerClassName="w-[52px] shrink-0"
         />

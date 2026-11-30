@@ -286,13 +286,15 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
         <div className="rounded-lg border border-white/10 bg-black/20 p-3">
           <div className="flex items-center justify-between">
             <div className="text-xs text-slate-400">{t("recorder.browser_runtime_install_modal.status")}</div>
-            <div className="text-xs text-slate-200">{status}</div>
+            <div className="text-xs text-slate-200">{t(`recorder.browser_runtime_install_modal.installStatus${status.charAt(0).toUpperCase()}${status.slice(1)}`)}</div>
           </div>
           {installed !== null &&
           <div className="mt-2 text-xs">
               <div className="text-slate-400">{t("recorder.browser_runtime_install_modal.runtime")}</div>
               <div className={installed ? 'text-emerald-300' : 'text-amber-300'}>
-                {installed ? 'Installed' : 'Not installed'}
+                {installed
+                  ? t('recorder.browser_runtime_install_modal.installedLabel')
+                  : t('recorder.browser_runtime_install_modal.notInstalledLabel')}
               </div>
             </div>
           }

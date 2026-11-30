@@ -26,5 +26,14 @@ export interface ProfilesTranslations {
       create_and_record: string;
       alias_prefix: string;
     }
+    toasts: {
+      cookieFilePickFailed: string;
+      profileDuplicated: string;
+      duplicateFailed: string;
+      fieldEmpty: string;
+      fieldCopied: string;
+      copyFieldFailed: string;
+      openFieldFailed: string;
+    }
   };
 }

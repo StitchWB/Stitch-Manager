@@ -40,7 +40,8 @@ const ROUTING_TAB_LABELS: Record<RoutingTab, string> = {
 
 export default function AiRoutingPage() {
   const navigate = useNavigate();
-  const language = useAppStore(state => state.language);
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const [searchParams, setSearchParams] = useSearchParams();
   const [isIdeWizardOpen, setIsIdeWizardOpen] = useState(false);
   const clientApiKey = useLocalChatToken();
@@ -111,11 +112,7 @@ export default function AiRoutingPage() {
       <PageHeader
         eyebrow={t('sidebar.aiHub')}
         title={t('aiHub.sections.routing.title')}
-        description={
-          language === 'ru'
-            ? 'Настройте источники, правила выбора, ротацию и единый AI Proxy.'
-            : 'Configure sources, selection rules, rotation, and the shared AI Proxy.'
-        }
+        description={t('aiHub.sections.routing.pageDescription')}
         className="px-4 py-2.5 md:px-5 md:py-3"
       />
 

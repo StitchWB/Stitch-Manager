@@ -165,5 +165,32 @@ export interface SchedulerTranslations {
     composedFlowTask: string;
     scheduledSuffix: string;
     labelSuccessRate: string;
+    toasts: {
+      loadTasksFailed: string;
+      loadTemplatesFailed: string;
+      taskCreated: string;
+      createTaskFailed: string;
+      createFromTemplateFailed: string;
+      taskUpdated: string;
+      updateTaskFailed: string;
+      taskDeleted: string;
+      deleteTaskFailed: string;
+      taskEnabled: string;
+      taskDisabled: string;
+      toggleTaskFailed: string;
+      taskExecuted: string;
+      executeTaskFailed: string;
+      loadHistoryFailed: string;
+      schedulerStarted: string;
+      startSchedulerFailed: string;
+      schedulerStopped: string;
+      stopSchedulerFailed: string;
+      templateCreated: string;
+      createTemplateFailed: string;
+      templateUpdated: string;
+      updateTemplateFailed: string;
+      templateDeleted: string;
+      deleteTemplateFailed: string;
+    };
   };
 }

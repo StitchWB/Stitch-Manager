@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { safeInvoke } from '../lib/backend/core';
 import { listen, type UnlistenFn } from '../lib/events';
 import { toast } from 'sonner';
+import { t } from '../lib/i18n';
 import type { ScheduledTask, TaskType, Schedule, TaskExecution } from '../types/generated';
 import type { SchedulerTemplate } from '../lib/backend/modules/scheduler';
 import { createLogger } from '../lib/observability/logger';
@@ -73,7 +74,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
       }));
     } catch (error) {
       console.error('[Scheduler] Failed to fetch tasks:', error);
-      toast.error('Failed to load scheduled tasks');
+      toast.error(t('scheduler.toasts.loadTasksFailed'));
       set({ loading: false });
     }
   },
@@ -85,7 +86,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
       set({ templates, templatesLoading: false });
     } catch (error) {
       console.error('[Scheduler] Failed to fetch templates:', error);
-      toast.error('Failed to load scheduler templates');
+      toast.error(t('scheduler.toasts.loadTemplatesFailed'));
       set({ templatesLoading: false, templates: [] });
     }
   },
@@ -93,11 +94,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   createTask: async (name, taskType, schedule, config) => {
     try {
       await safeInvoke('create_scheduled_task', { name, taskType, schedule, config });
-      toast.success('Task created successfully');
+      toast.success(t('scheduler.toasts.taskCreated'));
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to create task:', error);
-      toast.error('Failed to create task');
+      toast.error(t('scheduler.toasts.createTaskFailed'));
       throw error;
     }
   },
@@ -108,11 +109,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
         templateId,
         nameOverride: nameOverride ?? null,
       });
-      toast.success('Task created successfully');
+      toast.success(t('scheduler.toasts.taskCreated'));
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to create task from template:', error);
-      toast.error('Failed to create task from template');
+      toast.error(t('scheduler.toasts.createFromTemplateFailed'));
       throw error;
     }
   },
@@ -120,11 +121,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   updateTask: async task => {
     try {
       await safeInvoke('update_scheduled_task', { task });
-      toast.success('Task updated successfully');
+      toast.success(t('scheduler.toasts.taskUpdated'));
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to update task:', error);
-      toast.error('Failed to update task');
+      toast.error(t('scheduler.toasts.updateTaskFailed'));
       throw error;
     }
   },
@@ -132,34 +133,34 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   deleteTask: async taskId => {
     try {
       await safeInvoke('delete_scheduled_task', { taskId });
-      toast.success('Task deleted successfully');
+      toast.success(t('scheduler.toasts.taskDeleted'));
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to delete task:', error);
-      toast.error('Failed to delete task');
+      toast.error(t('scheduler.toasts.deleteTaskFailed'));
     }
   },
 
   toggleTask: async (taskId, enabled) => {
     try {
       await safeInvoke('toggle_scheduled_task', { taskId, enabled });
-      toast.success(enabled ? 'Task enabled' : 'Task disabled');
+      toast.success(enabled ? t('scheduler.toasts.taskEnabled') : t('scheduler.toasts.taskDisabled'));
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to toggle task:', error);
-      toast.error('Failed to toggle task');
+      toast.error(t('scheduler.toasts.toggleTaskFailed'));
     }
   },
 
   executeNow: async taskId => {
     try {
       const result = await safeInvoke<string>('execute_task_now', { taskId });
-      toast.success('Task executed successfully');
+      toast.success(t('scheduler.toasts.taskExecuted'));
       log.debug('Execution result:', result);
       await get().fetchTasks();
     } catch (error) {
       console.error('[Scheduler] Failed to execute task:', error);
-      toast.error('Failed to execute task');
+      toast.error(t('scheduler.toasts.executeTaskFailed'));
     }
   },
 
@@ -168,7 +169,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
       return await safeInvoke<TaskExecution[]>('get_task_executions', { taskId, limit });
     } catch (error) {
       console.error('[Scheduler] Failed to get executions:', error);
-      toast.error('Failed to load execution history');
+      toast.error(t('scheduler.toasts.loadHistoryFailed'));
       return [];
     }
   },
@@ -177,10 +178,10 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
     try {
       await safeInvoke('start_scheduler');
       set({ isRunning: true, statusError: null });
-      toast.success('Scheduler started');
+      toast.success(t('scheduler.toasts.schedulerStarted'));
     } catch (error) {
       console.error('[Scheduler] Failed to start scheduler:', error);
-      toast.error('Failed to start scheduler');
+      toast.error(t('scheduler.toasts.startSchedulerFailed'));
     }
   },
 
@@ -188,10 +189,10 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
     try {
       await safeInvoke('stop_scheduler');
       set({ isRunning: false, statusError: null });
-      toast.success('Scheduler stopped');
+      toast.success(t('scheduler.toasts.schedulerStopped'));
     } catch (error) {
       console.error('[Scheduler] Failed to stop scheduler:', error);
-      toast.error('Failed to stop scheduler');
+      toast.error(t('scheduler.toasts.stopSchedulerFailed'));
     }
   },
 
@@ -214,11 +215,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
         schedule: params.schedule,
         config: params.config,
       });
-      toast.success('Template created successfully');
+      toast.success(t('scheduler.toasts.templateCreated'));
       await get().fetchTemplates();
     } catch (error) {
       console.error('[Scheduler] Failed to create template:', error);
-      toast.error('Failed to create template');
+      toast.error(t('scheduler.toasts.createTemplateFailed'));
       throw error;
     }
   },
@@ -226,11 +227,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   updateTemplate: async template => {
     try {
       await safeInvoke('update_scheduler_template', { template });
-      toast.success('Template updated successfully');
+      toast.success(t('scheduler.toasts.templateUpdated'));
       await get().fetchTemplates();
     } catch (error) {
       console.error('[Scheduler] Failed to update template:', error);
-      toast.error('Failed to update template');
+      toast.error(t('scheduler.toasts.updateTemplateFailed'));
       throw error;
     }
   },
@@ -238,11 +239,11 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   deleteTemplate: async templateId => {
     try {
       await safeInvoke('delete_scheduler_template', { templateId });
-      toast.success('Template deleted successfully');
+      toast.success(t('scheduler.toasts.templateDeleted'));
       await get().fetchTemplates();
     } catch (error) {
       console.error('[Scheduler] Failed to delete template:', error);
-      toast.error('Failed to delete template');
+      toast.error(t('scheduler.toasts.deleteTemplateFailed'));
     }
   },
 }));

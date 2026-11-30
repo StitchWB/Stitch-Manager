@@ -38,8 +38,8 @@ export function InboxFiltersSection({
 }: InboxFiltersSectionProps) {
   return (
     <CollapsibleSection
-      title="Фильтры"
-      description="Критерии поиска писем"
+      title={t('autoReg.inboxFiltersSection.sectionTitle')}
+      description={t('autoReg.inboxFiltersSection.sectionDescription')}
       icon={<Filter className="w-5 h-5 text-slate-400" />}
       defaultExpanded={allExpanded || false}
       disabled={disabled || !session}
@@ -47,47 +47,47 @@ export function InboxFiltersSection({
     >
       <div className={cn('space-y-3', !session && 'opacity-60')}>
         <FormGrid responsive>
-          <Tooltip content="Фильтр по отправителю. Оставьте пустым для всех писем">
+          <Tooltip content={t('autoReg.inboxFiltersSection.fromTooltip')}>
             <Input
-              label="Отправитель содержит"
+              label={t('autoReg.inboxFiltersSection.fromLabel')}
               value={queryFrom}
               onChange={e => onQueryFromChange(e.target.value)}
-              placeholder="например, noreply@"
+              placeholder={t('autoReg.inboxFiltersSection.fromPlaceholder')}
               disabled={!session || disabled || isBusy}
             />
           </Tooltip>
-          <Tooltip content="Фильтр по теме письма">
+          <Tooltip content={t('autoReg.inboxFiltersSection.subjectTooltip')}>
             <Input
-              label="Тема содержит"
+              label={t('autoReg.inboxFiltersSection.subjectLabel')}
               value={querySubject}
               onChange={e => onQuerySubjectChange(e.target.value)}
-              placeholder="например, verification"
+              placeholder={t('autoReg.inboxFiltersSection.subjectPlaceholder')}
               disabled={!session || disabled || isBusy}
             />
           </Tooltip>
-          <Tooltip content="Фильтр по содержимому письма">
+          <Tooltip content={t('autoReg.inboxFiltersSection.bodyTooltip')}>
             <Input
-              label="Тело содержит"
+              label={t('autoReg.inboxFiltersSection.bodyLabel')}
               value={queryBody}
               onChange={e => onQueryBodyChange(e.target.value)}
-              placeholder="например, код подтверждения"
+              placeholder={t('autoReg.inboxFiltersSection.bodyPlaceholder')}
               disabled={!session || disabled || isBusy}
             />
           </Tooltip>
           <div className="flex items-end">
-            <Tooltip content="Проверять только непрочитанные письма">
+            <Tooltip content={t('autoReg.inboxFiltersSection.unreadTooltip')}>
               <Checkbox
                 checked={unreadOnly}
                 onChange={e => onUnreadOnlyChange(e.target.checked)}
                 disabled={!session || disabled || isBusy}
-                label="Только непрочитанные"
+                label={t('autoReg.inboxFiltersSection.unreadLabel')}
               />
             </Tooltip>
           </div>
         </FormGrid>
 
         <div className="flex gap-2 flex-wrap">
-          <Tooltip content="Показать список полученных писем">
+          <Tooltip content={t('autoReg.inboxFiltersSection.listTooltip')}>
             <Button
               variant="primary"
               size="sm"

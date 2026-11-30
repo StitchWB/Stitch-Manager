@@ -43,6 +43,8 @@ export const modelSync: ModelSyncTranslations = {
       allTools: 'Все модели',
       toolsOnly: 'С инструментами',
       noToolsOnly: 'Без инструментов',
+      modalityIn: 'in:{modality}',
+      modalityOut: 'out:{modality}',
       columns: {
         selected: 'Синк',
         model: 'Модель',

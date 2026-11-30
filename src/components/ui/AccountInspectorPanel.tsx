@@ -37,7 +37,6 @@ export interface AccountInspectorPanelProps {
   onCaptureWebCookies?: (id: number) => void;
   onToggleAutoRefreshQuota?: (account: Account) => void;
   onCopyRefUrl?: (refUrl: string) => void;
-  onRefreshRefUrl?: (id: number) => void;
   onCopyToken: (token: string) => void;
   onUpdate?: (accountId: number, updates: { notes?: string; tags?: string }) => Promise<void>;
   onRequestDelete: (accountId: number) => void;
@@ -58,7 +57,6 @@ export function AccountInspectorPanel({
   onCaptureWebCookies,
   onToggleAutoRefreshQuota,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onCopyToken,
   onUpdate,
   onRequestDelete,
@@ -181,7 +179,6 @@ export function AccountInspectorPanel({
         onRefreshToken={handleRefreshToken}
         onCopyToken={onCopyToken}
         onCopyRefUrl={onCopyRefUrl}
-        onRefreshRefUrl={onRefreshRefUrl}
         onRequestDelete={onRequestDelete}
         copy={copy}
       />

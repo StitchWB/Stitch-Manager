@@ -59,7 +59,7 @@ describe('chat failure diagnostics', () => {
     try {
       const { result } = renderHook(() => useChat({ apiUrl: '/v1/messages', model: 'velly/anthropic/sonnet' }));
       await act(async () => result.current.sendMessage('Hi'));
-      expect(result.current.error).toBe('Модель завершила поток без текста ответа');
+      expect(result.current.error).toBe('The model finished the stream with no response text');
       expect(result.current.messages.find(message => message.role === 'assistant')?.debug?.responseStatus).toBe(200);
     } finally { globalThis.TextDecoder = previousDecoder; }
   });

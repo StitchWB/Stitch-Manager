@@ -31,7 +31,8 @@ interface AiIntegrationsProps {
 export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiIntegrationsProps) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const language = useAppStore(state => state.language);
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const [copied, setCopied] = useState<'url' | 'key' | null>(null);
   const [localToken, setLocalToken] = useState('');
   const [gatewayBaseUrl, setGatewayBaseUrl] = useState(() => fallbackGatewayBaseUrl());
@@ -97,58 +98,26 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
 
   const baseUrl = baseUrlOverride ?? gatewayBaseUrl;
   const effectiveClientApiKey = clientApiKey ?? localToken;
-  const isRu = language === 'ru';
-  const copy = isRu
-    ? {
-      workspaceTitle: 'AI Gateway',
-      workspaceDescription:
-        'OpenAI-совместимый endpoint встроен в backend Stitch. Внешний proxy для него не нужен.',
-      endpointTitle: 'Gateway endpoint и ключ',
-      endpointHint:
-        'Укажите Base URL в клиенте и передавайте ключ как Authorization: Bearer <key>. Локальный ключ ниже действует только на этом компьютере; Model Sync записывает в opencode/omp отдельные install-ключи с ограниченным доступом.',
-      gatewayRunning: 'AI Gateway работает',
-      gatewayStopped: 'AI Gateway недоступен',
-      localTokenLabel: 'Локальный gateway-ключ',
-      installKeyHint:
-        'Не вставляйте этот локальный ключ в конфиги opencode/omp вручную: кнопка Model Sync создаёт отдельные install-ключи, которые можно отозвать без смены локального токена.',
-      proxySettings: 'Настройки Gateway',
-      testInChat: 'Проверить в чате',
-      transferTitle: 'Перенос аккаунтов',
-      transferDescription:
-        'Импортируйте JSON-бэкап или экспортируйте текущие аккаунты в JSON/CSV.',
-      importModalDescription:
-        'Вставьте JSON-бэкап аккаунтов. Данные будут проверены до импорта.',
-      importAccounts: 'Импорт JSON',
-      exportAccounts: 'Экспорт',
-      copyFailed: 'Не удалось скопировать значение',
-      copied: 'Скопировано',
-      sensitiveConfirm: 'Скопировать значение с секретами в буфер обмена?',
-    }
-    : {
-      workspaceTitle: 'AI Gateway',
-      workspaceDescription:
-        'An OpenAI-compatible endpoint built into the Stitch backend. No external proxy is required.',
-      endpointTitle: 'Gateway endpoint and key',
-      endpointHint:
-        'Use this Base URL in your client and send the key as Authorization: Bearer <key>. The local key below works only on this machine; Model Sync provisions separate least-privilege install keys for opencode/omp.',
-      gatewayRunning: 'AI Gateway is running',
-      gatewayStopped: 'AI Gateway is unavailable',
-      localTokenLabel: 'Local gateway key',
-      installKeyHint:
-        'Do not paste this local key into opencode/omp configs manually: Model Sync creates separate install keys that can be revoked without rotating the local token.',
-      proxySettings: 'Gateway settings',
-      testInChat: 'Test in Chat',
-      transferTitle: 'Move accounts',
-      transferDescription:
-        'Import a JSON backup or export current accounts as JSON/CSV.',
-      importModalDescription:
-        'Paste an account JSON backup. The data is validated before import.',
-      importAccounts: 'Import JSON',
-      exportAccounts: 'Export',
-      copyFailed: 'Could not copy the value',
-      copied: 'Copied',
-      sensitiveConfirm: 'Copy a value containing secrets to the clipboard?',
-    };
+  const copy = {
+    workspaceTitle: t('ai.integrationsPage.workspaceTitle'),
+    workspaceDescription: t('ai.integrationsPage.workspaceDescription'),
+    endpointTitle: t('ai.integrationsPage.endpointTitle'),
+    endpointHint: t('ai.integrationsPage.endpointHint'),
+    gatewayRunning: t('ai.integrationsPage.gatewayRunning'),
+    gatewayStopped: t('ai.integrationsPage.gatewayStopped'),
+    localTokenLabel: t('ai.integrationsPage.localTokenLabel'),
+    installKeyHint: t('ai.integrationsPage.installKeyHint'),
+    proxySettings: t('ai.integrationsPage.proxySettings'),
+    testInChat: t('ai.integrationsPage.testInChat'),
+    transferTitle: t('ai.integrationsPage.transferTitle'),
+    transferDescription: t('ai.integrationsPage.transferDescription'),
+    importModalDescription: t('ai.integrationsPage.importModalDescription'),
+    importAccounts: t('ai.integrationsPage.importAccounts'),
+    exportAccounts: t('ai.integrationsPage.exportAccounts'),
+    copyFailed: t('ai.integrationsPage.copyFailed'),
+    copied: t('ai.integrationsPage.copied'),
+    sensitiveConfirm: t('ai.integrationsPage.sensitiveConfirm'),
+  };
 
   const handleCopy = useCallback(
     async (

@@ -28,43 +28,23 @@ export function RotationSettingsPanel({
   capabilities,
   visible = true,
 }: RotationSettingsPanelProps) {
-  const language = useAppStore(state => state.language);
-  const isRu = language === 'ru';
-  const copy = isRu
-    ? {
-      eyebrow: 'Умная маршрутизация',
-      title: 'Как выбирается следующий аккаунт',
-      description:
-        'Сначала проверяется доступная ёмкость RPM/TPM, затем применяется стратегия, после ошибки — cooldown.',
-      capacity: '1. Ёмкость',
-      capacityHint: 'RPM и TPM',
-      strategy: '2. Выбор',
-      strategyHint: 'Алгоритм ротации',
-      health: '3. Защита',
-      healthHint: 'Health и cooldown',
-      rotation: 'Ротация между аккаунтами',
-      rotationHint:
-        'Выбирает другой доступный ключ или аккаунт. Лимиты RPM/TPM работают независимо от этого переключателя.',
-      saving: 'Сохранение…',
-      saved: 'Автосохранение',
-    }
-    : {
-      eyebrow: 'Smart routing',
-      title: 'How the next account is selected',
-      description:
-        'Capacity is checked against RPM/TPM first, then the strategy is applied, followed by failure cooldown.',
-      capacity: '1. Capacity',
-      capacityHint: 'RPM and TPM',
-      strategy: '2. Selection',
-      strategyHint: 'Rotation algorithm',
-      health: '3. Protection',
-      healthHint: 'Health and cooldown',
-      rotation: 'Rotate between accounts',
-      rotationHint:
-        'Selects another eligible key or account. RPM/TPM limits work independently from this switch.',
-      saving: 'Saving…',
-      saved: 'Auto-save',
-    };
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
+  const copy = {
+    eyebrow: t('aiProxy.rotation.eyebrow'),
+    title: t('aiProxy.rotation.title'),
+    description: t('aiProxy.rotation.description'),
+    capacity: t('aiProxy.rotation.capacity'),
+    capacityHint: t('aiProxy.rotation.capacityHint'),
+    strategy: t('aiProxy.rotation.strategy'),
+    strategyHint: t('aiProxy.rotation.strategyHint'),
+    health: t('aiProxy.rotation.health'),
+    healthHint: t('aiProxy.rotation.healthHint'),
+    rotation: t('aiProxy.rotation.rotation'),
+    rotationHint: t('aiProxy.rotation.rotationHint'),
+    saving: t('aiProxy.rotation.saving'),
+    saved: t('aiProxy.rotation.saved'),
+  };
   const [config, setConfig] = useState<BackgroundManagerConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

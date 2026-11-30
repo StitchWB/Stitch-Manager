@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { t } from '../lib/i18n';
 
 import type {
   GoogleSheetsAccountAuthLink,
@@ -655,7 +656,7 @@ export function useIdentityGraphPanel({
 
   const handleInitSchema = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     try {
@@ -668,13 +669,13 @@ export function useIdentityGraphPanel({
       setSchemaStatus('success');
       setSchemaMessage(
         status.warnings.length
-          ? `Schema initialized with warnings: ${status.warnings[0]}`
-          : 'Schema initialized successfully'
+          ? t('accounts.identityGraph.toasts.schemaInitWarnings', { warning: status.warnings[0] })
+          : t('accounts.identityGraph.toasts.schemaInitSuccess')
       );
       if (onRetry) {
         await onRetry();
       }
-      toast.success('Google Sheets schema initialized');
+      toast.success(t('accounts.identityGraph.toasts.schemaInitialized'));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setSchemaStatus('error');
@@ -685,7 +686,7 @@ export function useIdentityGraphPanel({
 
   const handleSaveLink = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     if (
@@ -693,7 +694,7 @@ export function useIdentityGraphPanel({
       !editorState.toServiceSheet ||
       !editorState.toServiceAccountId
     ) {
-      toast.error('Identity, service sheet, and service account are required.');
+      toast.error(t('accounts.identityGraph.toasts.linkFieldsRequired'));
       return;
     }
     try {
@@ -741,7 +742,7 @@ export function useIdentityGraphPanel({
         link: buildKeyValueList(nextRecord),
       });
 
-      toast.success(editorMode === 'create' ? 'Link created' : 'Link updated');
+      toast.success(editorMode === 'create' ? t('accounts.identityGraph.toasts.linkCreated') : t('accounts.identityGraph.toasts.linkUpdated'));
       setEditorOpen(false);
       if (onRetry) {
         await onRetry();
@@ -764,12 +765,12 @@ export function useIdentityGraphPanel({
 
   const handleDeleteLink = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     const linkId = editorState.linkId.trim();
     if (!linkId) {
-      toast.error('This link does not have a stable link_id yet. Save it first.');
+      toast.error(t('accounts.identityGraph.toasts.linkNoStableId'));
       return;
     }
     try {
@@ -779,7 +780,7 @@ export function useIdentityGraphPanel({
         serviceAccountJson: serviceAccountJson.trim(),
         linkId,
       });
-      toast.success('Link deleted');
+      toast.success(t('accounts.identityGraph.toasts.linkDeleted'));
       setEditorOpen(false);
       if (onRetry) {
         await onRetry();
@@ -793,17 +794,17 @@ export function useIdentityGraphPanel({
 
   const handleSaveAccountRelation = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     const from = unpackAccountRef(accountRelationState.fromAccount);
     const to = unpackAccountRef(accountRelationState.toAccount);
     if (!from.provider || !from.login || !to.provider || !to.login) {
-      toast.error('From account and to account are required.');
+      toast.error(t('accounts.identityGraph.toasts.relationFieldsRequired'));
       return;
     }
     if (from.provider === to.provider && from.login === to.login) {
-      toast.error('From and to account must be different.');
+      toast.error(t('accounts.identityGraph.toasts.relationMustDiffer'));
       return;
     }
 
@@ -828,7 +829,7 @@ export function useIdentityGraphPanel({
       });
 
       setAccountRelationState(prev => ({ ...prev, accountLinkId }));
-      toast.success('Account relation saved');
+      toast.success(t('accounts.identityGraph.toasts.relationSaved'));
       if (onRetry) {
         await onRetry();
       }
@@ -842,11 +843,11 @@ export function useIdentityGraphPanel({
   const handleDeleteAccountRelation = useCallback(
     async (accountLinkId: string) => {
       if (!connectionReady) {
-        toast.error('Set Spreadsheet ID and Service Account JSON first.');
+        toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
         return;
       }
       if (!accountLinkId.trim()) {
-        toast.error('Invalid account_link_id');
+        toast.error(t('accounts.identityGraph.toasts.invalidAccountLinkId'));
         return;
       }
       try {
@@ -856,7 +857,7 @@ export function useIdentityGraphPanel({
           serviceAccountJson: serviceAccountJson.trim(),
           accountLinkId,
         });
-        toast.success('Account relation deleted');
+        toast.success(t('accounts.identityGraph.toasts.relationDeleted'));
         if (onRetry) {
           await onRetry();
         }
@@ -871,17 +872,17 @@ export function useIdentityGraphPanel({
 
   const handleSaveProfileRelation = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     if (!profileRelationState.profileAlias) {
-      toast.error('Profile alias is required.');
+      toast.error(t('accounts.identityGraph.toasts.profileAliasRequired'));
       return;
     }
 
     const account = unpackAccountRef(profileRelationState.account);
     if (!account.provider || !account.login) {
-      toast.error('Account is required.');
+      toast.error(t('accounts.identityGraph.toasts.accountRequired'));
       return;
     }
 
@@ -904,7 +905,7 @@ export function useIdentityGraphPanel({
       });
 
       setProfileRelationState(prev => ({ ...prev, profileLinkId }));
-      toast.success('Profile relation saved');
+      toast.success(t('accounts.identityGraph.toasts.profileRelationSaved'));
       if (onRetry) {
         await onRetry();
       }
@@ -918,11 +919,11 @@ export function useIdentityGraphPanel({
   const handleDeleteProfileRelation = useCallback(
     async (profileLinkId: string) => {
       if (!connectionReady) {
-        toast.error('Set Spreadsheet ID and Service Account JSON first.');
+        toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
         return;
       }
       if (!profileLinkId.trim()) {
-        toast.error('Invalid profile_link_id');
+        toast.error(t('accounts.identityGraph.toasts.invalidProfileLinkId'));
         return;
       }
       try {
@@ -932,7 +933,7 @@ export function useIdentityGraphPanel({
           serviceAccountJson: serviceAccountJson.trim(),
           profileLinkId,
         });
-        toast.success('Profile relation deleted');
+        toast.success(t('accounts.identityGraph.toasts.profileRelationDeleted'));
         if (onRetry) {
           await onRetry();
         }
@@ -947,19 +948,19 @@ export function useIdentityGraphPanel({
 
   const handleSaveAuthMethod = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     if (!authMethodState.authType || !authMethodState.provider) {
-      toast.error('Auth type and provider are required.');
+      toast.error(t('accounts.identityGraph.toasts.authFieldsRequired'));
       return;
     }
     if (authMethodState.authType === 'api_key' && !authMethodState.secretRef.trim()) {
-      toast.error('secret_ref is required for api_key auth type.');
+      toast.error(t('accounts.identityGraph.toasts.secretRefRequired'));
       return;
     }
     if (authMethodState.secretRef.trim().length > 0 && !authMethodState.secretRef.includes(':')) {
-      toast.error('secret_ref should look like a vault reference (example: vault:openai/key-1).');
+      toast.error(t('accounts.identityGraph.toasts.secretRefFormat'));
       return;
     }
     const principal = unpackAccountRef(authMethodState.principalAccount);
@@ -985,7 +986,7 @@ export function useIdentityGraphPanel({
       });
 
       setAuthMethodState(prev => ({ ...prev, authMethodId }));
-      toast.success('Auth method saved');
+      toast.success(t('accounts.identityGraph.toasts.authMethodSaved'));
       if (onRetry) {
         await onRetry();
       }
@@ -999,11 +1000,11 @@ export function useIdentityGraphPanel({
   const handleDeleteAuthMethod = useCallback(
     async (authMethodId: string) => {
       if (!connectionReady) {
-        toast.error('Set Spreadsheet ID and Service Account JSON first.');
+        toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
         return;
       }
       if (!authMethodId.trim()) {
-        toast.error('Invalid auth_method_id');
+        toast.error(t('accounts.identityGraph.toasts.invalidAuthMethodId'));
         return;
       }
       try {
@@ -1013,7 +1014,7 @@ export function useIdentityGraphPanel({
           serviceAccountJson: serviceAccountJson.trim(),
           authMethodId,
         });
-        toast.success('Auth method deleted');
+        toast.success(t('accounts.identityGraph.toasts.authMethodDeleted'));
         if (onRetry) {
           await onRetry();
         }
@@ -1028,12 +1029,12 @@ export function useIdentityGraphPanel({
 
   const handleSaveAccountAuthLink = useCallback(async () => {
     if (!connectionReady) {
-      toast.error('Set Spreadsheet ID and Service Account JSON first.');
+      toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
       return;
     }
     const account = unpackAccountRef(accountAuthLinkState.account);
     if (!account.provider || !account.login || !accountAuthLinkState.authMethodId) {
-      toast.error('Account and auth method are required.');
+      toast.error(t('accounts.identityGraph.toasts.authLinkFieldsRequired'));
       return;
     }
 
@@ -1041,7 +1042,7 @@ export function useIdentityGraphPanel({
       accountAuthLinkState.channel === 'browser' &&
       !(accountAuthLinkState.profileAlias || '').trim()
     ) {
-      toast.error('profile_alias is required when channel=browser.');
+      toast.error(t('accounts.identityGraph.toasts.profileAliasRequiredBrowser'));
       return;
     }
 
@@ -1064,7 +1065,7 @@ export function useIdentityGraphPanel({
         const primaryConflicts = sameAccountLinks.filter(link => link.isPrimary);
         if (primaryConflicts.length > 0) {
           toast.warning(
-            'Existing primary auth links found for this account. Demoting previous primary links.'
+            t('accounts.identityGraph.toasts.primaryDemoteWarning')
           );
         }
 
@@ -1106,7 +1107,7 @@ export function useIdentityGraphPanel({
       });
 
       setAccountAuthLinkState(prev => ({ ...prev, accountAuthLinkId }));
-      toast.success('Account auth link saved');
+      toast.success(t('accounts.identityGraph.toasts.authLinkSaved'));
       if (onRetry) {
         await onRetry();
       }
@@ -1120,11 +1121,11 @@ export function useIdentityGraphPanel({
   const handleDeleteAccountAuthLink = useCallback(
     async (accountAuthLinkId: string) => {
       if (!connectionReady) {
-        toast.error('Set Spreadsheet ID and Service Account JSON first.');
+        toast.error(t('accounts.identityGraph.toasts.connectionRequired'));
         return;
       }
       if (!accountAuthLinkId.trim()) {
-        toast.error('Invalid account_auth_link_id');
+        toast.error(t('accounts.identityGraph.toasts.invalidAuthLinkId'));
         return;
       }
       try {
@@ -1134,7 +1135,7 @@ export function useIdentityGraphPanel({
           serviceAccountJson: serviceAccountJson.trim(),
           accountAuthLinkId,
         });
-        toast.success('Account auth link deleted');
+        toast.success(t('accounts.identityGraph.toasts.authLinkDeleted'));
         if (onRetry) {
           await onRetry();
         }
@@ -1183,13 +1184,13 @@ export function useIdentityGraphPanel({
       activeIdentity?.primaryEmail || activeIdentity?.label || ''
     );
     if (!identityEmail) {
-      toast.error('No active identity with email/login to quick-fill from.');
+      toast.error(t('accounts.identityGraph.toasts.noActiveIdentity'));
       return;
     }
 
     const match = accountOptions.find(option => option.value.endsWith(`::${identityEmail}`));
     if (!match) {
-      toast.error(`No local account matched active identity login: ${identityEmail}`);
+      toast.error(t('accounts.identityGraph.toasts.noAccountMatch', { email: identityEmail }));
       return;
     }
 
@@ -1201,7 +1202,7 @@ export function useIdentityGraphPanel({
       ...prev,
       account: match.value,
     }));
-    toast.success('Quick-filled account from active identity');
+    toast.success(t('accounts.identityGraph.toasts.quickFilled'));
   }, [activeIdentity, accountOptions]);
 
   const currentSheetServiceOptions = useMemo(() => {

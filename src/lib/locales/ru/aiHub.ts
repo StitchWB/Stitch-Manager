@@ -853,7 +853,11 @@ holone: {
         title: "HoloNe Защита"
       },
       routing: {
-        title: "Маршрутизация"
+        title: "Маршрутизация",
+        pageDescription: "Настройте источники, правила выбора, ротацию и единый AI Proxy."
+      },
+      workspace: {
+        ariaLabel: "Рабочее пространство AI Hub"
       },
     },
     table: {

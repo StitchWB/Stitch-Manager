@@ -55,6 +55,42 @@ export interface AutoRegTranslations {
       rust: string;
       symbolUnit: string;
       v2: string;
+      kiroOnly: string;
+      shardNotInstalled: string;
+      cloakInstalled: string;
+      cloakMissing: string;
+      engineDownloading: string;
+      engineInstalledVersion: string;
+      fingerprintsSuffix: string;
+      engineNotInstalled: string;
+      downloading: string;
+      downloadNow: string;
+      browserWindow: string;
+      browserWindowTip: string;
+      realisticTyping: string;
+      realisticTypingTip: string;
+      humanDelays: string;
+      humanDelaysTip: string;
+      errorScreenshots: string;
+      errorScreenshotsTip: string;
+      speedLabel: string;
+      speedTip: string;
+      delayLabel: string;
+      delayTip: string;
+      passwordLengthLabel: string;
+      timeoutsGroup: string;
+      timeoutEmailTip: string;
+      timeoutOauthTip: string;
+      timeoutAccessLabel: string;
+      timeoutAccessTip: string;
+      timeoutPageLabel: string;
+      timeoutPageTip: string;
+      timeoutElementLabel: string;
+      timeoutElementTip: string;
+      timeoutImapTip: string;
+      cardsGroup: string;
+      planFreeSub: string;
+      v2Tooltip: string;
     }
     host: string;
     identity_tab: {
@@ -64,10 +100,142 @@ export interface AutoRegTranslations {
       recommended: string;
     }
     imapCredentials: string;
+    inboxConfirm: {
+      deleteTitle: string;
+      deleteMessage: string;
+      deleteConfirm: string;
+    }
+    inboxLog: {
+      connected: string;
+      connectFailed: string;
+      disconnected: string;
+      disconnectFailed: string;
+      loaded: string;
+      listFailed: string;
+      received: string;
+      noSubject: string;
+      waitFinished: string;
+      markedRead: string;
+      markReadFailed: string;
+      deleted: string;
+      deleteFailed: string;
+    }
+    configTabs: {
+      all: string;
+      identity: string;
+      browser: string;
+      network: string;
+      launch: string;
+      notify: string;
+    };
+    soundOptions: {
+      taksi: string;
+      pkh: string;
+      fotoapparat: string;
+      skypeError: string;
+      otkaz1: string;
+      grustnyiyBip: string;
+      rezkiyBip: string;
+      oshibochnoeDeystvie: string;
+    };
+    launchPad: {
+      runCountAriaLabel: string;
+    };
+    providerRequirements: {
+      openaiTitle: string;
+      openaiPoint1: string;
+      openaiPoint2: string;
+      openaiPoint3: string;
+      awsTitle: string;
+      awsPoint1: string;
+    };
+    strategyOptions: {
+      mail33: string;
+      customDomain: string;
+      gmail: string;
+      standard: string;
+    };
+    logVerbosity: {
+      minimal: string;
+      normal: string;
+      verbose: string;
+      debug: string;
+    };
+    pipelineSteps: {
+      signup: string;
+      confirm_email: string;
+      onboarding: string;
+      api_key: string;
+      billing: string;
+      landing: string;
+      builder_id: string;
+      verification: string;
+      password: string;
+      oauth_redirect: string;
+      mfa_registration: string;
+      stripe_billing: string;
+      plan_selection: string;
+      otp_verify: string;
+      create_token: string;
+      verify_email: string;
+    };
+    consolePanel: {
+      closeAria: string;
+      emptyTitle: string;
+      emptyDescReady: string;
+      emptyDescNotReady: string;
+    };
+    donorPanel: {
+      refreshAria: string;
+      loadError: string;
+      noDonors: string;
+      exhaustedSuffix: string;
+      customLinkSelected: string;
+      customLinkEmpty: string;
+    };
+    commandCenter: {
+      secondsShort: string;
+      customDomain: string;
+      proxyChip: string;
+      directChip: string;
+      soundOn: string;
+      soundOff: string;
+    };
+    automation: {
+      activeVsTargetTooltip: string;
+      settingsUpdatedLog: string;
+    };
+    inboxAdvancedSection: {
+      sectionTitle: string;
+      sectionDescription: string;
+      timeoutTooltip: string;
+      timeoutLabel: string;
+      pollTooltip: string;
+      pollLabel: string;
+      dedupeTooltip: string;
+      dedupeLabel: string;
+      waitTooltip: string;
+    }
     inboxFiltersSection: {
       listButton: string;
+      sectionTitle: string;
+      sectionDescription: string;
+      fromTooltip: string;
+      fromLabel: string;
+      fromPlaceholder: string;
+      subjectTooltip: string;
+      subjectLabel: string;
+      subjectPlaceholder: string;
+      bodyTooltip: string;
+      bodyLabel: string;
+      bodyPlaceholder: string;
+      unreadTooltip: string;
+      unreadLabel: string;
+      listTooltip: string;
     }
     inboxMessagesSection: {
+      sectionTitle: string;
+      sectionDescription: string;
       deleteButton: string;
       deleteTooltip: string;
       emptyDescription: string;
@@ -81,6 +249,19 @@ export interface AutoRegTranslations {
       connectButton: string;
       disconnectButton: string;
       sessionLabel: string;
+      sectionTitle: string;
+      sectionDescription: string;
+      providerLabel: string;
+      providerTooltip: string;
+      mailtmAddressTooltip: string;
+      mailtmAddressLabel: string;
+      mailtmPasswordTooltip: string;
+      mailtmPasswordLabel: string;
+      mailtmPasswordPlaceholder: string;
+      mailtmBaseUrlTooltip: string;
+      mailtmBaseUrlLabel: string;
+      connectTooltip: string;
+      disconnectTooltip: string;
     }
     launchContextProfile: string;
     launchContextTarget: string;

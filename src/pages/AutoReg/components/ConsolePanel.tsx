@@ -88,7 +88,7 @@ export const ConsolePanel = ({
             <ButtonBase
               onClick={() => setErrorDismissed(true)}
               className="ml-1 shrink-0 rounded p-0.5 text-red-400/60 hover:text-red-300 hover:bg-red-500/10 transition-colors"
-              aria-label="Закрыть"
+              aria-label={t('autoReg.consolePanel.closeAria')}
             >
               <X className="h-3.5 w-3.5" />
             </ButtonBase>
@@ -99,8 +99,8 @@ export const ConsolePanel = ({
           {showEmptyState ? (
             <EmptyState
               icon={Activity}
-              title="Журнал пока пуст"
-              description={canStart ? 'Настройте параметры слева и запустите процесс.' : 'Завершите обязательные настройки перед запуском.'}
+              title={t('autoReg.consolePanel.emptyTitle')}
+              description={canStart ? t('autoReg.consolePanel.emptyDescReady') : t('autoReg.consolePanel.emptyDescNotReady')}
               action={
                 !canStart && onConfigureMail ? (
                   <ButtonBase

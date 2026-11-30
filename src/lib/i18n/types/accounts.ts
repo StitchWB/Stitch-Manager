@@ -33,6 +33,9 @@ export interface AccountsTranslations {
       ref_copy_failed: string;
       ref_refresh_pending: string;
       ref_refresh_failed: string;
+      tooltipQuotaExhausted: string;
+      tooltipActiveDonor: string;
+      tooltipNoLink: string;
     }
     accountsSelected: string;
     accountsTable: string;
@@ -142,6 +145,35 @@ export interface AccountsTranslations {
     controller: {
       toasts: {
         accountDeleted: string;
+        openProfileSessionFailed: string;
+        confirmProfileSessionFailed: string;
+        clearProfileSessionFailed: string;
+        openWebLoginFailed: string;
+        openWebLoginError: string;
+        captureCookiesFailed: string;
+        captureCookiesError: string;
+        setBrowserEngineFailed: string;
+        noAccountsToExport: string;
+        exportedAccount: string;
+        exportedAccounts: string;
+        exportFailed: string;
+        noContentToImport: string;
+        noAccountRecordsFound: string;
+        noValidRecords: string;
+        importSummary: string;
+        importSkippedInvalid: string;
+        unsupportedFileType: string;
+        importFailed: string;
+        clipboardDenied: string;
+        clipboardImportFailed: string;
+        noAccountsToRefresh: string;
+        refreshFailed: string;
+        noExpiredToRefresh: string;
+        noAccountsSelected: string;
+        deletedAccount: string;
+        deletedAccounts: string;
+        deleteAccountsFailed: string;
+        toggleAutoRefreshFailed: string;
       }
     }
     cookies: string;
@@ -168,6 +200,42 @@ export interface AccountsTranslations {
       loading: string;
       noIdentities: string;
       noIdentitiesDesc: string;
+      toasts: {
+        connectionRequired: string;
+        schemaInitWarnings: string;
+        schemaInitSuccess: string;
+        schemaInitialized: string;
+        linkFieldsRequired: string;
+        linkCreated: string;
+        linkUpdated: string;
+        linkNoStableId: string;
+        linkDeleted: string;
+        relationFieldsRequired: string;
+        relationMustDiffer: string;
+        relationSaved: string;
+        invalidAccountLinkId: string;
+        relationDeleted: string;
+        profileAliasRequired: string;
+        accountRequired: string;
+        profileRelationSaved: string;
+        invalidProfileLinkId: string;
+        profileRelationDeleted: string;
+        authFieldsRequired: string;
+        secretRefRequired: string;
+        secretRefFormat: string;
+        authMethodSaved: string;
+        invalidAuthMethodId: string;
+        authMethodDeleted: string;
+        authLinkFieldsRequired: string;
+        profileAliasRequiredBrowser: string;
+        primaryDemoteWarning: string;
+        authLinkSaved: string;
+        invalidAuthLinkId: string;
+        authLinkDeleted: string;
+        noActiveIdentity: string;
+        noAccountMatch: string;
+        quickFilled: string;
+      };
     }
     identity_graph_active_identity_card: {
       add_link: string;
@@ -341,6 +409,8 @@ export interface AccountsTranslations {
     sheetsNotConfigured: string;
     sheetsSpreadsheetId: string;
     sheets_explorer_panel: {
+      emptyTitle: string;
+      emptyDescription: string;
       actions: string;
       loading_sheets_preview: string;
       of: string;

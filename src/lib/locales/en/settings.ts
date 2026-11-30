@@ -208,6 +208,7 @@ export const settings: SettingsTranslations = {
       schemaInitedWithWarnings: "Schema initialized with warnings",
       securityHint: "Store only trusted service account JSON. Never commit JSON keys to repository.",
       serviceAccountJson: "Service account JSON",
+      savedJsonHint: "JSON saved (hidden). You can leave the field empty - buttons will use the stored key.",
       spreadsheetId: "Spreadsheet ID",
       spreadsheetIdHint: "You can paste a full Google Sheets link (docs.google.com/spreadsheets/...). It will be converted to Spreadsheet ID automatically.",
       testConnection: "Test connection",

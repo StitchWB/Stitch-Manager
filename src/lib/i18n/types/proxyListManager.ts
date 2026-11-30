@@ -9,6 +9,8 @@ export interface ProxyListManagerTranslations {
     pasteButton: string;
     proxyAddedAndSaved: string;
     proxyCount: string;
+    parseFailed: string;
+    checkTitle: string;
     statusError: string;
     statusNotTested: string;
     statusWorking: string;

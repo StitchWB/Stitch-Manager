@@ -53,7 +53,7 @@ export function AutomationHeaderCard({
             <span className="text-xs text-slate-500 font-semibold uppercase tracking-wide leading-none">
               {t('autoReg.automationHeaderCard.statusLabel')}{': '}
             </span>
-            <Tooltip content={`Текущее количество активных аккаунтов / целевое количество`}>
+            <Tooltip content={t('autoReg.automation.activeVsTargetTooltip')}>
               <div className="flex items-center gap-2 px-2 py-1 rounded-lg bg-black/30 border border-white/5 font-mono">
                 <span
                   className={cn(

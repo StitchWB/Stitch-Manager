@@ -5,5 +5,10 @@ export interface SystemTranslations {
       reload_app: string;
       ui_crashed: string;
     }
+    backend: {
+      offlineTitle: string;
+      offlineDescription: string;
+      backOnline: string;
+    }
   };
 }

@@ -7,15 +7,15 @@ export interface ProviderRequirementHint {
 
 export const PROVIDER_REQUIREMENT_HINTS: Partial<Record<ProviderName, ProviderRequirementHint>> = {
   openai: {
-    title: 'Требования OpenAI',
+    title: 'autoReg.providerRequirements.openaiTitle',
     points: [
-      'Требуется верификация email (IMAP/почтовый ящик должен быть настроен)',
-      'Могут появляться CAPTCHA/проверка оплаты/телефона; держите браузер видимым',
-      'Возможно ручное вмешательство во время регистрации',
+      'autoReg.providerRequirements.openaiPoint1',
+      'autoReg.providerRequirements.openaiPoint2',
+      'autoReg.providerRequirements.openaiPoint3',
     ],
   },
   aws: {
-    title: 'Примечание AWS Builder ID',
-    points: ['Для потока AWS не требуется IMAP/верификация email'],
+    title: 'autoReg.providerRequirements.awsTitle',
+    points: ['autoReg.providerRequirements.awsPoint1'],
   },
 };

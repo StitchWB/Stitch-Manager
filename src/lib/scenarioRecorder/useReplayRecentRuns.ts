@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { listScenarioRuns, type ScenarioRunItem } from '@/lib/backend/modules/pythonJobs';
 
@@ -87,6 +88,27 @@ export function useReplayRecentRuns({
     lastSuccess,
     lastSuccessOverall,
   };
+}
+
+/** Localized label for a persisted run status; unknown values pass through. */
+export function scenarioRunStatusLabel(status: string): string {
+  const normalized = (status || '').toLowerCase();
+  if (normalized === 'succeeded' || normalized === 'done' || normalized === 'success') {
+    return t('recorder.replay.runStatusSucceeded');
+  }
+  if (normalized === 'failed' || normalized === 'error') {
+    return t('recorder.replay.runStatusFailed');
+  }
+  if (normalized === 'cancelled') {
+    return t('recorder.replay.runStatusCancelled');
+  }
+  if (normalized === 'timedout') {
+    return t('recorder.replay.runStatusTimedout');
+  }
+  if (normalized === 'running' || normalized === 'started') {
+    return t('recorder.replay.runStatusRunning');
+  }
+  return status;
 }
 
 export function isScenarioRunFailure(status: string): boolean {

@@ -3,6 +3,7 @@ import { Server, Route, Power, Shield, CheckCircle2, Minimize2 } from 'lucide-re
 import { Button, GlassCard, ProviderLogo, StatusBadge } from '@/components/ui';
 import type { AiProxyAccount, ProxySettings, ProxyStatus } from '@/types/generated';
 import { cn } from '@/lib/utils';
+import { t } from '@/lib/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAiGatewayStore } from '@/stores/aiGateway';
 
@@ -208,35 +209,49 @@ interface RoutingGraphBoardProps {
 // ─── Component ───────────────────────────────────────────────────────────────
 
 export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
-  const language = useAppStore(state => state.language);
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const gateway = useAiGatewayStore(state => state.routingStatus?.gateway ?? null);
   const fetchRoutingStatus = useAiGatewayStore(state => state.fetchRoutingStatus);
-  const isRu = language === 'ru';
   const running = Boolean(props.proxyStatus?.running);
 
   useEffect(() => {
     void fetchRoutingStatus();
   }, [fetchRoutingStatus]);
 
-  const c = isRu
-    ? {
-        sources: 'Источники', avail: 'доступно', manage: 'Открыть',
-        rules: 'Правила', rulesSubtitle: 'Приоритет · вес · LRU', failover: 'фейловер ×3', circuit: 'circuit breaker',
-        map: 'Каталог', rot: 'Ротация',
-        caveman: 'Caveman', comp: 'Компрессия', off2: 'Выкл', cfg: 'Настр.',
-        proxy: 'Legacy proxy', run: 'Работает', stop: 'Остановлен', set: 'Настр.', start: 'Старт', stop2: 'Стоп',
-        holone: 'Holone', block: 'Блок', mon: 'Монитор', dis: 'Выкл', rules2: 'правил', find: 'находок', sec: 'Безоп.',
-        resp: 'Ответ', done: 'Готово', gateway: 'AI Gateway', checking: 'проверка…', legacyPrefix: 'Legacy: ',
-      }
-    : {
-        sources: 'Sources', avail: 'avail', manage: 'Open',
-        rules: 'Rules', rulesSubtitle: 'Priority · weight · LRU', failover: 'failover ×3', circuit: 'circuit breaker',
-        map: 'Catalog', rot: 'Rotation',
-        caveman: 'Caveman', comp: 'Compress', off2: 'Off', cfg: 'Config',
-        proxy: 'Legacy proxy', run: 'Running', stop: 'Stopped', set: 'Config', start: 'Start', stop2: 'Stop',
-        holone: 'Holone', block: 'Block', mon: 'Monitor', dis: 'Off', rules2: 'rules', find: 'finds', sec: 'Security',
-        resp: 'Response', done: 'Done', gateway: 'AI Gateway', checking: 'checking…', legacyPrefix: 'Legacy: ',
-      };
+  const c = {
+    sources: t('aiProxy.routingBoard.sources'),
+    avail: t('aiProxy.routingBoard.avail'),
+    manage: t('aiProxy.routingBoard.manage'),
+    rules: t('aiProxy.routingBoard.rules'),
+    rulesSubtitle: t('aiProxy.routingBoard.rulesSubtitle'),
+    failover: t('aiProxy.routingBoard.failover'),
+    circuit: t('aiProxy.routingBoard.circuit'),
+    map: t('aiProxy.routingBoard.map'),
+    rot: t('aiProxy.routingBoard.rot'),
+    caveman: t('aiProxy.routingBoard.caveman'),
+    comp: t('aiProxy.routingBoard.comp'),
+    off2: t('aiProxy.routingBoard.off2'),
+    cfg: t('aiProxy.routingBoard.cfg'),
+    proxy: t('aiProxy.routingBoard.proxy'),
+    run: t('aiProxy.routingBoard.run'),
+    stop: t('aiProxy.routingBoard.stop'),
+    set: t('aiProxy.routingBoard.set'),
+    start: t('aiProxy.routingBoard.start'),
+    stop2: t('aiProxy.routingBoard.stop2'),
+    holone: t('aiProxy.routingBoard.holone'),
+    block: t('aiProxy.routingBoard.block'),
+    mon: t('aiProxy.routingBoard.mon'),
+    dis: t('aiProxy.routingBoard.dis'),
+    rules2: t('aiProxy.routingBoard.rules2'),
+    find: t('aiProxy.routingBoard.find'),
+    sec: t('aiProxy.routingBoard.sec'),
+    resp: t('aiProxy.routingBoard.resp'),
+    done: t('aiProxy.routingBoard.done'),
+    gateway: t('aiProxy.routingBoard.gateway'),
+    checking: t('aiProxy.routingBoard.checking'),
+    legacyPrefix: t('aiProxy.routingBoard.legacyPrefix'),
+  };
 
   const sourceSummary = useMemo(() => {
     const grouped = new Map<string, { provider: string; total: number; enabled: number }>();
@@ -305,10 +320,10 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-3.5 py-2.5">
         <div className="min-w-0">
           <span className="text-2xs font-medium uppercase tracking-[0.14em] text-indigo-300/70">
-            {isRu ? 'Путь запроса' : 'Request path'}
+            {t('aiProxy.routingBoard.requestPath')}
           </span>
           <h2 className="text-sm font-semibold leading-tight text-white">
-            {isRu ? 'Маршрутизация' : 'Routing'}
+            {t('aiProxy.routingBoard.routing')}
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">

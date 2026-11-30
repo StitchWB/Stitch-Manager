@@ -167,8 +167,8 @@ export function SheetsExplorerPanel({
         {!isLoading && !error && svcSheets.length === 0 ?
         <EmptyState
           icon={Table}
-          title="No SVC_* sheets found"
-          description="Ensure your dataset includes service sheets prefixed with SVC_." /> :
+          title={t('accounts.sheets_explorer_panel.emptyTitle')}
+          description={t('accounts.sheets_explorer_panel.emptyDescription')} /> :
 
         null}
 
@@ -214,6 +214,7 @@ export function SheetsExplorerPanel({
                         <ButtonBase
                       type="button"
                       className="text-[10px] px-2 py-1 rounded border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                      title={t('accounts.sheets_explorer_panel.show_in_graph')}
                       onClick={() => {
                         const serviceAccountId = resolvePreviewValue(row, [
                         'service_account_id',
@@ -233,6 +234,7 @@ export function SheetsExplorerPanel({
                         {dataset?.raw?.spreadsheetId ?
                     <ButtonBase
                       className="text-[10px] px-2 py-1 rounded border border-white/10 bg-white/5 text-slate-200 hover:bg-white/10"
+                      title={t('accounts.sheets_explorer_panel.open_sheet')}
                       onClick={() => {
                         const url = `https://docs.google.com/spreadsheets/d/${dataset.raw?.spreadsheetId}/edit#gid=${
                         dataset.raw?.services.find((s) => s.sheetName === selectedSheet.name)?.

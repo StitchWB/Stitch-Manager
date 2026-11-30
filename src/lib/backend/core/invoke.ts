@@ -5,6 +5,7 @@
 import { BackendError } from './types';
 import { getApiBaseUrl } from './url';
 import { demoInvoke, isDemoBackend } from './demoBackend';
+import { t } from '../../i18n';
 
 export const API_BASE_URL = getApiBaseUrl();
 
@@ -86,10 +87,10 @@ function markBackendOffline() {
   _notifyOffline(true);
   // Dynamic import to avoid circular deps — toast is optional
   import('sonner').then(({ toast }) => {
-    _offlineToastId = toast.error('Backend is offline', {
+    _offlineToastId = toast.error(t('system.backend.offlineTitle'), {
       id: 'backend-offline',
       duration: Infinity,
-      description: 'Stitch Manager backend is not reachable. Check that the backend process is running.',
+      description: t('system.backend.offlineDescription'),
     });
   }).catch(() => { /* toast not available */ });
 }
@@ -103,7 +104,7 @@ function markBackendOnline() {
       toast.dismiss(_offlineToastId);
       _offlineToastId = null;
     }
-    toast.success('Backend is back online');
+    toast.success(t('system.backend.backOnline'));
   }).catch(() => { /* toast not available */ });
 }
 

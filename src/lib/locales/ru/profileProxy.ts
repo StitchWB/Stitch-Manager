@@ -2,6 +2,10 @@ import type { ProfileProxyTranslations } from '../../i18n/types/profileProxy';
 
 export const profileProxy: ProfileProxyTranslations = {
   profileProxy: {
+    boundToast: "Прокси привязан: {label}",
+    unboundToast: "Прокси отвязан",
+    hideList: "Скрыть список",
+    selectFromLibrary: "Выбрать из библиотеки",
     addProxyButton: "Добавить прокси",
     addProxyInputLabel: "Ввод прокси",
     addProxyInputPlaceholder: "host:port[:user:pass] или scheme://user:pass@host:port",

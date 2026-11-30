@@ -30,6 +30,7 @@ export const logs: LogsTranslations = {
     messageLabel: "Message Label",
     nextError: "Next Error",
     noLogs: "No logs",
+    noLogsDescription: "No logs to display",
     presetOnlyErrors: "Only errors",
     presetPythonRunner: "Python runner",
     presetRegistration: "Registration",

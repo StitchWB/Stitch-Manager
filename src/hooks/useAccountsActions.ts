@@ -138,7 +138,7 @@ export function useAccountsActions({
       } catch (error) {
         console.error('[Accounts] Failed to open profile session:', error);
         toast.error(
-          `Failed to open profile session: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.openProfileSessionFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -154,7 +154,7 @@ export function useAccountsActions({
       } catch (error) {
         console.error('[Accounts] Failed to confirm profile session:', error);
         toast.error(
-          `Failed to confirm profile session: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.confirmProfileSessionFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -170,7 +170,7 @@ export function useAccountsActions({
       } catch (error) {
         console.error('[Accounts] Failed to clear profile session:', error);
         toast.error(
-          `Failed to clear profile session: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.clearProfileSessionFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -185,12 +185,12 @@ export function useAccountsActions({
       if (res.success) {
         toast.success(t('accounts.webLoginOpen'));
       } else {
-        toast.error(res.error ?? 'Failed to open web login browser');
+        toast.error(res.error ?? t('accounts.controller.toasts.openWebLoginFailed'));
       }
     } catch (error) {
       console.error('[Accounts] Failed to open web login browser:', error);
       toast.error(
-        `Failed to open web login: ${error instanceof Error ? error.message : String(error)}`
+        t('accounts.controller.toasts.openWebLoginError', { error: error instanceof Error ? error.message : String(error) })
       );
     }
   }, []);
@@ -203,12 +203,12 @@ export function useAccountsActions({
           toast.success(`${t('accounts.webLoginCapture')}: ${res.cookies ?? 0}`);
           await fetchAccounts();
         } else {
-          toast.error(res.error ?? 'Failed to capture cookies');
+          toast.error(res.error ?? t('accounts.controller.toasts.captureCookiesFailed'));
         }
       } catch (error) {
         console.error('[Accounts] Failed to capture web cookies:', error);
         toast.error(
-          `Failed to capture cookies: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.captureCookiesError', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -248,7 +248,7 @@ export function useAccountsActions({
       } catch (error) {
         console.error('[Accounts] Failed to set browser engine:', error);
         toast.error(
-          `Failed to set browser engine: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.setBrowserEngineFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -259,7 +259,7 @@ export function useAccountsActions({
     try {
       const targets = selectedIds.size > 0 ? Array.from(selectedIds) : filteredAccountIds;
       if (!targets.length) {
-        toast.info('No accounts to export');
+        toast.info(t('accounts.controller.toasts.noAccountsToExport'));
         return;
       }
 
@@ -269,10 +269,12 @@ export function useAccountsActions({
       link.href = URL.createObjectURL(blob);
       link.download = `accounts_${new Date().toISOString().split('T')[0]}.csv`;
       link.click();
-      toast.success(`Exported ${targets.length} account${targets.length > 1 ? 's' : ''}`);
+      toast.success(targets.length > 1
+        ? t('accounts.controller.toasts.exportedAccounts', { count: targets.length })
+        : t('accounts.controller.toasts.exportedAccount', { count: targets.length }));
     } catch (error) {
       console.error('[Accounts] Error exporting accounts:', error);
-      toast.error(`Failed to export: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(t('accounts.controller.toasts.exportFailed', { error: error instanceof Error ? error.message : String(error) }));
     }
   }, [filteredAccountIds, selectedIds]);
 
@@ -280,7 +282,7 @@ export function useAccountsActions({
   const importFromText = useCallback(async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed) {
-      toast.info('No content to import');
+      toast.info(t('accounts.controller.toasts.noContentToImport'));
       return;
     }
 
@@ -302,7 +304,7 @@ export function useAccountsActions({
     const frontendErrors = [...parsed.errors, ...validationErrors];
 
     if (parsed.payloads.length === 0) {
-      toast.info('No account records found');
+      toast.info(t('accounts.controller.toasts.noAccountRecordsFound'));
       return;
     }
 
@@ -310,7 +312,7 @@ export function useAccountsActions({
       const detailSummary = frontendErrors.length
         ? ` ${frontendErrors.slice(0, 3).join(' • ')}`
         : '';
-      toast.error(`No valid account records found.${detailSummary}`);
+      toast.error(t('accounts.controller.toasts.noValidRecords', { details: detailSummary }));
       return;
     }
 
@@ -322,8 +324,8 @@ export function useAccountsActions({
     const combinedFailed = result.failed + skippedInvalid;
     const combinedErrors = [...frontendErrors, ...result.errors];
 
-    const baseSummary = `Imported ${combinedSucceeded}/${combinedTotal}. Failed ${combinedFailed}.`;
-    const skipSummary = skippedInvalid > 0 ? ` Skipped ${skippedInvalid} invalid.` : '';
+    const baseSummary = t('accounts.controller.toasts.importSummary', { succeeded: combinedSucceeded, total: combinedTotal, failed: combinedFailed });
+    const skipSummary = skippedInvalid > 0 ? t('accounts.controller.toasts.importSkippedInvalid', { count: skippedInvalid }) : '';
     const detailSummary = combinedErrors.length
       ? ` ${combinedErrors.slice(0, 3).join(' • ')}`
       : '';
@@ -355,7 +357,7 @@ export function useAccountsActions({
 
       const extension = path.split('.').pop()?.toLowerCase();
       if (extension !== 'json' && extension !== 'csv') {
-        toast.error('Unsupported file type. Please use .json or .csv');
+        toast.error(t('accounts.controller.toasts.unsupportedFileType'));
         return;
       }
 
@@ -364,7 +366,7 @@ export function useAccountsActions({
       await importFromText(fileText);
     } catch (error) {
       console.error('[Accounts] Import failed:', error);
-      toast.error(`Import failed: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(t('accounts.controller.toasts.importFailed', { error: error instanceof Error ? error.message : String(error) }));
     } finally {
       setIsImporting(false);
     }
@@ -379,10 +381,10 @@ export function useAccountsActions({
       await importFromText(text);
     } catch (error) {
       if (error instanceof Error && error.name === 'NotAllowedError') {
-        toast.error('Clipboard access denied. Please allow clipboard permission.');
+        toast.error(t('accounts.controller.toasts.clipboardDenied'));
       } else {
         console.error('[Accounts] Clipboard import failed:', error);
-        toast.error(`Clipboard import failed: ${error instanceof Error ? error.message : String(error)}`);
+        toast.error(t('accounts.controller.toasts.clipboardImportFailed', { error: error instanceof Error ? error.message : String(error) }));
       }
     } finally {
       setIsImporting(false);
@@ -393,20 +395,20 @@ export function useAccountsActions({
     try {
       const targets = selectedIds.size > 0 ? Array.from(selectedIds) : filteredAccountIds;
       if (!targets.length) {
-        toast.info('No accounts to refresh');
+        toast.info(t('accounts.controller.toasts.noAccountsToRefresh'));
         return;
       }
       await startBulkRefresh(targets);
       await fetchAccounts();
     } catch (error) {
       console.error('[Accounts] Error refreshing accounts:', error);
-      toast.error(`Failed to refresh: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(t('accounts.controller.toasts.refreshFailed', { error: error instanceof Error ? error.message : String(error) }));
     }
   }, [fetchAccounts, filteredAccountIds, selectedIds, startBulkRefresh]);
 
   const handleRefreshExpired = useCallback(async () => {
     if (expiredAccountIds.length === 0) {
-      toast.info('No expired accounts to refresh');
+      toast.info(t('accounts.controller.toasts.noExpiredToRefresh'));
       return;
     }
     try {
@@ -414,7 +416,7 @@ export function useAccountsActions({
       await fetchAccounts();
     } catch (error) {
       console.error('[Accounts] Error refreshing expired accounts:', error);
-      toast.error(`Failed to refresh: ${error instanceof Error ? error.message : String(error)}`);
+      toast.error(t('accounts.controller.toasts.refreshFailed', { error: error instanceof Error ? error.message : String(error) }));
     }
   }, [expiredAccountIds, fetchAccounts, startBulkRefresh]);
 
@@ -423,19 +425,21 @@ export function useAccountsActions({
       const targets = ids || Array.from(selectedIds);
 
       if (!targets.length) {
-        toast.error('No accounts selected');
+        toast.error(t('accounts.controller.toasts.noAccountsSelected'));
         return;
       }
 
       try {
         await deleteAccounts(targets);
-        toast.success(`Deleted ${targets.length} account${targets.length > 1 ? 's' : ''}`);
+        toast.success(targets.length > 1
+          ? t('accounts.controller.toasts.deletedAccounts', { count: targets.length })
+          : t('accounts.controller.toasts.deletedAccount', { count: targets.length }));
         clearSelection();
         await fetchAccounts();
       } catch (error) {
         console.error('[Accounts] Error deleting accounts:', error);
         toast.error(
-          `Failed to delete accounts: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.deleteAccountsFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },
@@ -468,7 +472,7 @@ export function useAccountsActions({
       } catch (error) {
         console.error('[Accounts] Failed to toggle auto refresh:', error);
         toast.error(
-          `Failed to toggle auto refresh: ${error instanceof Error ? error.message : String(error)}`
+          t('accounts.controller.toasts.toggleAutoRefreshFailed', { error: error instanceof Error ? error.message : String(error) })
         );
       }
     },

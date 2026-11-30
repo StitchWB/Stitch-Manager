@@ -8,6 +8,8 @@ export const patcher: PatcherTranslations = {
     backups: "Backups",
     deleteFailed: "Failed",
     detectedIdes: "Detected IDEs",
+    ideLaunchOk: "Launched {name}",
+    ideLaunchFailed: "Failed to launch {name}",
     i_d_e_info_panel: {
       path: "Path",
       proxy: "Proxy",

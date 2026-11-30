@@ -465,7 +465,7 @@ export function IdentitySystemCard({
     <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-3 gap-1">
         {[
-          { id: 'custom', label: 'Домен', icon: Globe, color: 'text-blue-400' },
+          { id: 'custom', label: t('identity.domainLabel'), icon: Globe, color: 'text-blue-400' },
           { id: 'cf-to-imap', label: 'CF→IMAP', icon: AtSign, color: 'text-amber-400' },
           { id: 'gmail', label: 'Gmail', icon: Mail, color: 'text-red-400' },
           { id: '33mail', label: '33mail', icon: AtSign, color: 'text-purple-400' },
@@ -931,10 +931,10 @@ export function IdentitySystemCard({
                 </div>
                 <div className="flex-1 space-y-2">
                   <p className="text-blue-300 text-xs font-bold uppercase tracking-widest">
-                    Outlook Pool
+                    {t('identity.outlookPoolTitle')}
                   </p>
                   <p className="text-slate-300 text-xs leading-relaxed">
-                    Uses mailbox pool from registered Outlook accounts for OTP verification.
+                    {t('identity.outlookPoolDescription')}
                   </p>
                   <div className="flex items-center gap-2 text-[10px] text-blue-400 font-medium">
                     <CheckCircle size={12} />
@@ -959,10 +959,10 @@ export function IdentitySystemCard({
                 </div>
                 <div className="flex-1 space-y-2">
                   <p className="text-green-300 text-xs font-bold uppercase tracking-widest">
-                    Domain Pool
+                    {t('identity.domainPoolTitle')}
                   </p>
                   <p className="text-slate-300 text-xs leading-relaxed">
-                    Uses domain pool from stitch-domains SPI for email generation.
+                    {t('identity.domainPoolDescription')}
                   </p>
                   <div className="flex items-center gap-2 text-[10px] text-green-400 font-medium">
                     <CheckCircle size={12} />

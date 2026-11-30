@@ -5,6 +5,7 @@ import { formatDateTime } from '@/lib/utils';
 import type { ScenarioRunItem } from '@/lib/backend/modules/pythonJobs';
 import {
   isScenarioRunFailure,
+  scenarioRunStatusLabel,
   type ReplayRunStatusFilter,
 } from '@/lib/scenarioRecorder/useReplayRecentRuns';
 
@@ -95,7 +96,7 @@ export function ReplayRunHistoryPanel({
               className="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2"
             >
               <div className="flex items-center justify-between gap-2 text-xs">
-                <div className={statusTone(run.status)}>{run.status}</div>
+                <div className={statusTone(run.status)}>{scenarioRunStatusLabel(run.status)}</div>
                 <div className="text-slate-500">{formatRunTime(run.startedAt)}</div>
               </div>
               <div className="mt-1 text-[11px] text-slate-400">

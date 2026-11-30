@@ -1,5 +1,6 @@
 import { Pause, ToggleLeft, ToggleRight, ChevronLeft, Settings2 } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { PIPELINE_STEP_LABEL_KEYS } from '@/constants/providerPipelines';
 import { Badge, GlassCard, IconButton, Button } from '@/components/ui';
 import { cn } from '../../lib/utils';
 
@@ -79,7 +80,7 @@ export function PipelineStepSummaryBar({
       <div className="flex items-center gap-1 flex-1 min-w-0">
         <Badge variant="info" size="sm">{enabledCount}/{steps.length}</Badge>
         {activePauses > 0 && (
-          <Badge variant="warning" size="sm">{activePauses} {activePauses === 1 ? 'пауза' : 'паузы'}</Badge>
+          <Badge variant="warning" size="sm">{activePauses} {activePauses === 1 ? t('uiTexts.pauseSingular') : t('uiTexts.pausePlural')}</Badge>
         )}
       </div>
       <Button
@@ -151,7 +152,7 @@ export function PipelineStepConfigPanel({
           size="sm"
           variant="ghost"
           onClick={onBack}
-          title="Назад"
+          title={t('common.back')}
           className="p-1 text-slate-400 hover:text-slate-200"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -190,7 +191,9 @@ export function PipelineStepConfigPanel({
                 'min-w-0 flex-1 text-xs',
                 step.enabled ? 'text-slate-300' : 'text-slate-500 line-through'
               )}>
-                {step.label}
+                {PIPELINE_STEP_LABEL_KEYS[step.id]
+                  ? t(PIPELINE_STEP_LABEL_KEYS[step.id])
+                  : step.label}
               </span>
               <div className="flex items-center gap-0.5 shrink-0">
                 <IconButton
@@ -198,7 +201,7 @@ export function PipelineStepConfigPanel({
                   variant="ghost"
                   onClick={() => togglePause(step.id)}
                   disabled={disabled || !step.enabled}
-                  title={step.pauseAfter ? 'Отменить паузу после шага' : 'Поставить паузу после шага'}
+                  title={step.pauseAfter ? t('uiTexts.unpauseStepTitle') : t('uiTexts.pauseStepTitle')}
                   className={cn('p-1', step.pauseAfter ? 'text-amber-400' : 'text-slate-600 hover:text-slate-400')}
                 >
                   <Pause className="w-3.5 h-3.5" />
@@ -210,10 +213,10 @@ export function PipelineStepConfigPanel({
                   disabled={disabled || (!step.skippable && step.enabled)}
                   title={
                     !step.skippable && step.enabled
-                      ? 'Этот шаг обязателен'
+                      ? t('uiTexts.requiredStepTitle')
                       : step.enabled
-                        ? 'Отключить шаг'
-                        : 'Включить шаг'
+                        ? t('uiTexts.disableStepTitle')
+                        : t('uiTexts.enableStepTitle')
                   }
                   className={cn('p-1', step.enabled ? 'text-emerald-400' : 'text-slate-600 hover:text-slate-400')}
                 >

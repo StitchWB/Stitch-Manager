@@ -22,6 +22,7 @@ export interface ChatTranslations {
     emptyStateTitle: string;
     emptyTitle: string;
     error: string;
+    streamEmptyError: string;
     forceRouting: string;
     forced: string;
     inspectorTitle: string;

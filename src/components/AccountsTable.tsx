@@ -45,7 +45,6 @@ export interface AccountsTableProps {
   onCaptureWebCookies?: (accountId: number) => Promise<void>;
   onAuthorizeKiroAccount?: (accountId: number) => Promise<void>;
   onCopyRefUrl?: (refUrl: string) => Promise<void>;
-  onRefreshRefUrl?: (accountId: number) => Promise<void>;
   onUpdate?: (accountId: number, updates: { notes?: string; tags?: string }) => Promise<void>;
   onClaim?: (accountId: number) => Promise<void>;
   onShareToGroup?: (accountId: number) => void;
@@ -79,7 +78,6 @@ export default function AccountsTable({
   onCaptureWebCookies,
   onAuthorizeKiroAccount,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onUpdate,
   onClaim,
   onShareToGroup,
@@ -397,7 +395,6 @@ onOpenWebLogin={onOpenWebLogin}
 onCaptureWebCookies={onCaptureWebCookies}
                 onAuthorizeKiroAccount={onAuthorizeKiroAccount}
                 onCopyRefUrl={onCopyRefUrl}
-                onRefreshRefUrl={onRefreshRefUrl}
                 onClaim={onClaim}
                 onShareToGroup={onShareToGroup}
                 onRelationEdgeClick={onRelationEdgeClick}
@@ -443,7 +440,6 @@ onOpenWebLogin={onOpenWebLogin}
 onCaptureWebCookies={onCaptureWebCookies}
                 onToggleAutoRefreshQuota={onToggleAutoRefreshQuota}
                 onCopyRefUrl={onCopyRefUrl}
-                onRefreshRefUrl={onRefreshRefUrl}
                 onCopyToken={token =>
                   copy(token, {
                     sensitive: true,

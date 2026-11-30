@@ -348,11 +348,11 @@ export const CommandCenter = ({
             ? 'Gmail'
             : identityConfig.strategy === 'cf-to-imap'
               ? 'CF→IMAP'
-              : 'Свой домен';
+              : t('autoReg.commandCenter.customDomain');
   const engineChip = browserEngine === 'shardbrowser' ? 'ShardBrowser' : 'CloakBrowser';
-  const networkChip = networkConfig.enabled ? 'Прокси' : 'Прямое';
-  const launchChip = `${speedMultiplier}× · ${delayBetweenAccounts}с${selectedGroupName ? ` · ${selectedGroupName}` : ''}`;
-  const soundChip = captchaSoundEnabled ? 'звук вкл' : 'звук выкл';
+  const networkChip = networkConfig.enabled ? t('autoReg.commandCenter.proxyChip') : t('autoReg.commandCenter.directChip');
+  const launchChip = `${speedMultiplier}× · ${delayBetweenAccounts}${t('autoReg.commandCenter.secondsShort')}${selectedGroupName ? ` · ${selectedGroupName}` : ''}`;
+  const soundChip = captchaSoundEnabled ? t('autoReg.commandCenter.soundOn') : t('autoReg.commandCenter.soundOff');
 
   const showSection = (tab: ConfigTab) => activeTab === 'all' || activeTab === tab;
   const single = activeTab !== 'all';

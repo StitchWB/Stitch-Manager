@@ -11,6 +11,8 @@ export const proxyListManager: ProxyListManagerTranslations = {
     pasteButton: "Paste",
     proxyAddedAndSaved: "Proxy added and saved",
     proxyCount: "{count} proxies",
+    parseFailed: "Failed to parse proxy",
+    checkTitle: "Test proxy",
     statusError: "Failed",
     statusNotTested: "Not tested",
     statusWorking: "Working"

@@ -1,7 +1,7 @@
 import { Button, Checkbox, Input, Textarea } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import type { ReplayPreflightResult } from '@/lib/backend/modules/pythonJobs';
-import type { ScenarioReplayStatus } from '@/lib/scenarioRecorder/useScenarioReplay';
+import { scenarioReplayStatusLabel, type ScenarioReplayStatus } from '@/lib/scenarioRecorder/useScenarioReplay';
 import type { ScenarioRunnerMode } from '@/lib/scenarioRecorder/types';
 
 type ReplayOverviewPanelProps = {
@@ -129,7 +129,7 @@ export function ReplayOverviewPanel({
         <div className="grid grid-cols-3 gap-3">
           <div>
             <div className="text-slate-400">{t('recorder.replay.statusLabel')}</div>
-            <div className="text-slate-200 capitalize">{status}</div>
+            <div className="text-slate-200">{scenarioReplayStatusLabel(status)}</div>
           </div>
           <div>
             <div className="text-slate-400">{t('recorder.replay.progressLabel')}</div>
