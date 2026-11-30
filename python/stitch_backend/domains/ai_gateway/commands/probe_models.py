@@ -9,6 +9,9 @@ from typing import TYPE_CHECKING, Any
 
 from stitch_backend.core.command_decorator import command
 from stitch_backend.domains.ai_gateway.adapters.base import get_adapter
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas.probe_models import (
     ProbeEndpointModelsRequest,
     RefreshEndpointModelsRequest,
@@ -375,6 +378,9 @@ async def _persist_refresh(
             changes.append({"model": row["model"], "from": previous, "to": status})
 
     await db.flush()
+    # Access-row statuses gate routing; a persisted sweep must invalidate
+    # cached resolutions or a freshly re-probed pair keeps its old mark.
+    invalidate_resolve_caches()
     return {"persisted": True, "statusChanges": changes}
 
 

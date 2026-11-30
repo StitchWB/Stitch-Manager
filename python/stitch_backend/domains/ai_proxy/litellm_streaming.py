@@ -221,6 +221,22 @@ class StreamStallError(RuntimeError):
     """
 
 
+class UpstreamErrorFrameError(RuntimeError):
+    """An upstream SSE ``error`` frame arrived from the wire.
+
+    HTTP 200 streams can still carry ``event: error`` or
+    ``data: {"error": ...}`` frames — an upstream that dies mid-generation
+    reports its failure in-band instead of raising.  Raised so the guard can
+    classify and record it as failure evidence instead of forwarding it to
+    the client as ordinary data; the raw frame line is kept in ``frame`` for
+    body-based error classification (envelope codes, quota/auth signals).
+    """
+
+    def __init__(self, frame: str) -> None:
+        super().__init__(frame)
+        self.frame = frame
+
+
 async def prime_stream(
     response: Any,
     *,

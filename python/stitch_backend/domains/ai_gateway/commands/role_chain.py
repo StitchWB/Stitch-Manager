@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING
 
 from stitch_backend.core.command_decorator import command
 from stitch_backend.domains.ai_gateway.role_catalog_service import RoleCatalogService
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     ListRoleChainEntriesRequest,
     RoleChainEntryIdRequest,
@@ -46,6 +49,7 @@ async def cmd_upsert_role_chain_entry(
     # Manual rows are authoritative but still materialize through the same
     # single path as factory defaults.
     await svc.reconcile_all()
+    invalidate_resolve_caches()
     return RoleChainEntryResponse.from_orm_model(row)
 
 
@@ -59,6 +63,7 @@ async def cmd_disable_role_chain_entry(
     if row is None:
         return None
     await svc.reconcile_all()
+    invalidate_resolve_caches()
     return RoleChainEntryResponse.from_orm_model(row)
 
 
@@ -72,4 +77,5 @@ async def cmd_reset_role_chain_entry_to_default(
     if row is None:
         return None
     await svc.reconcile_all()
+    invalidate_resolve_caches()
     return RoleChainEntryResponse.from_orm_model(row)

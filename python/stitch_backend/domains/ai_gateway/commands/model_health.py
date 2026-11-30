@@ -12,6 +12,7 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
     _owner_filter,
 )
+from stitch_backend.domains.ai_gateway.model_identity import canonical_model_key
 from stitch_backend.domains.ai_gateway.models import (
     Credential,
     CredentialModelAccess,
@@ -68,8 +69,14 @@ def _parse_ts(value: str | None) -> datetime | None:
 
 
 def _canonical(model: str) -> str:
-    """Grouping key only: last path segment, no ``:tag``, lowercased."""
-    return model.rsplit("/", 1)[-1].split(":", 1)[0].lower()
+    """Grouping key — delegates to the single catalog canonicalizer.
+
+    Identity is owned by ``canonical_model_key``: the health surface must not
+    group differently than the catalog (a parallel implementation drifted —
+    variant/date suffixes it didn't strip produced parallel identities for
+    the same model).
+    """
+    return canonical_model_key(model)
 
 
 def _reason_group(error: str | None) -> str:

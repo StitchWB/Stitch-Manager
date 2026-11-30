@@ -357,6 +357,22 @@ def _sanitize_usage_arithmetic(
     usage.pop("prompt_tokens_details", None)
 
 
+def _http_status_from_exc(exc: BaseException) -> int | None:
+    """Best-effort HTTP status extraction from an adapter-raised error.
+
+    ``httpx.HTTPStatusError`` and friends carry ``response.status_code``;
+    pipeline-raised and transport-level errors without a response return
+    ``None``.  The status feeds both classification and
+    ``record_result``'s transient-vs-terminal decision — without it a
+    5xx-carried entitlement envelope is marked permanently ``denied``.
+    """
+    response = getattr(exc, "response", None)
+    status = getattr(response, "status_code", None)
+    if isinstance(status, int) and not isinstance(status, bool):
+        return status
+    return None
+
+
 def _classify_invoke_failure(
     adapter: Any,
     exc: BaseException,
@@ -888,7 +904,10 @@ async def invoke_via_gateway(
         )
         # Record failure to routing engine (non-fatal if DB is unavailable)
         exc = e  # capture for closure — PEP 3110 deletes `e` after except block
-        classified = _classify_invoke_failure(routing_result.adapter, exc)
+        http_status = _http_status_from_exc(exc)
+        classified = _classify_invoke_failure(
+            routing_result.adapter, exc, http_status=http_status,
+        )
         outcome.routing_result = routing_result
         outcome.ok = False
         outcome.error_class = _failure_metadata(classified, exc)
@@ -919,7 +938,7 @@ async def invoke_via_gateway(
                     endpoint_id=routing_result.endpoint.id,
                     upstream_model_id=routing_result.upstream_model.id,
                     error=classified,
-                    http_status=None,
+                    http_status=http_status,
                     probe_lease=getattr(routing_result, "probe_lease", None),
                 )
             await run_in_session(_record_failure)
@@ -1121,7 +1140,10 @@ async def invoke_via_gateway_messages(
         )
         # Record failure to routing engine (non-fatal if DB is unavailable)
         exc = e  # capture for closure — PEP 3110 deletes `e` after except block
-        classified = _classify_invoke_failure(routing_result.adapter, exc)
+        http_status = _http_status_from_exc(exc)
+        classified = _classify_invoke_failure(
+            routing_result.adapter, exc, http_status=http_status,
+        )
         outcome.routing_result = routing_result
         outcome.ok = False
         outcome.error_class = _failure_metadata(classified, exc)
@@ -1152,7 +1174,7 @@ async def invoke_via_gateway_messages(
                     endpoint_id=routing_result.endpoint.id,
                     upstream_model_id=routing_result.upstream_model.id,
                     error=classified,
-                    http_status=None,
+                    http_status=http_status,
                     probe_lease=getattr(routing_result, "probe_lease", None),
                 )
             await run_in_session(_record_failure)
@@ -1366,7 +1388,10 @@ async def invoke_via_gateway_responses(
         )
         # Record failure to routing engine (non-fatal if DB is unavailable)
         exc = e  # capture for closure — PEP 3110 deletes `e` after except block
-        classified = _classify_invoke_failure(routing_result.adapter, exc)
+        http_status = _http_status_from_exc(exc)
+        classified = _classify_invoke_failure(
+            routing_result.adapter, exc, http_status=http_status,
+        )
         outcome.routing_result = routing_result
         outcome.ok = False
         outcome.error_class = _failure_metadata(classified, exc)
@@ -1397,7 +1422,7 @@ async def invoke_via_gateway_responses(
                     endpoint_id=routing_result.endpoint.id,
                     upstream_model_id=routing_result.upstream_model.id,
                     error=classified,
-                    http_status=None,
+                    http_status=http_status,
                     probe_lease=getattr(routing_result, "probe_lease", None),
                 )
             await run_in_session(_record_failure)

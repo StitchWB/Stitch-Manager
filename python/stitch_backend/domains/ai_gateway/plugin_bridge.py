@@ -298,6 +298,13 @@ async def sync_bundle(session, bundle: dict, spec: PluginBridgeSpec) -> int:
                 public.enabled = False
                 public.contract = {**(public.contract or {}), "auto_disabled": True}
     await session.flush()
+    # Bundle sync rewrites endpoints/credentials/models/targets — cached
+    # resolutions must see the new desired state immediately.
+    from stitch_backend.domains.ai_gateway.routing_engine import (
+        invalidate_resolve_caches,
+    )
+
+    invalidate_resolve_caches()
     return count
 
 

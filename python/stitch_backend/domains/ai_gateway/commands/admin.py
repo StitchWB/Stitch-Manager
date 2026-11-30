@@ -16,6 +16,9 @@ from stitch_backend.domains.ai_gateway.models import (
     PublicModel,
     _utcnow,
 )
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     GatewayClaimLegacyRequest,
     GatewaySetInstanceSharedRequest,
@@ -54,6 +57,7 @@ async def cmd_gateway_claim_legacy(params: dict) -> dict:
         return True
 
     await run_in_session(_op)
+    invalidate_resolve_caches()
     return {"success": True}
 
 
@@ -85,4 +89,5 @@ async def cmd_gateway_set_instance_shared(params: dict) -> dict:
         return True
 
     await run_in_session(_op)
+    invalidate_resolve_caches()
     return {"success": True}

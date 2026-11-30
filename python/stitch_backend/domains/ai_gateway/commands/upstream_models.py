@@ -16,6 +16,9 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _owner_filter,
 )
 from stitch_backend.domains.ai_gateway.models import ProviderEndpoint
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     ListUpstreamModelsRequest,
     UpstreamModelCreateRequest,
@@ -62,6 +65,7 @@ async def cmd_create_upstream_model(db: AsyncSession, params: dict) -> Any:
         discovery_source=req.discovery_source,
         capabilities=req.capabilities,
     )
+    invalidate_resolve_caches()
     return UpstreamModelResponse.from_orm_model(model)
 
 
@@ -123,6 +127,8 @@ async def cmd_update_upstream_model(db: AsyncSession, params: dict) -> Any:
         return None
     svc = UpstreamModelService(db)
     updated = await svc.update_by_pk(req.id, **updates)
+    if updated:
+        invalidate_resolve_caches()
     return UpstreamModelResponse.from_orm_model(updated) if updated else None
 
 
@@ -150,4 +156,6 @@ async def cmd_delete_upstream_model(params: dict) -> dict:
         return await svc.delete_by_pk(req.id)
 
     deleted = await run_in_session(_op)
+    if deleted:
+        invalidate_resolve_caches()
     return {"success": deleted}

@@ -513,6 +513,11 @@ class ModelIdentityService:
             .where(
                 UpstreamModel.enabled == True,  # noqa: E712
                 ProviderEndpoint.enabled == True,  # noqa: E712
+                # An operator-denied model is an explicit veto: auto_group must
+                # not silently fold it into a public model just because a
+                # second endpoint carries it (promote_verified_models honors
+                # the same exclusion).
+                UpstreamModel.selection_source != "manual_deny",
             )
         )
         result = await self._db.execute(stmt)
