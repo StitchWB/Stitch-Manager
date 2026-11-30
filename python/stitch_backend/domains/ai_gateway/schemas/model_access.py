@@ -47,6 +47,8 @@ class ListCredentialModelAccessRequest(BaseModel):
 
     credential_id: str | None = Field(None, alias="credentialId")
     upstream_model_id: str | None = Field(None, alias="upstreamModelId")
+    # Optional scope: only access rows whose upstream model belongs to this endpoint.
+    endpoint_id: str | None = Field(None, alias="endpointId")
 
 
 class CredentialModelAccessIdRequest(BaseModel):
@@ -68,6 +70,9 @@ class CredentialModelAccessResponse(BaseModel):
     status: str
     last_verified_at: datetime | None = Field(None, alias="lastVerifiedAt")
     last_error: str | None = Field(None, alias="lastError")
+    # Probe-backoff state — powers the joined health view on the frontend.
+    next_probe_at: datetime | None = Field(None, alias="nextProbeAt")
+    probe_failures: int = Field(0, alias="probeFailures")
     created_at: datetime = Field(alias="createdAt")
     updated_at: datetime | None = Field(None, alias="updatedAt")
 
@@ -80,6 +85,8 @@ class CredentialModelAccessResponse(BaseModel):
             status=obj.status,
             last_verified_at=obj.last_verified_at,
             last_error=obj.last_error,
+            next_probe_at=obj.next_probe_at,
+            probe_failures=obj.probe_failures or 0,
             created_at=obj.created_at,
             updated_at=obj.updated_at,
         )

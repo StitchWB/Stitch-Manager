@@ -40,6 +40,7 @@ def _shape(rows: list[ModelThroughputRow], limit: int) -> list[dict[str, Any]]:
 @command(
     "list_model_throughput",
     readonly=True,
+    admin_only=True,
     request=ListModelThroughputRequest,
     timeout=-1,
 )

@@ -12,7 +12,7 @@ since it's a one-time backfill, not something that should run on every boot.
 from __future__ import annotations
 
 from stitch_backend.core.command_registry import register_command
-from stitch_backend.database import run_in_session
+from stitch_backend.database import run_in_read_session, run_in_session
 from stitch_backend.domains.ai_gateway.migration import migrate_legacy_credentials
 
 
@@ -26,7 +26,8 @@ async def cmd_legacy_migration_summary(params: dict) -> dict:
     async def _op(session):
         return await preview_legacy_credentials(session)
 
-    return await run_in_session(_op)
+    # Readonly — must use the read pool, not the single write connection.
+    return await run_in_read_session(_op)
 
 
 @register_command("migrate_ai_gateway_legacy_data", admin_only=True)

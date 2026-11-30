@@ -11,7 +11,7 @@ from stitch_backend.domains.ai_gateway.commands._common import (
 )
 
 
-@register_command("import_opencode_providers")
+@register_command("import_opencode_providers", admin_only=True)
 async def cmd_import_opencode_providers(params: dict) -> dict:
     """Import providers from the OpenCode config into the AI Gateway.
 

@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
-@command("get_ai_gateway_routing_status", readonly=True)
+@command("get_ai_gateway_routing_status", readonly=True, admin_only=True)
 async def cmd_get_ai_gateway_routing_status(
     db: AsyncSession,
     _params: dict,

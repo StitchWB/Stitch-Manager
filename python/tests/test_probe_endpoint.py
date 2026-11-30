@@ -6,11 +6,23 @@ Mirrors the mocking style of ``test_ai_gateway_adapters.py``:
 
 from __future__ import annotations
 
+import socket
 from unittest.mock import AsyncMock, patch
 
 import httpx
+import pytest
 
 from stitch_backend.domains.ai_gateway.commands.probe import cmd_probe_endpoint
+
+
+@pytest.fixture(autouse=True)
+def _deterministic_public_dns(monkeypatch: pytest.MonkeyPatch):
+    """baseUrl validation resolves HTTPS DNS; keep the tests offline."""
+
+    def fake_getaddrinfo(host, port, *args, **kwargs):
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port or 443))]
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
 
 
 def _models_response(models: list[str], status_code: int = 200) -> httpx.Response:

@@ -7,8 +7,15 @@ import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
+from sqlalchemy import and_, select
+
 from stitch_backend.core.command_decorator import command
 from stitch_backend.domains.ai_gateway.adapters.base import get_adapter
+from stitch_backend.domains.ai_gateway.commands._common import (
+    _caller_uid,
+    _owner_filter,
+)
+from stitch_backend.domains.ai_gateway.models import Credential, ProviderEndpoint
 from stitch_backend.domains.ai_gateway.routing_engine import (
     invalidate_resolve_caches,
 )
@@ -203,13 +210,24 @@ def _endpoint_context(endpoint: Any, credential_id: str, secret: str) -> dict[st
 
 
 async def _resolve_target(
-    db: AsyncSession, req: ProbeEndpointModelsRequest
+    db: AsyncSession, req: ProbeEndpointModelsRequest, owner_id: int | None
 ) -> dict[str, Any] | None:
     endpoint_svc = ProviderEndpointService(db)
     cred_svc = CredentialService(db)
 
     if req.credential_id:
-        credential = await cred_svc.get_by_pk(req.credential_id)
+        # IDOR guard — the credential must pass _owner_filter before its
+        # secret may be loaded and used for probing (same check as
+        # ``test_credential_connection``).
+        result = await db.execute(
+            select(Credential).where(
+                and_(
+                    Credential.id == req.credential_id,
+                    _owner_filter(Credential, owner_id),
+                )
+            )
+        )
+        credential = result.scalar_one_or_none()
         if credential is None:
             return None
         endpoint = await endpoint_svc.get_by_pk(credential.provider_endpoint_id)
@@ -219,10 +237,29 @@ async def _resolve_target(
         return _endpoint_context(endpoint, credential.id, secret)
 
     if req.endpoint_id:
-        endpoint = await endpoint_svc.get_by_pk(req.endpoint_id)
+        # IDOR guard — the endpoint (and the credential picked to sign the
+        # probe) must both be visible to the caller.  ``refresh_endpoint_models``
+        # persists through this target, so the filter gates the write too.
+        ep_result = await db.execute(
+            select(ProviderEndpoint).where(
+                and_(
+                    ProviderEndpoint.id == req.endpoint_id,
+                    _owner_filter(ProviderEndpoint, owner_id),
+                )
+            )
+        )
+        endpoint = ep_result.scalar_one_or_none()
         if endpoint is None:
             return None
-        credentials = await cred_svc.list_all_credentials(provider_endpoint_id=endpoint.id)
+        cred_result = await db.execute(
+            select(Credential).where(
+                and_(
+                    Credential.provider_endpoint_id == endpoint.id,
+                    _owner_filter(Credential, owner_id),
+                )
+            )
+        )
+        credentials = list(cred_result.scalars().all())
         usable = next(
             (c for c in credentials if c.enabled and c.runtime_status == "active"), None
         ) or next((c for c in credentials if c.enabled), None)
@@ -288,9 +325,9 @@ def _capabilities(row: dict[str, Any], now: str) -> dict[str, Any]:
 
 
 async def _sweep(
-    db: AsyncSession, req: ProbeEndpointModelsRequest
+    db: AsyncSession, req: ProbeEndpointModelsRequest, owner_id: int | None
 ) -> tuple[dict[str, Any] | None, list[str], list[str], list[dict[str, Any]]]:
-    target = await _resolve_target(db, req)
+    target = await _resolve_target(db, req, owner_id)
     if target is None:
         return None, [], [], []
     catalog = await _resolve_models(db, req, target)
@@ -311,17 +348,14 @@ async def _sweep(
     return target, catalog, selected, rows
 
 
-@command(
-    "probe_endpoint_models",
-    readonly=True,
-    request=ProbeEndpointModelsRequest,
-    timeout=-1,
-)
+@command("probe_endpoint_models", readonly=True, timeout=-1)
 async def cmd_probe_endpoint_models(
-    db: AsyncSession, req: ProbeEndpointModelsRequest
+    db: AsyncSession, params: dict
 ) -> dict:
     """Probe every (or filtered) model of an endpoint in a single parallel sweep."""
-    target, catalog, selected, rows = await _sweep(db, req)
+    req = ProbeEndpointModelsRequest.model_validate(params)
+    owner_id = _caller_uid(params)
+    target, catalog, selected, rows = await _sweep(db, req, owner_id)
     if target is None:
         return {"ok": False, "error": "target not found or has no usable credential"}
     return {
@@ -384,12 +418,14 @@ async def _persist_refresh(
     return {"persisted": True, "statusChanges": changes}
 
 
-@command("refresh_endpoint_models", request=RefreshEndpointModelsRequest, timeout=-1)
+@command("refresh_endpoint_models", timeout=-1)
 async def cmd_refresh_endpoint_models(
-    db: AsyncSession, req: RefreshEndpointModelsRequest
+    db: AsyncSession, params: dict
 ) -> dict:
     """Probe an endpoint's models and persist health + capabilities into the catalog."""
-    target, catalog, selected, rows = await _sweep(db, req)
+    req = RefreshEndpointModelsRequest.model_validate(params)
+    owner_id = _caller_uid(params)
+    target, catalog, selected, rows = await _sweep(db, req, owner_id)
     if target is None:
         return {"ok": False, "error": "target not found or has no usable credential"}
 

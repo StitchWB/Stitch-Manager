@@ -100,10 +100,25 @@ async def cmd_list_upstream_models(db: AsyncSession, params: dict) -> Any:
 @command("get_upstream_model", readonly=True)
 async def cmd_get_upstream_model(db: AsyncSession, params: dict) -> Any:
     req = UpstreamModelIdRequest.model_validate(params)
+    owner_id = _caller_uid(params)
 
     svc = UpstreamModelService(db)
     model = await svc.get_by_pk(req.id)
-    return UpstreamModelResponse.from_orm_model(model) if model else None
+    if model is None:
+        return None
+    # IDOR guard — the parent endpoint must pass _owner_filter (same check
+    # as ``update_upstream_model``).
+    ep_result = await db.execute(
+        select(ProviderEndpoint).where(
+            and_(
+                ProviderEndpoint.id == model.provider_endpoint_id,
+                _owner_filter(ProviderEndpoint, owner_id),
+            )
+        )
+    )
+    if ep_result.scalar_one_or_none() is None:
+        return None
+    return UpstreamModelResponse.from_orm_model(model)
 
 
 @command("update_upstream_model")

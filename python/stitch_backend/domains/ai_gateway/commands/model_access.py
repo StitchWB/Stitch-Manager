@@ -13,7 +13,11 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
     _owner_filter,
 )
-from stitch_backend.domains.ai_gateway.models import Credential, CredentialModelAccess
+from stitch_backend.domains.ai_gateway.models import (
+    Credential,
+    CredentialModelAccess,
+    UpstreamModel,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     CredentialModelAccessIdRequest,
     CredentialModelAccessResponse,
@@ -68,9 +72,30 @@ async def cmd_upsert_credential_model_access(db: AsyncSession, params: dict) -> 
 @command("list_credential_model_access", readonly=True)
 async def cmd_list_credential_model_access(db: AsyncSession, params: dict) -> Any:
     req = ListCredentialModelAccessRequest.model_validate(params)
+    owner_id = _caller_uid(params)
 
-    svc = CredentialModelAccessService(db)
-    rows = await svc.list_access(req.credential_id, req.upstream_model_id)
+    # IDOR guard — access rows are joined to their credential and the
+    # credential must pass _owner_filter, so a caller cannot enumerate
+    # another owner's probe health.  ``endpointId`` additionally scopes
+    # the listing through the access row's upstream model.
+    stmt = (
+        select(CredentialModelAccess)
+        .join(Credential, Credential.id == CredentialModelAccess.credential_id)
+        .where(_owner_filter(Credential, owner_id))
+    )
+    if req.credential_id is not None:
+        stmt = stmt.where(CredentialModelAccess.credential_id == req.credential_id)
+    if req.upstream_model_id is not None:
+        stmt = stmt.where(
+            CredentialModelAccess.upstream_model_id == req.upstream_model_id
+        )
+    if req.endpoint_id is not None:
+        stmt = stmt.join(
+            UpstreamModel,
+            UpstreamModel.id == CredentialModelAccess.upstream_model_id,
+        ).where(UpstreamModel.provider_endpoint_id == req.endpoint_id)
+    result = await db.execute(stmt)
+    rows = list(result.scalars().all())
     return [CredentialModelAccessResponse.from_orm_model(r) for r in rows]
 
 

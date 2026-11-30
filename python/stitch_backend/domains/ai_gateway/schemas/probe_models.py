@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from stitch_backend.domains.ai_gateway.schemas.endpoints import (
+    validate_public_base_url,
+)
 
 
 class ProbeEndpointModelsRequest(BaseModel):
@@ -29,7 +33,16 @@ class ProbeEndpointModelsRequest(BaseModel):
     prompt: str | None = None
     include_multimodal: bool = Field(False, alias="includeMultimodal")
     vision_models: list[str] | None = Field(None, alias="visionModels")
-    budget_seconds: float = Field(120.0, alias="budgetSeconds", gt=0)
+    budget_seconds: float = Field(120.0, alias="budgetSeconds", gt=0, le=600)
+
+    @field_validator("base_url")
+    @classmethod
+    def _validate_base_url(cls, v: str | None) -> str | None:
+        # Same SSRF guard as probe_endpoint — the raw baseUrl target is
+        # an outbound request to a caller-controlled URL.
+        if v is not None:
+            return validate_public_base_url(v)
+        return v
 
     @model_validator(mode="after")
     def _require_target(self) -> ProbeEndpointModelsRequest:

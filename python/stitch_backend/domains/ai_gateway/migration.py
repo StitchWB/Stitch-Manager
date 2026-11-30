@@ -76,6 +76,47 @@ _ADAPTER_TYPE = "openai_compatible"
 _ANTHROPIC_API_PROVIDERS = frozenset({"claude", "anthropic"})
 
 
+def _account_skip_reason(account: dict[str, Any]) -> str | None:
+    """Why the migrator would skip this legacy account, else ``None``.
+
+    Single source of truth for the source-1 pre-filters — shared by
+    ``_migrate_ai_proxy_accounts`` (which counts the skip reasons it tracks)
+    and ``preview_legacy_credentials`` (which must not drift from them).
+    Reason strings match the migrator's counter keys where it counts them.
+    """
+    # Skip disabled accounts — don't migrate revoked/disabled keys as enabled credentials.
+    if not account.get("enabled", True):
+        return "disabled"
+    secret, auth_type = _pick_account_secret(account)
+    if not secret:
+        return "no_secret"
+    provider = str(account.get("provider") or "").strip()
+    if not provider:
+        return "no_provider"
+    # Claude OAuth/session tokens only work against claude.ai, never the Anthropic Messages API.
+    if provider in _ANTHROPIC_API_PROVIDERS and auth_type != "api_key":
+        return "skipped_unsupported_auth"
+    # Unmapped providers are skipped — a fabricated placeholder URL can never route.
+    if _default_base_url_for(provider) is None:
+        return "skipped_unknown_base_url"
+    return None
+
+
+def _api_key_skip_reason(key_info: dict[str, Any], fallback_base_url: str | None) -> str | None:
+    """Why the migrator would skip this stored API key, else ``None``.
+
+    Shared by sources 2 and 3 (``*_api_keys`` rows and per-key rows of
+    ``custom_providers_v1``) and by ``preview_legacy_credentials``.
+    ``fallback_base_url`` is the provider-level URL the migrator resolves
+    when the key carries no ``baseUrl`` of its own.
+    """
+    if not key_info.get("apiKey"):
+        return "no_secret"
+    if not (key_info.get("baseUrl") or fallback_base_url):
+        return "skipped_unknown_base_url"
+    return None
+
+
 async def migrate_legacy_credentials(session: AsyncSession) -> dict[str, Any]:
     """Backfill ``ai_gateway_provider_endpoints`` / ``credentials`` /
     ``credential_secrets`` from the three legacy credential sources.
@@ -134,9 +175,12 @@ async def migrate_legacy_credentials(session: AsyncSession) -> dict[str, Any]:
 async def preview_legacy_credentials(session: AsyncSession) -> dict[str, int]:
     """Count migratable rows in the three legacy sources — read-only.
 
-    Applies the same pre-filters the migrator uses (usable secret, non-empty
-    provider, enabled account) so the UI banner triggers on every source,
-    not only ``custom_providers_v1``.
+    Applies the same pre-filters the migrator uses (via the shared
+    ``_account_skip_reason`` / ``_api_key_skip_reason`` helpers — enabled
+    account, usable secret, resolvable provider, supported auth type,
+    resolvable base_url) so the UI banner matches what a real run would
+    import.  ``custom_providers`` counts migratable *keys*, not providers
+    (matching the migrator's per-key endpoint resolution).
     """
     from stitch_backend.domains.ai_proxy.service import AiProxyAccountStore
     from stitch_backend.domains.api_keys.custom_providers import (
@@ -147,24 +191,23 @@ async def preview_legacy_credentials(session: AsyncSession) -> dict[str, int]:
     from stitch_backend.domains.api_keys.service import ApiKeysService
 
     accounts = await AiProxyAccountStore.get_accounts(session)
-    migratable_accounts = sum(
-        1
-        for account in accounts
-        if account.get("enabled", True)
-        and _pick_account_secret(account)[0]
-        and str(account.get("provider") or "").strip()
-    )
+    migratable_accounts = sum(1 for account in accounts if _account_skip_reason(account) is None)
 
     svc = ApiKeysService(session)
     api_key_count = 0
     for provider in PROVIDER_DB_KEYS:
-        api_key_count += sum(1 for k in await svc.get_keys(provider) if k.get("apiKey"))
+        api_key_count += sum(
+            1
+            for k in await svc.get_keys(provider)
+            if _api_key_skip_reason(k, _default_base_url_for(provider)) is None
+        )
 
     custom_provider_count = 0
     for custom_provider in await get_custom_providers(session):
         keys = await svc.get_keys_by_db_key(custom_provider_db_key(custom_provider.id))
-        if any(k.get("apiKey") for k in keys):
-            custom_provider_count += 1
+        custom_provider_count += sum(
+            1 for k in keys if _api_key_skip_reason(k, custom_provider.base_url) is None
+        )
 
     return {
         "ai_proxy_accounts": migratable_accounts,
@@ -188,27 +231,17 @@ async def _migrate_ai_proxy_accounts(
     counters["sources_scanned"]["ai_proxy_accounts"] = len(accounts)
 
     for account in accounts:
-        # Skip disabled accounts — don't migrate revoked/disabled keys as enabled credentials
-        if not account.get("enabled", True):
+        reason = _account_skip_reason(account)
+        if reason is not None:
+            if reason in counters:
+                counters[reason] += 1
             continue
 
         secret, auth_type = _pick_account_secret(account)
-        if not secret:
-            continue  # no usable secret — skip per spec
-
         provider = str(account.get("provider") or "").strip()
-        if not provider:
-            continue
-
-        # Claude OAuth/session tokens only work against claude.ai, never the Anthropic Messages API.
-        if provider in _ANTHROPIC_API_PROVIDERS and auth_type != "api_key":
-            counters["skipped_unsupported_auth"] += 1
-            continue
-
         base_url = _default_base_url_for(provider)
-        if not base_url:
-            counters["skipped_unknown_base_url"] += 1
-            continue
+        if not secret or not base_url:
+            continue  # unreachable — _account_skip_reason already filtered
         endpoint = await _get_or_create_endpoint(
             session,
             name=_display_name_for(provider),
@@ -261,14 +294,16 @@ async def _migrate_api_keys(
         scanned += len(keys)
 
         for key_info in keys:
-            secret = key_info.get("apiKey")
-            if not secret:
+            reason = _api_key_skip_reason(key_info, _default_base_url_for(provider))
+            if reason is not None:
+                if reason in counters:
+                    counters[reason] += 1
                 continue
 
+            secret = key_info.get("apiKey")
             base_url = key_info.get("baseUrl") or _default_base_url_for(provider)
-            if not base_url:
-                counters["skipped_unknown_base_url"] += 1
-                continue
+            if not secret or not base_url:
+                continue  # unreachable — _api_key_skip_reason already filtered
             endpoint = await _get_or_create_endpoint(
                 session,
                 name=_display_name_for(provider),
@@ -313,16 +348,18 @@ async def _migrate_custom_providers(
         keys = await svc.get_keys_by_db_key(db_key)
 
         for key_info in keys:
-            secret = key_info.get("apiKey")
-            if not secret:
-                continue
-
             # Each key may have a different baseUrl — resolve per-key
             # to avoid collapsing distinct endpoints into one.
-            base_url = key_info.get("baseUrl") or provider.base_url
-            if not base_url:
-                counters["skipped_unknown_base_url"] += 1
+            reason = _api_key_skip_reason(key_info, provider.base_url)
+            if reason is not None:
+                if reason in counters:
+                    counters[reason] += 1
                 continue
+
+            secret = key_info.get("apiKey")
+            base_url = key_info.get("baseUrl") or provider.base_url
+            if not secret or not base_url:
+                continue  # unreachable — _api_key_skip_reason already filtered
             endpoint = await _get_or_create_endpoint(
                 session,
                 name=provider.name,

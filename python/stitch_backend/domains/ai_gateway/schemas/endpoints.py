@@ -31,6 +31,63 @@ _BLOCKED_HEADERS = frozenset({
 _MAX_HEADER_VALUE_LEN = 2000
 
 
+def validate_public_base_url(v: str) -> str:
+    """SSRF guard for a user-supplied outbound ``base_url``.
+
+    HTTPS to publicly resolvable hosts anywhere; HTTP only to loopback
+    (``localhost`` / ``127.0.0.1``).  Resolves DNS and rejects
+    private/reserved/link-local IPs (anti-rebinding).
+
+    Shared by every request schema that turns a caller-provided URL into
+    outbound traffic — ``ProviderEndpointCreateRequest``/``Update`` and the
+    probe schemas (``probe_endpoint`` / ``probe_endpoint_models``).  Do not
+    re-implement a weaker variant per call site.
+    """
+    v = v.strip()
+    # ponytail: prefix check is the SSRF guard — HTTPS anywhere, HTTP only to loopback.
+    if not v.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+        raise ValueError(
+            "base_url must start with 'https://', 'http://localhost', or "
+            "'http://127.0.0.1'"
+        )
+    parsed = urlparse(v)
+    if not parsed.hostname:
+        raise ValueError("base_url must contain a hostname")
+    # ponytail: prevent http://localhost.evil.com bypassing the loopback-only rule.
+    if parsed.scheme.lower() == "http" and parsed.hostname.lower() not in (
+        "localhost",
+        "127.0.0.1",
+    ):
+        raise ValueError(
+            "http:// base_url is only allowed for localhost or 127.0.0.1; "
+            "use https:// for other hosts"
+        )
+
+    # SSRF guard: resolve DNS and block private/reserved IPs (anti-rebinding); ponytail: add allowlist for dev/test.
+    if parsed.scheme.lower() == "https":
+        try:
+            import ipaddress
+            import socket
+
+            addrinfos = socket.getaddrinfo(parsed.hostname, None)
+            for addrinfo in addrinfos:
+                ip_str = addrinfo[4][0]
+                ip = ipaddress.ip_address(ip_str)
+
+                if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
+                    raise ValueError(
+                        f"base_url resolves to private/reserved IP {ip} — "
+                        "HTTPS to internal networks is blocked to prevent SSRF"
+                    )
+        except (socket.gaierror, ValueError) as e:
+            if "private/reserved IP" in str(e):
+                raise
+            # DNS resolution failed — block it to be safe
+            raise ValueError(f"base_url hostname could not be resolved: {parsed.hostname}") from None
+
+    return v.rstrip("/")
+
+
 class ProviderEndpointCreateRequest(BaseModel):
     """Request body for ``create_provider_endpoint``."""
 
@@ -58,49 +115,7 @@ class ProviderEndpointCreateRequest(BaseModel):
     @field_validator("base_url")
     @classmethod
     def validate_base_url(cls, v: str) -> str:
-        v = v.strip()
-        # ponytail: prefix check is the SSRF guard — HTTPS anywhere, HTTP only to loopback.
-        if not v.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-            raise ValueError(
-                "base_url must start with 'https://', 'http://localhost', or "
-                "'http://127.0.0.1'"
-            )
-        parsed = urlparse(v)
-        if not parsed.hostname:
-            raise ValueError("base_url must contain a hostname")
-        # ponytail: prevent http://localhost.evil.com bypassing the loopback-only rule.
-        if parsed.scheme.lower() == "http" and parsed.hostname.lower() not in (
-            "localhost",
-            "127.0.0.1",
-        ):
-            raise ValueError(
-                "http:// base_url is only allowed for localhost or 127.0.0.1; "
-                "use https:// for other hosts"
-            )
-
-        # SSRF guard: resolve DNS and block private/reserved IPs (anti-rebinding); ponytail: add allowlist for dev/test.
-        if parsed.scheme.lower() == "https":
-            try:
-                import ipaddress
-                import socket
-
-                addrinfos = socket.getaddrinfo(parsed.hostname, None)
-                for addrinfo in addrinfos:
-                    ip_str = addrinfo[4][0]
-                    ip = ipaddress.ip_address(ip_str)
-
-                    if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved:
-                        raise ValueError(
-                            f"base_url resolves to private/reserved IP {ip} — "
-                            "HTTPS to internal networks is blocked to prevent SSRF"
-                        )
-            except (socket.gaierror, ValueError) as e:
-                if "private/reserved IP" in str(e):
-                    raise
-                # DNS resolution failed — block it to be safe
-                raise ValueError(f"base_url hostname could not be resolved: {parsed.hostname}") from None
-
-        return v.rstrip("/")
+        return validate_public_base_url(v)
 
     @field_validator("default_headers")
     @classmethod
@@ -159,7 +174,7 @@ class ProviderEndpointUpdateRequest(BaseModel):
     @classmethod
     def validate_base_url(cls, v: str | None) -> str | None:
         if v is not None:
-            return ProviderEndpointCreateRequest.validate_base_url(v)
+            return validate_public_base_url(v)
         return v
 
     @field_validator("default_headers")
