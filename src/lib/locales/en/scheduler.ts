@@ -166,6 +166,33 @@ export const scheduler: SchedulerTranslations = {
     // Misc
     composedFlowTask: "Composed flow task",
     scheduledSuffix: "scheduled",
-    labelSuccessRate: "Success rate"
+    labelSuccessRate: "Success rate",
+    toasts: {
+      loadTasksFailed: "Failed to load scheduled tasks",
+      loadTemplatesFailed: "Failed to load scheduler templates",
+      taskCreated: "Task created successfully",
+      createTaskFailed: "Failed to create task",
+      createFromTemplateFailed: "Failed to create task from template",
+      taskUpdated: "Task updated successfully",
+      updateTaskFailed: "Failed to update task",
+      taskDeleted: "Task deleted successfully",
+      deleteTaskFailed: "Failed to delete task",
+      taskEnabled: "Task enabled",
+      taskDisabled: "Task disabled",
+      toggleTaskFailed: "Failed to toggle task",
+      taskExecuted: "Task executed successfully",
+      executeTaskFailed: "Failed to execute task",
+      loadHistoryFailed: "Failed to load execution history",
+      schedulerStarted: "Scheduler started",
+      startSchedulerFailed: "Failed to start scheduler",
+      schedulerStopped: "Scheduler stopped",
+      stopSchedulerFailed: "Failed to stop scheduler",
+      templateCreated: "Template created successfully",
+      createTemplateFailed: "Failed to create template",
+      templateUpdated: "Template updated successfully",
+      updateTemplateFailed: "Failed to update template",
+      templateDeleted: "Template deleted successfully",
+      deleteTemplateFailed: "Failed to delete template"
+    }
   }
 };

@@ -5,7 +5,7 @@ import { Button, Modal, SegmentedControl } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/utils';
 import { getProfileSettings } from '@/lib/backend/modules/profiles';
-import { useScenarioReplay } from '@/lib/scenarioRecorder/useScenarioReplay';
+import { scenarioReplayStatusLabel, useScenarioReplay } from '@/lib/scenarioRecorder/useScenarioReplay';
 import { BrowserRuntimeInstallModal } from './BrowserRuntimeInstallModal';
 import {
   listRecordedScenarios,
@@ -680,24 +680,10 @@ function ScenarioReplayForm({
     t('recorder.replay.manualPauseNeedsAction');
   }, [replay.state.manualPauseReason, replay.state.status]);
 
-  const statusCopy = useMemo(() => {
-    switch (replay.state.status) {
-      case 'starting':
-        return t('recorder.replay.statusStarting');
-      case 'running':
-        return t('recorder.replay.statusRunning');
-      case 'manual_pause':
-        return t('recorder.replay.statusManualPause');
-      case 'stopping':
-        return t('recorder.replay.statusStopping');
-      case 'done':
-        return t('recorder.replay.statusDone');
-      case 'error':
-        return t('recorder.replay.statusError');
-      default:
-        return t('recorder.replay.statusIdle');
-    }
-  }, [replay.state.status]);
+  const statusCopy = useMemo(
+    () => scenarioReplayStatusLabel(replay.state.status),
+    [replay.state.status]
+  );
 
   return (
     <>

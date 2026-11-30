@@ -102,7 +102,7 @@ export function TotpBadge({
             'bg-white/5 border border-white/10 text-slate-600 font-mono text-[11px] tabular-nums',
             className
           )}
-          aria-label="Generating 2FA code…"
+          aria-label={t('totp.generatingAria')}
         >
           ···&nbsp;···
         </span>
@@ -123,7 +123,7 @@ export function TotpBadge({
             'text-emerald-300 transition-colors cursor-pointer select-none',
             className
           )}
-          aria-label="Copy 2FA code"
+          aria-label={t('totp.copyCodeAria')}
         >
           <span className="font-mono text-[11px] font-semibold tabular-nums tracking-wider">
             {formatCode(code)}
@@ -144,7 +144,7 @@ export function TotpBadge({
             'bg-white/5 border border-white/10 text-slate-600 font-mono text-base tabular-nums',
             className
           )}
-          aria-label="Generating 2FA code…"
+          aria-label={t('totp.generatingAria')}
         >
           ···&nbsp;···
         </span>
@@ -165,7 +165,7 @@ export function TotpBadge({
             'text-emerald-300 transition-colors cursor-pointer select-none',
             className
           )}
-          aria-label="Copy 2FA code"
+          aria-label={t('totp.copyCodeAria')}
         >
           <span className="font-mono text-base font-semibold tabular-nums tracking-[0.15em]">
             {formatCode(code)}
@@ -198,7 +198,7 @@ export function TotpBadge({
 
       <div className="flex items-center gap-3">
         <TotpTimer period={period} size={36} strokeWidth={3} showText={true} />
-        <Tooltip content="Copy code" side="top">
+        <Tooltip content={t('totp.copyCodeTitle')} side="top">
           <ButtonBase
             type="button"
             disabled={!isReady}
@@ -211,7 +211,7 @@ export function TotpBadge({
                 ? 'text-slate-400 hover:bg-white/10 hover:text-white'
                 : 'text-slate-700 cursor-default'
             )}
-            aria-label="Copy 2FA code"
+            aria-label={t('totp.copyCodeAria')}
           >
             <Copy size={16} />
           </ButtonBase>

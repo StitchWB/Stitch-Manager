@@ -1,5 +1,21 @@
 export interface OpencodeTranslations {
   opencode: {
+    configPage: {
+      eyebrow: string;
+      title: string;
+      description: string;
+      sectionsLabel: string;
+      unsaved: string;
+      save: string;
+      loading: string;
+      connected: string;
+      connectFailed: string;
+      tabProviders: string;
+      tabAgents: string;
+      tabGeneral: string;
+      tabModels: string;
+      tabTester: string;
+    };
     title: string;
     ui: {
       add: string;
@@ -90,6 +106,15 @@ export interface OpencodeTranslations {
     output: string;
     caps: string;
     assign: string;
+    };
+    modelsSection: {
+      noModels: string;
+      noModelsDesc: string;
+      filterPlaceholder: string;
+      defaultModelTip: string;
+      smallModelTip: string;
+      setDefaultTip: string;
+      setSmallTip: string;
     };
     stats: {
       providers: string;

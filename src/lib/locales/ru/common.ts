@@ -2,6 +2,8 @@ import type { CommonTranslations } from '../../i18n/types/common';
 
 export const common: CommonTranslations = {
   common: {
+    collapseAll: "Свернуть всё",
+    expandAll: "Развернуть всё",
     actions: "Действия",
     back: "Назад",
     bullet: "•",
@@ -13,6 +15,12 @@ export const common: CommonTranslations = {
     sure: "Точно?",
     copy: "Копировать",
     copyToClipboard: "Копировать в буфер",
+    copied: "Скопировано!",
+    copyFailed: "Не удалось скопировать",
+    copyNothing: "Нечего копировать",
+    copySensitiveMessage: "Это значение содержит секреты. Скопировать в буфер обмена? (Буфер обмена может читаться другими приложениями.)",
+    copyConfirmMessage: "Скопировать в буфер обмена?",
+    sensitiveDataTitle: "Секретные данные",
     creatingTask: "Создание задачи",
     created: "Создана",
     cross: "✕",

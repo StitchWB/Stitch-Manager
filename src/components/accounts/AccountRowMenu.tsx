@@ -1,5 +1,5 @@
 import { useState, type RefObject } from 'react';
-import { RefreshCw, Globe, Square, Play, User, Check, X, Copy, Info, Trash2, Zap, ZapOff, KeyRound, Link, RotateCcw, Share2 } from 'lucide-react';
+import { RefreshCw, Globe, Square, Play, User, Check, X, Copy, Info, Trash2, Zap, ZapOff, KeyRound, Link, Share2 } from 'lucide-react';
 import { ButtonBase } from '@/components/ui';
 import { PopoverPanel } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
@@ -47,7 +47,6 @@ interface AccountRowMenuProps {
   canShareToGroup?: boolean;
   onCopyToken: (token: string) => Promise<void>;
   onCopyRefUrl?: (refUrl: string) => Promise<void>;
-  onRefreshRefUrl?: (accountId: number) => Promise<void>;
   onShowDetails: (account: Account) => void;
   onDelete: (accountId: number) => void;
   onCloseMenu: () => void;
@@ -78,7 +77,6 @@ export function AccountRowMenu({
   canShareToGroup,
   onCopyToken,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onShowDetails,
   onDelete,
   onCloseMenu,
@@ -279,22 +277,6 @@ export function AccountRowMenu({
         >
           <Link size={12} className="text-emerald-400" />
           {t('accounts.account_ref_cell.copy_ref_url')}
-        </ButtonBase>
-      ) : null}
-
-      {refMeta && onRefreshRefUrl ? (
-        <ButtonBase
-          type="button"
-          className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-white/5"
-          onClick={() => {
-            void onRefreshRefUrl(account.id);
-            onCloseMenu();
-          }}
-        >
-          <RotateCcw size={12} className="text-sky-400" />
-          {refMeta.refUrl
-            ? t('accounts.account_ref_cell.refresh_ref_url')
-            : t('accounts.account_ref_cell.get_ref_url')}
         </ButtonBase>
       ) : null}
 

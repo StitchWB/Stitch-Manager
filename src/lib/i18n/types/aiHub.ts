@@ -848,6 +848,10 @@ export interface AiHubTranslations {
       }
       routing: {
         title: string;
+        pageDescription: string;
+      }
+      workspace: {
+        ariaLabel: string;
       }
       holone: {
         subtitle: string;

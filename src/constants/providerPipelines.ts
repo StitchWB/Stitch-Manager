@@ -56,6 +56,26 @@ export const PROVIDER_PIPELINES: Record<string, ProviderPipelineConfig> = {
   },
 };
 
+/** Step id -> locale key (autoReg.pipelineSteps.<id>). Custom steps fall back to their stored label. */
+export const PIPELINE_STEP_LABEL_KEYS: Record<string, string> = {
+  signup: 'autoReg.pipelineSteps.signup',
+  confirm_email: 'autoReg.pipelineSteps.confirm_email',
+  onboarding: 'autoReg.pipelineSteps.onboarding',
+  api_key: 'autoReg.pipelineSteps.api_key',
+  billing: 'autoReg.pipelineSteps.billing',
+  landing: 'autoReg.pipelineSteps.landing',
+  builder_id: 'autoReg.pipelineSteps.builder_id',
+  verification: 'autoReg.pipelineSteps.verification',
+  password: 'autoReg.pipelineSteps.password',
+  oauth_redirect: 'autoReg.pipelineSteps.oauth_redirect',
+  mfa_registration: 'autoReg.pipelineSteps.mfa_registration',
+  stripe_billing: 'autoReg.pipelineSteps.stripe_billing',
+  plan_selection: 'autoReg.pipelineSteps.plan_selection',
+  otp_verify: 'autoReg.pipelineSteps.otp_verify',
+  create_token: 'autoReg.pipelineSteps.create_token',
+  verify_email: 'autoReg.pipelineSteps.verify_email',
+};
+
 export function getProviderPipelineSteps(provider: string): PipelineStepOverride[] {
   return PROVIDER_PIPELINES[provider]?.steps ?? [];
 }

@@ -250,7 +250,8 @@ function RailItem({ tab, label, active, title, community, iconOnly, onClick }: R
 export function AiHubLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const language = useAppStore(state => state.language);
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const authEnabled = useAuthStore(state => state.enabled);
   const isMdUp = useMediaQuery('(min-width: 768px)');
   const current = activeTab(location.pathname);
@@ -311,7 +312,7 @@ export function AiHubLayout() {
   return (
     <div className="flex h-full min-h-0 overflow-hidden">
       <nav
-        aria-label={language === 'ru' ? 'Рабочее пространство AI Hub' : 'AI Hub workspace'}
+        aria-label={t('aiHub.sections.workspace.ariaLabel')}
         data-testid="ai-hub-rail"
         className="flex w-12 shrink-0 flex-col gap-1 overflow-y-auto border-r border-vsc-border-light bg-vsc-panel/95 px-1.5 py-3 [scrollbar-width:thin] md:w-48 md:gap-2 md:px-2.5"
       >

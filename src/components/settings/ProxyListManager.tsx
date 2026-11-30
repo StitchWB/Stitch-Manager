@@ -88,7 +88,7 @@ export function ProxyListManager({ proxies, onProxiesChange, proxyType }: ProxyL
     const parsed = parseProxyString(newProxy, proxyType);
 
     if (!parsed) {
-      setError('Не удалось распарсить прокси');
+      setError(t('proxyListManager.parseFailed'));
       return;
     }
 
@@ -305,7 +305,7 @@ export function ProxyListManager({ proxies, onProxiesChange, proxyType }: ProxyL
                     onClick={() => handleTestProxy(proxy.id, proxy.raw)}
                     disabled={testingProxy === proxy.id}
                     className="p-1.5 rounded hover:bg-blue-500/10 text-slate-400 hover:text-blue-400 transition-colors disabled:opacity-50"
-                    title="Проверить прокси"
+                    title={t('proxyListManager.checkTitle')}
                   >
                     {testingProxy === proxy.id ? (
                       <RefreshCw className="w-4 h-4 animate-spin" />

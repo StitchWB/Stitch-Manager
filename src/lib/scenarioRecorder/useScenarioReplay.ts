@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen, type UnlistenFn } from '@/lib/events';
 import {
@@ -33,6 +34,25 @@ export type ScenarioReplayStatus =
   | 'stopping'
   | 'done'
   | 'error';
+
+export function scenarioReplayStatusLabel(status: ScenarioReplayStatus): string {
+  switch (status) {
+    case 'starting':
+      return t('recorder.replay.statusStarting');
+    case 'running':
+      return t('recorder.replay.statusRunning');
+    case 'manual_pause':
+      return t('recorder.replay.statusManualPause');
+    case 'stopping':
+      return t('recorder.replay.statusStopping');
+    case 'done':
+      return t('recorder.replay.statusDone');
+    case 'error':
+      return t('recorder.replay.statusError');
+    default:
+      return t('recorder.replay.statusIdle');
+  }
+}
 
 type StepEvent = {
   ts: string;

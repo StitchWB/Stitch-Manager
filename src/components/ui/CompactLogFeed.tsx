@@ -199,7 +199,7 @@ function JsonArtifact({ message, onCopy }: { message: string; onCopy: (text: str
   };
 
   // Try to extract email from JSON
-  let label = 'token data';
+  let label = t('logFeed.tokenDataLabel');
   try {
     const parsed = JSON.parse(message);
     if (parsed.email) {
@@ -214,7 +214,7 @@ function JsonArtifact({ message, onCopy }: { message: string; onCopy: (text: str
       onClick={handleCopy}
       className="inline text-cyan-400 hover:text-cyan-300 hover:underline decoration-dashed transition-colors text-[10px]"
     >
-      {copied ? '✓ copied' : `[view ${label}]`}
+      {copied ? t('logFeed.copiedMark') : t('logFeed.viewLabel', { label })}
     </button>
   );
 }
@@ -327,6 +327,7 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
       <button
         type="button"
         onClick={handleCopy}
+        aria-label={t('common.copyToClipboard')}
         className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-slate-500 hover:text-slate-300 transition-all p-1 rounded hover:bg-white/5 shrink-0"
       >
         {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
@@ -418,7 +419,7 @@ export function CompactLogFeed({
               value={activeProvider}
               onValueChange={onProviderChange}
               options={[
-                { value: 'all', label: 'All Providers' },
+                { value: 'all', label: t('logFeed.allProviders') },
                 { value: 'fireworks', label: 'Fireworks' },
                 { value: 'kiro', label: 'Kiro' },
                 { value: 'windsurf', label: 'Windsurf' },
@@ -431,7 +432,7 @@ export function CompactLogFeed({
           )}
         </div>
         <div className="flex items-center gap-1">
-          <Tooltip content={effectiveShowDebug ? 'Hide debug entries' : 'Show debug entries'}>
+          <Tooltip content={effectiveShowDebug ? t('logFeed.hideDebugEntries') : t('logFeed.showDebugEntries')}>
             <button
               onClick={() => setShowDebugState(!effectiveShowDebug)}
               className={cn(

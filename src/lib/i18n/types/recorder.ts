@@ -4,6 +4,13 @@ export interface RecorderTranslations {
       downloading_exact_progress_not_available: string;
       elapsed: string;
       elapsedSeconds: string;
+      installStatusDone: string;
+      installStatusError: string;
+      installStatusIdle: string;
+      installStatusInstalling: string;
+      installStatusStarting: string;
+      installedLabel: string;
+      notInstalledLabel: string;
       install_path: string;
       logs: string;
       no_logs_yet: string;
@@ -194,6 +201,11 @@ export interface RecorderTranslations {
       sortSteps: string;
       startHotkeyHint: string;
       startUrl: string;
+      runStatusCancelled: string;
+      runStatusFailed: string;
+      runStatusRunning: string;
+      runStatusSucceeded: string;
+      runStatusTimedout: string;
       statusDone: string;
       statusError: string;
       statusIdle: string;

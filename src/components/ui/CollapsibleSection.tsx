@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import { useState, useCallback } from 'react';
 import { ChevronDown, ChevronsUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -120,7 +121,7 @@ export function ExpandAllToggle({ allExpanded, onToggle, className }: ExpandAllT
       )}
     >
       <ChevronsUpDown className="w-4 h-4" />
-      <span>{allExpanded ? 'Свернуть всё' : 'Развернуть всё'}</span>
+      <span>{allExpanded ? t('common.collapseAll') : t('common.expandAll')}</span>
     </button>
   );
 }

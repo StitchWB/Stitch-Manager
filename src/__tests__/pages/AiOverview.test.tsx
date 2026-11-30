@@ -41,6 +41,19 @@ jest.mock('@/components/ui', () => ({
       {children}
     </button>
   ),
+  ButtonBase: ({
+    children,
+    onClick,
+    'aria-label': ariaLabel,
+  }: {
+    children?: ReactNode;
+    onClick?: () => void;
+    'aria-label'?: string;
+  }) => (
+    <button type="button" onClick={onClick} aria-label={ariaLabel}>
+      {children}
+    </button>
+  ),
   GlassCard: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
   PageHeader: () => <div data-testid="page-header" />,
 }));
@@ -96,7 +109,7 @@ describe('AiOverview card navigation', () => {
     renderOverview();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
+      fireEvent.click(screen.getByRole('button', { name: 'ai.overviewPage.keysTitle' }));
     });
 
     await waitFor(() => {

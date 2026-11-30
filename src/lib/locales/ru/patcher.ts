@@ -8,6 +8,8 @@ export const patcher: PatcherTranslations = {
     backups: "Бэкапы",
     deleteFailed: "Ошибка удаления",
     detectedIdes: "Обнаруженные IDE",
+    ideLaunchOk: "Запущен {name}",
+    ideLaunchFailed: "Не удалось запустить {name}",
     i_d_e_info_panel: {
       path: "Путь",
       proxy: "Прокси",

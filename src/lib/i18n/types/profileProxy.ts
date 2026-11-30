@@ -1,5 +1,9 @@
 export interface ProfileProxyTranslations {
   profileProxy: {
+    boundToast: string;
+    unboundToast: string;
+    hideList: string;
+    selectFromLibrary: string;
     addProxyButton: string;
     addProxyInputLabel: string;
     addProxyInputPlaceholder: string;

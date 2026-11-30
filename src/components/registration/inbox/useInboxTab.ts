@@ -1,4 +1,6 @@
 import { useMemo, useState, useCallback } from 'react';
+import { t } from '@/lib/i18n';
+import { askConfirm } from '@/components/ui/ConfirmDialogHost';
 import {
   emailInboxConnect,
   emailInboxDelete,
@@ -100,10 +102,10 @@ export function useInboxTab({ imap, disabled, onLog }: UseInboxTabArgs) {
       setMessages([]);
       log(
         'success',
-        `Connected to ${nextSession.provider}. delete=${caps.canDelete}, markAsRead=${caps.canMarkAsRead}`
+        t('autoReg.inboxLog.connected', { provider: nextSession.provider, canDelete: String(caps.canDelete), canMarkAsRead: String(caps.canMarkAsRead) })
       );
     } catch (error) {
-      log('error', `Ошибка подключения: ${String(error)}`);
+      log('error', t('autoReg.inboxLog.connectFailed', { error: String(error) }));
     } finally {
       setIsBusy(false);
     }
@@ -116,9 +118,9 @@ export function useInboxTab({ imap, disabled, onLog }: UseInboxTabArgs) {
       await emailInboxDisconnect(session.sessionId);
       setSession(null);
       setMessages([]);
-      log('info', 'Отключено');
+      log('info', t('autoReg.inboxLog.disconnected'));
     } catch (error) {
-      log('error', `Ошибка отключения: ${String(error)}`);
+      log('error', t('autoReg.inboxLog.disconnectFailed', { error: String(error) }));
     } finally {
       setIsBusy(false);
     }
@@ -130,9 +132,9 @@ export function useInboxTab({ imap, disabled, onLog }: UseInboxTabArgs) {
     try {
       const list = await emailInboxList(session.sessionId, buildQuery());
       setMessages(list);
-      log('info', `Загружено ${list.length} сообщений`);
+      log('info', t('autoReg.inboxLog.loaded', { count: list.length }));
     } catch (error) {
-      log('error', `Ошибка списка: ${String(error)}`);
+      log('error', t('autoReg.inboxLog.listFailed', { error: String(error) }));
     } finally {
       setIsBusy(false);
     }
@@ -149,9 +151,9 @@ export function useInboxTab({ imap, disabled, onLog }: UseInboxTabArgs) {
       });
       const message = await emailInboxWaitForEmail(session.sessionId, buildQuery(), waitOptions);
       setMessages(prev => upsertMessageById(prev, message));
-      log('success', `Получено письмо: ${message.subject || '(без темы)'}`);
+      log('success', t('autoReg.inboxLog.received', { subject: message.subject || t('autoReg.inboxLog.noSubject') }));
     } catch (error) {
-      log('warn', `Ожидание завершено: ${String(error)}`);
+      log('warn', t('autoReg.inboxLog.waitFinished', { error: String(error) }));
     } finally {
       setIsBusy(false);
     }
@@ -162,20 +164,27 @@ export function useInboxTab({ imap, disabled, onLog }: UseInboxTabArgs) {
     try {
       await emailInboxMarkAsRead(session.sessionId, messageId);
       setMessages(prev => markMessageAsReadLocal(prev, messageId));
-      log('info', `Помечено прочитанным: ${messageId}`);
+      log('info', t('autoReg.inboxLog.markedRead', { id: messageId }));
     } catch (error) {
-      log('warn', `Ошибка отметки прочитанным: ${String(error)}`);
+      log('warn', t('autoReg.inboxLog.markReadFailed', { error: String(error) }));
     }
   };
 
   const handleDelete = async (messageId: string) => {
     if (!session) return;
+    const confirmed = await askConfirm({
+      title: t('autoReg.inboxConfirm.deleteTitle'),
+      message: t('autoReg.inboxConfirm.deleteMessage'),
+      confirmText: t('autoReg.inboxConfirm.deleteConfirm'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
     try {
       await emailInboxDelete(session.sessionId, messageId);
       setMessages(prev => removeMessageLocal(prev, messageId));
-      log('info', `Удалено сообщение: ${messageId}`);
+      log('info', t('autoReg.inboxLog.deleted', { id: messageId }));
     } catch (error) {
-      log('warn', `Ошибка удаления: ${String(error)}`);
+      log('warn', t('autoReg.inboxLog.deleteFailed', { error: String(error) }));
     }
   };
 

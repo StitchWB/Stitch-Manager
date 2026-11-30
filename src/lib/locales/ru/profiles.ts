@@ -27,6 +27,15 @@ export const profiles: ProfilesTranslations = {
       create: "Создать",
       create_and_record: "Создать и записать сценарий",
       alias_prefix: "браузер"
+    },
+    toasts: {
+      cookieFilePickFailed: "Не удалось выбрать файл кук",
+      profileDuplicated: "Профиль продублирован: {alias}",
+      duplicateFailed: "Не удалось продублировать профиль",
+      fieldEmpty: "{label} пусто",
+      fieldCopied: "{label} скопировано",
+      copyFieldFailed: "Не удалось скопировать {label}",
+      openFieldFailed: "Не удалось открыть {label}"
     }
   }
 };

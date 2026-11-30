@@ -6,4 +6,3 @@ export { default as PatchVersionSelector } from './PatchVersionSelector';
 export { default as PatchOptionsPanel } from './PatchOptionsPanel';
 export { default as PatchActionsBar } from './PatchActionsBar';
 export { default as BackupsList } from './BackupsList';
-export { default as PatcherSettingsDrawer } from './PatcherSettingsDrawer';

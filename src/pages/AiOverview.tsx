@@ -15,7 +15,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import Header from '@/components/layout/Header';
-import { Button, GlassCard, PageHeader } from '@/components/ui';
+import { Button, ButtonBase, GlassCard, PageHeader } from '@/components/ui';
 import { useAppStore } from '@/stores/app';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -38,33 +38,31 @@ interface HubGroup {
 
 export default function AiOverview() {
   const navigate = useNavigate();
-  const language = useAppStore(state => state.language);
-  const isRu = language === 'ru';
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
 
   const groups: HubGroup[] = [
     {
-      title: isRu ? '1. Подключите источники' : '1. Connect sources',
-      description: isRu
-        ? 'Добавьте аккаунты и ключи, из которых AI Proxy будет выбирать.'
-        : 'Add accounts and keys that AI Proxy can route requests through.',
+      title: t('ai.overviewPage.g1Title'),
+      description: t('ai.overviewPage.g1Desc'),
       actions: [
         {
-          title: isRu ? 'Аккаунты провайдеров' : 'Provider accounts',
-          description: isRu ? 'OAuth-сессии, квоты и доступность' : 'OAuth sessions, quotas and availability',
+          title: t('ai.overviewPage.accountsTitle'),
+          description: t('ai.overviewPage.accountsDesc'),
           to: '/ai/providers',
           icon: Server,
           tone: 'text-sky-300 bg-sky-500/10',
         },
         {
-          title: isRu ? 'API-ключи' : 'API keys',
-          description: isRu ? 'Ключи Gemini, OpenAI и других API' : 'Gemini, OpenAI and other API credentials',
+          title: t('ai.overviewPage.keysTitle'),
+          description: t('ai.overviewPage.keysDesc'),
           to: '/ai/providers',
           icon: KeyRound,
           tone: 'text-violet-300 bg-violet-500/10',
         },
         {
           title: 'Antigravity',
-          description: isRu ? 'Google OAuth и локальные credentials' : 'Google OAuth and local credentials',
+          description: t('ai.overviewPage.antigravityDesc'),
           to: '/ai/antigravity',
           icon: Orbit,
           tone: 'text-amber-300 bg-amber-500/10',
@@ -72,28 +70,26 @@ export default function AiOverview() {
       ],
     },
     {
-      title: isRu ? '2. Настройте обработку' : '2. Configure runtime',
-      description: isRu
-        ? 'Запустите прокси, задайте правила выбора моделей и подключите клиенты.'
-        : 'Start the proxy, define model selection rules and connect clients.',
+      title: t('ai.overviewPage.g2Title'),
+      description: t('ai.overviewPage.g2Desc'),
       actions: [
         {
-          title: isRu ? 'Маршрутизация' : 'Routing',
-          description: isRu ? 'Прокси, маппинги и ротация' : 'Proxy, mappings and rotation',
+          title: t('ai.overviewPage.routingTitle'),
+          description: t('ai.overviewPage.routingDesc'),
           to: '/ai/routing',
           icon: Route,
           tone: 'text-emerald-300 bg-emerald-500/10',
         },
         {
-          title: isRu ? 'Интеграции' : 'Integrations',
-          description: isRu ? 'Готовые параметры для IDE и CLI' : 'Ready-to-use IDE and CLI settings',
+          title: t('ai.overviewPage.integrationsTitle'),
+          description: t('ai.overviewPage.integrationsDesc'),
           to: '/ai/integrations',
           icon: Cable,
           tone: 'text-cyan-300 bg-cyan-500/10',
         },
         {
-          title: isRu ? 'Мониторинг' : 'Monitoring',
-          description: isRu ? 'Состояние, запросы и ошибки' : 'Health, requests and errors',
+          title: t('ai.overviewPage.monitoringTitle'),
+          description: t('ai.overviewPage.monitoringDesc'),
           to: '/ai/monitor',
           icon: Activity,
           tone: 'text-rose-300 bg-rose-500/10',
@@ -101,14 +97,12 @@ export default function AiOverview() {
       ],
     },
     {
-      title: isRu ? '3. Проверьте и используйте' : '3. Test and use',
-      description: isRu
-        ? 'Проверьте маршрутизацию в чате или настройте OpenCode.'
-        : 'Validate routing in chat or configure OpenCode.',
+      title: t('ai.overviewPage.g3Title'),
+      description: t('ai.overviewPage.g3Desc'),
       actions: [
         {
-          title: isRu ? 'Тестовый чат' : 'Test chat',
-          description: isRu ? 'Проверка моделей и debug-маршрута' : 'Validate models and inspect routing',
+          title: t('ai.overviewPage.chatTitle'),
+          description: t('ai.overviewPage.chatDesc'),
           to: '/ai/chat',
           icon: MessageSquare,
           tone: 'text-indigo-300 bg-indigo-500/10',
@@ -124,9 +118,7 @@ export default function AiOverview() {
         },
         {
           title: 'NotebookLM',
-          description: isRu
-            ? 'Ноутбуки, вопросы и аудио-обзоры'
-            : 'Notebooks, questions and audio overviews',
+          description: t('ai.overviewPage.notebooklmDesc'),
           to: '/ai/notebooklm',
           icon: BookOpen,
           tone: 'text-teal-300 bg-teal-500/10',
@@ -140,15 +132,11 @@ export default function AiOverview() {
       <Header title="AI Hub" icon={<LayoutDashboard size={18} />} />
       <PageHeader
         eyebrow="AI Hub"
-        title={isRu ? 'Центр управления AI' : 'AI control center'}
-        description={
-          isRu
-            ? 'Настройка от источников доступа до маршрутизации и проверки запросов — по шагам.'
-            : 'Move from access sources to routing and request validation in a clear sequence.'
-        }
+        title={t('ai.overviewPage.pageTitle')}
+        description={t('ai.overviewPage.pageDesc')}
         actions={
           <Button variant="primary" size="sm" onClick={() => navigate('/ai/providers')}>
-            {isRu ? 'Открыть провайдеры' : 'Open providers'}
+            {t('ai.overviewPage.openProviders')}
           </Button>
         }
       />
@@ -174,13 +162,13 @@ export default function AiOverview() {
                           <h3 className="text-sm font-medium text-slate-100">{action.title}</h3>
                           <p className="mt-1 text-xs leading-5 text-slate-500">{action.description}</p>
                           {action.secondaryTo && action.secondaryLabel ? (
-                            <button
+                            <ButtonBase
                               type="button"
                               onClick={() => navigate(action.secondaryTo as string)}
                               className="mt-2 text-[11px] text-indigo-300 transition-colors hover:text-indigo-200"
                             >
                               {action.secondaryLabel}
-                            </button>
+                            </ButtonBase>
                           ) : null}
                         </div>
                         <Button

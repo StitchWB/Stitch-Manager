@@ -187,7 +187,7 @@ export default function Logs() {
                 <EmptyState
                   icon={FileText}
                   title={t('logs.noLogs')}
-                  description="No logs to display"
+                  description={t('logs.noLogsDescription')}
                 />
               ) : selectedTab === 'grouped' ? (
                 <div className="p-3 space-y-2">

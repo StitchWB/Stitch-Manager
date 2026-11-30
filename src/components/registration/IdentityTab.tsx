@@ -69,18 +69,18 @@ export function IdentityTab({
             </div>
             <div className="flex-1">
               <div className="text-sm font-semibold text-white">
-                {PROVIDER_REQUIREMENT_HINTS.openai.title}
+                {t(PROVIDER_REQUIREMENT_HINTS.openai.title)}
               </div>
               <ul className="mt-1 text-[11px] text-slate-300 space-y-0.5">
-                <li>• {PROVIDER_REQUIREMENT_HINTS.openai.points[0]}</li>
+                <li>• {t(PROVIDER_REQUIREMENT_HINTS.openai.points[0])}</li>
                 <li>
-                  • {PROVIDER_REQUIREMENT_HINTS.openai.points[1]} —{' '}
+                  • {t(PROVIDER_REQUIREMENT_HINTS.openai.points[1])} —{' '}
                   <span className="text-amber-300 font-semibold inline-flex items-center gap-1">
                     <EyeOff className="w-3 h-3" />{t("autoReg.identity_tab.headless")}
                 </span>{' '}
                   {t("autoReg.identity_tab.recommended")}
                 </li>
-                <li>• {PROVIDER_REQUIREMENT_HINTS.openai.points[2]}</li>
+                <li>• {t(PROVIDER_REQUIREMENT_HINTS.openai.points[2])}</li>
               </ul>
             </div>
           </div>

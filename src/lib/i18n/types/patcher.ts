@@ -5,6 +5,8 @@ export interface PatcherTranslations {
     canPatch: string;
     deleteFailed: string;
     detectedIdes: string;
+    ideLaunchOk: string;
+    ideLaunchFailed: string;
     i_d_e_info_panel: {
       path: string;
       proxy: string;

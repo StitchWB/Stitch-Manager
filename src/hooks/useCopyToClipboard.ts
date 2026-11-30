@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useCallback } from 'react';
 import { toast } from 'sonner';
 import { copyToClipboard as nativeCopy } from '@/lib/native';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
+import { t } from '@/lib/i18n';
 
 // Module-level timer for the stateless helper below.
 // Prevents a previous sensitive auto-clear from wiping out later clipboard content.
@@ -196,7 +197,7 @@ export const copyToClipboard = async (
     }
 
     if (!text) {
-      if (!options.silent) toast.error(options.errorMessage || 'Nothing to copy');
+      if (!options.silent) toast.error(options.errorMessage || t('common.copyNothing'));
       return;
     }
 
@@ -204,10 +205,10 @@ export const copyToClipboard = async (
       const message =
         options.confirmationMessage ||
         (options.sensitive
-          ? 'This value is sensitive. Copy to clipboard? (Clipboard may be readable by other apps.)'
-          : 'Copy to clipboard?');
+          ? t('common.copySensitiveMessage')
+          : t('common.copyConfirmMessage'));
       const confirmed = await askConfirm({
-        title: options.sensitive ? 'Sensitive data' : 'Copy to clipboard',
+        title: options.sensitive ? t('common.sensitiveDataTitle') : t('common.copyToClipboard'),
         message,
         variant: 'warning',
       });
@@ -216,7 +217,7 @@ export const copyToClipboard = async (
 
     await writeToClipboard(text);
     if (!options.silent) {
-      toast.success(options.successMessage || options.message || 'Copied!', { duration: 1500 });
+      toast.success(options.successMessage || options.message || t('common.copied'), { duration: 1500 });
     }
 
     const autoClearDefault = !!options.sensitive;
@@ -233,7 +234,7 @@ export const copyToClipboard = async (
   } catch (error) {
     console.error('Failed to copy to clipboard:', error);
     if (!options.silent) {
-      toast.error(options.errorMessage || 'Failed to copy');
+      toast.error(options.errorMessage || t('common.copyFailed'));
     }
   }
 };

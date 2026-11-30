@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useChatStore, type ChatMessage, type ChatSession } from '../stores/chat';
 import type { ContentBlock } from '../types/generated';
 import { detailToMessage } from '../lib/errorText';
+import { t } from '../lib/i18n';
 import { API_BASE_URL } from '../lib/backend/core/invoke';
 
 interface UseChatOptions {
@@ -344,7 +345,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
         if (completedMessage && (typeof completedMessage.content === 'string'
           ? !completedMessage.content.trim()
           : !completedMessage.content.some(block => block.type === 'text' && block.text?.trim()))) {
-          throw new Error('Модель завершила поток без текста ответа');
+          throw new Error(t('chat.streamEmptyError'));
         }
         // Mark streaming as complete
         setMessageStreaming(assistantMessageId, false);

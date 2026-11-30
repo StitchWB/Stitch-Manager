@@ -27,10 +27,10 @@ const DEFAULT_CONFIG: AutomationConfig = {
 };
 
 export const strategyOptions = [
-  { value: '33mail', label: '33mail' },
-  { value: 'custom-domain', label: 'Свой домен' },
-  { value: 'gmail', label: 'Gmail' },
-  { value: 'standard', label: 'Стандарт' },
+  { value: '33mail', labelKey: 'autoReg.strategyOptions.mail33' },
+  { value: 'custom-domain', labelKey: 'autoReg.strategyOptions.customDomain' },
+  { value: 'gmail', labelKey: 'autoReg.strategyOptions.gmail' },
+  { value: 'standard', labelKey: 'autoReg.strategyOptions.standard' },
 ];
 
 export function useAutomationTab() {
@@ -108,7 +108,7 @@ export function useAutomationTab() {
     setRegConfig(newConfig);
     try {
       await updateSettings(newConfig as Partial<SettingsData>);
-      addLog({ level: 'info', message: 'Настройки автоматизации обновлены' });
+      addLog({ level: 'info', message: t('autoReg.automation.settingsUpdatedLog') });
     } catch (error) {
       // Roll back the optimistic update — otherwise the UI shows a value the
       // backend never persisted.

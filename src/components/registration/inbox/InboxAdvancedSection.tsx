@@ -34,8 +34,8 @@ export function InboxAdvancedSection({
 }: InboxAdvancedSectionProps) {
   return (
     <CollapsibleSection
-      title="Расширенные настройки"
-      description="Опции опроса и таймаутов"
+      title={t('autoReg.inboxAdvancedSection.sectionTitle')}
+      description={t('autoReg.inboxAdvancedSection.sectionDescription')}
       icon={<Settings className="w-5 h-5 text-slate-400" />}
       defaultExpanded={allExpanded || false}
       disabled={disabled || !session}
@@ -43,33 +43,33 @@ export function InboxAdvancedSection({
     >
       <div className={cn('space-y-3', !session && 'opacity-60')}>
         <FormGrid columns={3} responsive>
-          <Tooltip content="Максимальное время ожидания письма (в миллисекундах)">
+          <Tooltip content={t('autoReg.inboxAdvancedSection.timeoutTooltip')}>
             <NumberInput
-              label="Таймаут"
+              label={t('autoReg.inboxAdvancedSection.timeoutLabel')}
               value={timeoutMs / 1000}
               onChange={val => onTimeoutMsChange(Math.max(1000, val * 1000))}
               min={10}
               max={600}
               step={10}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={!session || disabled || isBusy}
             />
           </Tooltip>
-          <Tooltip content="Как часто проверять почту (в миллисекундах)">
+          <Tooltip content={t('autoReg.inboxAdvancedSection.pollTooltip')}>
             <NumberInput
-              label="Интервал опроса"
+              label={t('autoReg.inboxAdvancedSection.pollLabel')}
               value={pollIntervalMs / 1000}
               onChange={val => onPollIntervalMsChange(Math.max(500, val * 1000))}
               min={0.5}
               max={30}
               step={0.5}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={!session || disabled || isBusy}
             />
           </Tooltip>
-          <Tooltip content="Поле для уникальной идентификации писем. Оставьте пустым для авто">
+          <Tooltip content={t('autoReg.inboxAdvancedSection.dedupeTooltip')}>
             <Input
-              label="Ключ дедупликации"
+              label={t('autoReg.inboxAdvancedSection.dedupeLabel')}
               value={dedupeKey}
               onChange={e => onDedupeKeyChange(e.target.value)}
               disabled={!session || disabled || isBusy}
@@ -78,7 +78,7 @@ export function InboxAdvancedSection({
         </FormGrid>
 
         <div className="flex gap-2 flex-wrap">
-          <Tooltip content="Ожидать новое письмо с заданными фильтрами">
+          <Tooltip content={t('autoReg.inboxAdvancedSection.waitTooltip')}>
             <Button
               variant="secondary"
               size="sm"

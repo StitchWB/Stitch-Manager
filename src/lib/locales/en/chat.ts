@@ -24,6 +24,7 @@ export const chat: ChatTranslations = {
     emptyStateTitle: "Send a message to test the AI Proxy connection",
     emptyTitle: "Chat",
     error: "Error",
+    streamEmptyError: "The model finished the stream with no response text",
     forceRouting: "Force Routing",
     forced: "Forced",
     inspectorTitle: "Inspector",

@@ -32,6 +32,9 @@ export interface TotpTranslations {
     deleteConfirm: string;
     editTooltip: string;
     removeTooltip: string;
+    copyCodeTitle: string;
+    generatingAria: string;
+    copyCodeAria: string;
     copyCode: string;
 columnHeader: string;
     codeCopied: string;

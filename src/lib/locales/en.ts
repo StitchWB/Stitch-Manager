@@ -62,6 +62,7 @@ import { users } from './en/users';
 import { ai } from './en/ai';
 import { modelSync } from './en/modelSync';
 import { admin } from './en/admin';
+import { velly } from './en/velly';
 
 export const en: Translations = {
   ...accounts,
@@ -127,4 +128,5 @@ export const en: Translations = {
   ...ai,
   ...modelSync,
   ...admin,
+  ...velly,
 };

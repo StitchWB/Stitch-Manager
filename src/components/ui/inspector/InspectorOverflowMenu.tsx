@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Copy,
-  RefreshCw,
   Trash2,
   Eye,
   MoreHorizontal,
@@ -22,7 +21,6 @@ interface InspectorOverflowMenuProps {
   copy: (text: string, opts?: { sensitive?: boolean; successMessage?: string }) => void;
   onCopyToken: (token: string) => void;
   onCopyRefUrl?: (refUrl: string) => void;
-  onRefreshRefUrl?: (id: number) => void;
   onRequestDelete: (accountId: number) => void;
 }
 
@@ -31,7 +29,6 @@ export function InspectorOverflowMenu({
   copy,
   onCopyToken,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onRequestDelete,
 }: InspectorOverflowMenuProps) {
   const navigate = useNavigate();
@@ -108,18 +105,8 @@ export function InspectorOverflowMenu({
         onSelect: () => onCopyRefUrl(account.refUrl!),
       });
     }
-    if (onRefreshRefUrl) {
-      items.push({
-        id: 'refresh-ref',
-        label: account.refUrl
-          ? t('accounts.account_ref_cell.refresh_ref_url')
-          : t('accounts.account_ref_cell.get_ref_url'),
-        icon: <RefreshCw size={12} />,
-        onSelect: () => onRefreshRefUrl(account.id),
-      });
-    }
     return items;
-  }, [account, onCopyRefUrl, onRefreshRefUrl]);
+  }, [account, onCopyRefUrl]);
 
   return (
     <div className="ml-auto relative">

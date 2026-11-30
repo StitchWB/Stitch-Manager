@@ -853,7 +853,11 @@ export const aiHub: AiHubTranslations = {
         title: "HoloNe Security"
       },
       routing: {
-        title: "Routing"
+        title: "Routing",
+        pageDescription: "Configure sources, selection rules, rotation, and the shared AI Proxy."
+      },
+      workspace: {
+        ariaLabel: "AI Hub workspace"
       },
     },
     table: {

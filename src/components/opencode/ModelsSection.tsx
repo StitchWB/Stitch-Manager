@@ -78,8 +78,8 @@ export function ModelsSection({
     return (
       <EmptyState
         icon={Package}
-        title="No models available"
-        description="Add a provider with models to see them here"
+        title={t('opencode.modelsSection.noModels')}
+        description={t('opencode.modelsSection.noModelsDesc')}
       />
     );
   }
@@ -92,7 +92,7 @@ export function ModelsSection({
           <Input
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Filter by model, provider, or family..."
+            placeholder={t('opencode.modelsSection.filterPlaceholder')}
             className="pl-9"
           />
         </div>
@@ -122,12 +122,12 @@ export function ModelsSection({
                       <div className="font-medium text-sm truncate flex items-center gap-2">
                         {m.modelName}
                         {isDefault && (
-                          <Tooltip content="Default model">
+                          <Tooltip content={t('opencode.modelsSection.defaultModelTip')}>
                             <Star className="w-3.5 h-3.5 text-amber-400 fill-amber-400 shrink-0" />
                           </Tooltip>
                         )}
                         {isSmall && (
-                          <Tooltip content="Small model (fast tasks)">
+                          <Tooltip content={t('opencode.modelsSection.smallModelTip')}>
                             <Zap className="w-3.5 h-3.5 text-emerald-400 fill-emerald-400 shrink-0" />
                           </Tooltip>
                         )}
@@ -156,7 +156,7 @@ export function ModelsSection({
                   <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
                       {onSetDefault && !isDefault && (
-                        <Tooltip content="Set as default model">
+                        <Tooltip content={t('opencode.modelsSection.setDefaultTip')}>
                           <IconButton
                             variant="ghost"
                             size="sm"
@@ -167,7 +167,7 @@ export function ModelsSection({
                         </Tooltip>
                       )}
                       {onSetSmall && !isSmall && (
-                        <Tooltip content="Set as small model">
+                        <Tooltip content={t('opencode.modelsSection.setSmallTip')}>
                           <IconButton
                             variant="ghost"
                             size="sm"

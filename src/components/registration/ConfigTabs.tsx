@@ -7,6 +7,8 @@ import {
   MonitorSmartphone,
 } from 'lucide-react';
 import { TabButton } from '@/components/ui';
+import { t } from '@/lib/i18n';
+import { useAppStore } from '@/stores/app';
 
 export type ConfigTab = 'all' | 'identity' | 'browser' | 'network' | 'launch' | 'notify';
 
@@ -16,16 +18,19 @@ interface ConfigTabsProps {
   disabled?: boolean;
 }
 
-const tabs: { id: ConfigTab; label: string; icon: React.ReactNode }[] = [
-  { id: 'all', label: 'Все', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
-  { id: 'identity', label: 'Почта', icon: <User className="w-3.5 h-3.5" /> },
-  { id: 'browser', label: 'Браузер', icon: <MonitorSmartphone className="w-3.5 h-3.5" /> },
-  { id: 'network', label: 'Сеть', icon: <Wifi className="w-3.5 h-3.5" /> },
-  { id: 'launch', label: 'Запуск', icon: <Settings2 className="w-3.5 h-3.5" /> },
-  { id: 'notify', label: 'Звук', icon: <Volume2 className="w-3.5 h-3.5" /> },
+const tabDefs: { id: ConfigTab; labelKey: string; icon: React.ReactNode }[] = [
+  { id: 'all', labelKey: 'autoReg.configTabs.all', icon: <LayoutGrid className="w-3.5 h-3.5" /> },
+  { id: 'identity', labelKey: 'autoReg.configTabs.identity', icon: <User className="w-3.5 h-3.5" /> },
+  { id: 'browser', labelKey: 'autoReg.configTabs.browser', icon: <MonitorSmartphone className="w-3.5 h-3.5" /> },
+  { id: 'network', labelKey: 'autoReg.configTabs.network', icon: <Wifi className="w-3.5 h-3.5" /> },
+  { id: 'launch', labelKey: 'autoReg.configTabs.launch', icon: <Settings2 className="w-3.5 h-3.5" /> },
+  { id: 'notify', labelKey: 'autoReg.configTabs.notify', icon: <Volume2 className="w-3.5 h-3.5" /> },
 ];
 
 export function ConfigTabs({ activeTab, onTabChange, disabled }: ConfigTabsProps) {
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
+  const tabs = tabDefs.map(tab => ({ ...tab, label: t(tab.labelKey) }));
   return (
     <div className="shrink-0 px-3 pb-2">
       <div className="flex gap-1 p-1 rounded-xl bg-white/[0.02] border border-white/5 shadow-inner shadow-black/20">

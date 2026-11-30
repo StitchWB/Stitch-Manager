@@ -28,6 +28,7 @@ export interface LogsTranslations {
     messageLabel: string;
     nextError: string;
     noLogs: string;
+    noLogsDescription: string;
     presetOnlyErrors: string;
     presetPythonRunner: string;
     presetRegistration: string;

@@ -56,7 +56,43 @@ export const autoReg: AutoRegTranslations = {
       passwordLengthTooltip: "Password Length Tooltip",
       rust: "Rust",
       symbolUnit: "Symbol Unit",
-      v2: "V2"
+      v2: "V2",
+      kiroOnly: "Available for Kiro v2",
+      shardNotInstalled: "ShardX SDK not installed (pip install shardx)",
+      cloakInstalled: "Binary installed (resources/cloakbrowser)",
+      cloakMissing: "Binary not found — it will be downloaded automatically on first run",
+      engineDownloading: "Downloading engine…",
+      engineInstalledVersion: "Engine {version} installed",
+      fingerprintsSuffix: " · fingerprints: {count}",
+      engineNotInstalled: "Engine not installed (~170 MB)",
+      downloading: "Downloading…",
+      downloadNow: "Download now",
+      browserWindow: "Browser window",
+      browserWindowTip: "Show the browser window during execution.",
+      realisticTyping: "Realistic typing",
+      realisticTypingTip: "Adds delays between typed characters.",
+      humanDelays: "Pauses",
+      humanDelaysTip: "Adds small pauses between actions.",
+      errorScreenshots: "Error screenshots",
+      errorScreenshotsTip: "Saves screenshots for error debugging.",
+      speedLabel: "Speed",
+      speedTip: "Operation execution speed",
+      delayLabel: "Delay",
+      delayTip: "Delay between tasks",
+      passwordLengthLabel: "Password length",
+      timeoutsGroup: "Timeouts",
+      timeoutEmailTip: "Email verification wait",
+      timeoutOauthTip: "OAuth authorization wait",
+      timeoutAccessLabel: "Access",
+      timeoutAccessTip: "Allow-access page wait",
+      timeoutPageLabel: "Page",
+      timeoutPageTip: "Page load",
+      timeoutElementLabel: "Element",
+      timeoutElementTip: "Element appearance on page",
+      timeoutImapTip: "Mail poll interval",
+      cardsGroup: "Cards",
+      planFreeSub: "$0·50cr",
+      v2Tooltip: "New Rust-based flow with improved error handling"
     },
     host: "Host",
     identity_tab: {
@@ -66,10 +102,142 @@ export const autoReg: AutoRegTranslations = {
       recommended: "Recommended"
     },
     imapCredentials: "IMAP Credentials",
+    inboxConfirm: {
+      deleteTitle: "Delete message",
+      deleteMessage: "Delete this message permanently?",
+      deleteConfirm: "Delete"
+    },
+    inboxLog: {
+      connected: "Connected to {provider}. delete={canDelete}, markAsRead={canMarkAsRead}",
+      connectFailed: "Connection failed: {error}",
+      disconnected: "Disconnected",
+      disconnectFailed: "Disconnect failed: {error}",
+      loaded: "Loaded {count} messages",
+      listFailed: "List failed: {error}",
+      received: "Message received: {subject}",
+      noSubject: "(no subject)",
+      waitFinished: "Wait finished: {error}",
+      markedRead: "Marked as read: {id}",
+      markReadFailed: "Mark-as-read failed: {error}",
+      deleted: "Message deleted: {id}",
+      deleteFailed: "Delete failed: {error}"
+    },
+    configTabs: {
+      all: "All",
+      identity: "Mail",
+      browser: "Browser",
+      network: "Network",
+      launch: "Launch",
+      notify: "Sound"
+    },
+    soundOptions: {
+      taksi: "Taxi",
+      pkh: "Pkh",
+      fotoapparat: "Camera",
+      skypeError: "Skype Error",
+      otkaz1: "Rejection 1",
+      grustnyiyBip: "Sad beep",
+      rezkiyBip: "Sharp beep",
+      oshibochnoeDeystvie: "Wrong action"
+    },
+    launchPad: {
+      runCountAriaLabel: "Number of runs"
+    },
+    providerRequirements: {
+      openaiTitle: "OpenAI requirements",
+      openaiPoint1: "Email verification required (IMAP/mailbox must be configured)",
+      openaiPoint2: "CAPTCHA/payment/phone checks may appear; keep the browser visible",
+      openaiPoint3: "Manual intervention may be required during registration",
+      awsTitle: "AWS Builder ID note",
+      awsPoint1: "The AWS flow does not require IMAP/email verification"
+    },
+    strategyOptions: {
+      mail33: "33mail",
+      customDomain: "Custom domain",
+      gmail: "Gmail",
+      standard: "Standard"
+    },
+    logVerbosity: {
+      minimal: "Minimal - Results only",
+      normal: "Normal - Key steps",
+      verbose: "Verbose - All details",
+      debug: "Debug - Everything"
+    },
+    pipelineSteps: {
+      signup: "Profile creation",
+      confirm_email: "Email confirmation",
+      onboarding: "Initial setup",
+      api_key: "API key creation",
+      billing: "Billing setup",
+      landing: "Go to sign-in",
+      builder_id: "Builder ID profile",
+      verification: "Email confirmation",
+      password: "Password creation",
+      oauth_redirect: "Authorization",
+      mfa_registration: "2FA setup",
+      stripe_billing: "Billing setup",
+      plan_selection: "Plan selection",
+      otp_verify: "Code confirmation",
+      create_token: "Access token creation",
+      verify_email: "Email confirmation"
+    },
+    consolePanel: {
+      closeAria: "Close",
+      emptyTitle: "Log is empty",
+      emptyDescReady: "Configure the options on the left and start the run.",
+      emptyDescNotReady: "Complete the required settings before starting."
+    },
+    donorPanel: {
+      refreshAria: "Refresh donor list",
+      loadError: "Failed to load donors: {error}",
+      noDonors: "No donors available - registration will use the default link.",
+      exhaustedSuffix: " · exhausted",
+      customLinkSelected: "Registration will use this link - donor selection is ignored.",
+      customLinkEmpty: "Leave empty to use the donor selection above."
+    },
+    commandCenter: {
+      secondsShort: "s",
+      customDomain: "Custom domain",
+      proxyChip: "Proxy",
+      directChip: "Direct",
+      soundOn: "sound on",
+      soundOff: "sound off"
+    },
+    automation: {
+      activeVsTargetTooltip: "Current active accounts / target count",
+      settingsUpdatedLog: "Automation settings updated"
+    },
+    inboxAdvancedSection: {
+      sectionTitle: "Advanced settings",
+      sectionDescription: "Polling and timeout options",
+      timeoutTooltip: "Maximum message wait time (in milliseconds)",
+      timeoutLabel: "Timeout",
+      pollTooltip: "How often to check mail (in milliseconds)",
+      pollLabel: "Poll interval",
+      dedupeTooltip: "Field for unique message identification. Leave empty for auto",
+      dedupeLabel: "Dedupe key",
+      waitTooltip: "Wait for a new message matching the filters"
+    },
     inboxFiltersSection: {
-      listButton: "List Button"
+      listButton: "List Button",
+      sectionTitle: "Filters",
+      sectionDescription: "Message search criteria",
+      fromTooltip: "Filter by sender. Leave empty for all messages",
+      fromLabel: "Sender contains",
+      fromPlaceholder: "e.g. noreply@",
+      subjectTooltip: "Filter by message subject",
+      subjectLabel: "Subject contains",
+      subjectPlaceholder: "e.g. verification",
+      bodyTooltip: "Filter by message body",
+      bodyLabel: "Body contains",
+      bodyPlaceholder: "e.g. verification code",
+      unreadTooltip: "Check only unread messages",
+      unreadLabel: "Unread only",
+      listTooltip: "Show the list of received messages"
     },
     inboxMessagesSection: {
+      sectionTitle: "Messages ({count})",
+      sectionDescription: "Received mail",
       deleteButton: "Delete Button",
       deleteTooltip: "Delete Tooltip",
       emptyDescription: "Empty Description",
@@ -82,7 +250,20 @@ export const autoReg: AutoRegTranslations = {
     inboxProviderSection: {
       connectButton: "Connect Button",
       disconnectButton: "Disconnect Button",
-      sessionLabel: "Session Label"
+      sessionLabel: "Session Label",
+      sectionTitle: "Mail provider",
+      sectionDescription: "Email connection settings",
+      providerLabel: "Provider",
+      providerTooltip: "IMAP — connect to your own mailbox, Mail.tm — temporary mail",
+      mailtmAddressTooltip: "Mail.tm temporary mail address",
+      mailtmAddressLabel: "Mail.tm address",
+      mailtmPasswordTooltip: "Mail.tm temporary mail password",
+      mailtmPasswordLabel: "Mail.tm password",
+      mailtmPasswordPlaceholder: "password",
+      mailtmBaseUrlTooltip: "Mail.tm server address (leave empty for default)",
+      mailtmBaseUrlLabel: "Mail.tm base URL (optional)",
+      connectTooltip: "Connect to the mail service",
+      disconnectTooltip: "Disconnect from the mail service"
     },
     launchContextProfile: "Launch Context Profile",
     launchContextTarget: "Launch Context Target",

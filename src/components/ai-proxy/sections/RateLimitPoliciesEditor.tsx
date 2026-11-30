@@ -17,6 +17,7 @@ import {
 import type { RateLimitPolicy } from '@/lib/backend/modules/backgroundManager';
 import type { ProviderCapability } from '@/lib/backend/modules/aiProxy';
 import { useAppStore } from '@/stores/app';
+import { t } from '@/lib/i18n';
 
 interface RateLimitPoliciesEditorProps {
   enabled: boolean;
@@ -46,57 +47,30 @@ export function RateLimitPoliciesEditor({
   onReservePercentChange,
   onPoliciesChange,
 }: RateLimitPoliciesEditorProps) {
-  const language = useAppStore(state => state.language);
-  const isRu = language === 'ru';
-  const copy = isRu
-    ? {
-      step: '01 · Ёмкость',
-      title: 'Лимиты RPM и TPM',
-      description:
-        'Gateway пропускает запрос, только когда в обоих окнах есть место. Это предотвращает 429 до выбора аккаунта.',
-      active: 'Применяются',
-      inactive: 'Без ограничений',
-      reserve: 'Резерв ёмкости',
-      reserveHint: 'Оставляет запас на задержки метрик и параллельные запросы',
-      provider: 'Провайдер',
-      rpm: 'Запросов в окне',
-      rpmUnit: 'RPM',
-      rpmWindow: 'Окно RPM',
-      tpm: 'Токенов в окне',
-      tpmUnit: 'TPM',
-      tpmWindow: 'Окно TPM',
-      seconds: 'сек',
-      add: 'Добавить лимит',
-      remove: 'Удалить лимит',
-      emptyTitle: 'Лимиты провайдеров не заданы',
-      emptyDescription:
-        'Добавьте реальную ёмкость тарифного плана. Провайдеры без правила считаются unlimited.',
-      example: 'Пример: 500 запросов / 60 сек и 500K токенов / 6 сек',
-    }
-    : {
-      step: '01 · Capacity',
-      title: 'RPM and TPM limits',
-      description:
-        'The gateway admits a request only when both windows have capacity. This prevents 429s before account selection.',
-      active: 'Enforced',
-      inactive: 'Unlimited',
-      reserve: 'Capacity reserve',
-      reserveHint: 'Keeps headroom for metric delay and concurrent requests',
-      provider: 'Provider',
-      rpm: 'Requests per window',
-      rpmUnit: 'RPM',
-      rpmWindow: 'RPM window',
-      tpm: 'Tokens per window',
-      tpmUnit: 'TPM',
-      tpmWindow: 'TPM window',
-      seconds: 'sec',
-      add: 'Add limit',
-      remove: 'Remove limit',
-      emptyTitle: 'No provider limits configured',
-      emptyDescription:
-        'Add the real capacity of the provider plan. Providers without a policy remain unlimited.',
-      example: 'Example: 500 requests / 60 sec and 500K tokens / 6 sec',
-    };
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
+  const copy = {
+    step: t('aiProxy.rateLimits.step'),
+    title: t('aiProxy.rateLimits.title'),
+    description: t('aiProxy.rateLimits.description'),
+    active: t('aiProxy.rateLimits.active'),
+    inactive: t('aiProxy.rateLimits.inactive'),
+    reserve: t('aiProxy.rateLimits.reserve'),
+    reserveHint: t('aiProxy.rateLimits.reserveHint'),
+    provider: t('aiProxy.rateLimits.provider'),
+    rpm: t('aiProxy.rateLimits.rpm'),
+    rpmUnit: t('aiProxy.rateLimits.rpmUnit'),
+    rpmWindow: t('aiProxy.rateLimits.rpmWindow'),
+    tpm: t('aiProxy.rateLimits.tpm'),
+    tpmUnit: t('aiProxy.rateLimits.tpmUnit'),
+    tpmWindow: t('aiProxy.rateLimits.tpmWindow'),
+    seconds: t('aiProxy.rateLimits.seconds'),
+    add: t('aiProxy.rateLimits.add'),
+    remove: t('aiProxy.rateLimits.remove'),
+    emptyTitle: t('aiProxy.rateLimits.emptyTitle'),
+    emptyDescription: t('aiProxy.rateLimits.emptyDescription'),
+    example: t('aiProxy.rateLimits.example'),
+  };
 
   const providerIds = useMemo(() => {
     const ids = new Set<string>();

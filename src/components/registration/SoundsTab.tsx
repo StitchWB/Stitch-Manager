@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";
+import { useAppStore } from "@/stores/app";
 import { Volume2, Play, AlertCircle } from 'lucide-react';
 import { GlassCard, DropdownMenu, Toggle, Button } from '@/components/ui';
 import { NumberInput } from '@/components/ui/NumberInput';
@@ -14,15 +15,15 @@ export interface SoundsTabProps {
   disabled?: boolean;
 }
 
-const SOUND_OPTIONS = [
-  { value: 'taksi.mp3', label: 'Такси' },
-  { value: 'pkh.mp3', label: 'Пх' },
-  { value: 'zvuk-fotoapparata.mp3', label: 'Фотоаппарат' },
-  { value: 'skype-error-sound-error.mp3', label: 'Skype Error' },
-  { value: 'oshibka-otkaz1.mp3', label: 'Отказ 1' },
-  { value: 'oshibka-otpravki--grustnyiy-bip.mp3', label: 'Грустный бип' },
-  { value: 'oshibka--rezkiy-bip.mp3', label: 'Резкий бип' },
-  { value: 'geympley--oshibochnoe-deystvie.mp3', label: 'Ошибочное действие' },
+const SOUND_OPTIONS: { value: string; labelKey: string }[] = [
+  { value: 'taksi.mp3', labelKey: 'autoReg.soundOptions.taksi' },
+  { value: 'pkh.mp3', labelKey: 'autoReg.soundOptions.pkh' },
+  { value: 'zvuk-fotoapparata.mp3', labelKey: 'autoReg.soundOptions.fotoapparat' },
+  { value: 'skype-error-sound-error.mp3', labelKey: 'autoReg.soundOptions.skypeError' },
+  { value: 'oshibka-otkaz1.mp3', labelKey: 'autoReg.soundOptions.otkaz1' },
+  { value: 'oshibka-otpravki--grustnyiy-bip.mp3', labelKey: 'autoReg.soundOptions.grustnyiyBip' },
+  { value: 'oshibka--rezkiy-bip.mp3', labelKey: 'autoReg.soundOptions.rezkiyBip' },
+  { value: 'geympley--oshibochnoe-deystvie.mp3', labelKey: 'autoReg.soundOptions.oshibochnoeDeystvie' },
 ];
 
 function InlineToggle({
@@ -62,6 +63,8 @@ export function SoundsTab({
   onCaptchaTimeoutChange,
   disabled,
 }: SoundsTabProps) {
+  // Subscribing to language keeps t() output in sync on locale switch.
+  useAppStore(state => state.language);
   const handleTestSound = () => {
     if (!captchaSoundEnabled) return;
     const audio = new Audio(`/sounds/${captchaSoundFile}`);
@@ -95,7 +98,7 @@ export function SoundsTab({
               <DropdownMenu
                 value={captchaSoundFile}
                 onValueChange={onCaptchaSoundFileChange}
-                options={SOUND_OPTIONS}
+                options={SOUND_OPTIONS.map(o => ({ ...o, label: t(o.labelKey) }))}
                 placeholder={t("autoReg.soundsTab.selectSoundPlaceholder")}
                 disabled={disabled || !captchaSoundEnabled}
                 className="w-full relative z-sticky"

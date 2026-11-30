@@ -61,6 +61,7 @@ import type { FooterTranslations } from './footer';
 import type { UsersTranslations } from './users';
 import type { AiTranslations } from './ai';
 import type { ModelSyncTranslations } from './modelSync';
+import type { VellyTranslations } from './velly';
 
 export interface Translations
   extends AccountsTranslations,
@@ -125,4 +126,5 @@ export interface Translations
     UsersTranslations,
     AiTranslations,
     ModelSyncTranslations,
+    VellyTranslations,
     DevboxPageTranslations {}

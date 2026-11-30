@@ -26,8 +26,8 @@ export function InboxMessagesSection({
 }: InboxMessagesSectionProps) {
   return (
     <CollapsibleSection
-      title={`Сообщения (${messages.length})`}
-      description="Полученные письма"
+      title={t('autoReg.inboxMessagesSection.sectionTitle', { count: messages.length })}
+      description={t('autoReg.inboxMessagesSection.sectionDescription')}
       icon={<MessageSquare className="w-5 h-5 text-slate-400" />}
       defaultExpanded={allExpanded || false}
       disabled={disabled}

@@ -40,6 +40,8 @@ export interface ModelSyncTranslations {
       allTools: string;
       toolsOnly: string;
       noToolsOnly: string;
+      modalityIn: string;
+      modalityOut: string;
       columns: {
         selected: string;
         model: string;

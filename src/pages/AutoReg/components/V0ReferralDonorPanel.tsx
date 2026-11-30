@@ -83,7 +83,7 @@ export function V0ReferralDonorPanel({
           onClick={() => void load()}
           disabled={loading}
           className="text-slate-400 hover:text-slate-200 disabled:opacity-50"
-          aria-label="Обновить список доноров"
+          aria-label={t('autoReg.donorPanel.refreshAria')}
         >
           <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
         </ButtonBase>
@@ -117,8 +117,8 @@ export function V0ReferralDonorPanel({
           <AlertCircle size={14} className="flex-shrink-0" />
           <span>
             {error
-              ? `Ошибка загрузки доноров: ${error}`
-              : 'Нет доступных доноров — регистрация пойдёт по стартовой ссылке.'}
+              ? t('autoReg.donorPanel.loadError', { error })
+              : t('autoReg.donorPanel.noDonors')}
           </span>
         </div>
       )}
@@ -141,7 +141,7 @@ export function V0ReferralDonorPanel({
           return (
             <option key={d.id} value={d.id} disabled={exhausted}>
               {d.email} · {d.refUsedCount}/{d.refMaxCount}
-              {exhausted ? ' · исчерпан' : ''}
+              {exhausted ? t('autoReg.donorPanel.exhaustedSuffix') : ''}
             </option>
           );
         })}
@@ -167,8 +167,8 @@ export function V0ReferralDonorPanel({
             )}
           >
             {hasCustomUrl
-              ? 'Регистрация пойдёт по этой ссылке — выбор донора игнорируется.'
-              : 'Оставьте пустым, чтобы использовать выбор донора выше.'}
+              ? t('autoReg.donorPanel.customLinkSelected')
+              : t('autoReg.donorPanel.customLinkEmpty')}
           </p>
         </div>
       )}

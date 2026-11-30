@@ -1,5 +1,7 @@
 export interface CommonTranslations {
   common: {
+    collapseAll: string;
+    expandAll: string;
     actions: string;
     back: string;
     bullet: string;
@@ -11,6 +13,12 @@ export interface CommonTranslations {
     sure: string;
     copy: string;
     copyToClipboard: string;
+    copied: string;
+    copyFailed: string;
+    copyNothing: string;
+    copySensitiveMessage: string;
+    copyConfirmMessage: string;
+    sensitiveDataTitle: string;
     creatingTask: string;
     created: string;
     cross: string;

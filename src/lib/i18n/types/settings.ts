@@ -206,6 +206,7 @@ export interface SettingsTranslations {
       schemaInitedWithWarnings: string;
       securityHint: string;
       serviceAccountJson: string;
+      savedJsonHint: string;
       spreadsheetId: string;
       spreadsheetIdHint: string;
       testConnection: string;

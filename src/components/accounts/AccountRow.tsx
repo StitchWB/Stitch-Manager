@@ -62,7 +62,6 @@ interface AccountRowProps {
   onClearProfileSession?: (accountId: number) => Promise<void>;
   onAuthorizeKiroAccount?: (accountId: number) => Promise<void>;
   onCopyRefUrl?: (refUrl: string) => Promise<void>;
-  onRefreshRefUrl?: (accountId: number) => Promise<void>;
   onClaim?: (accountId: number) => Promise<void>;
   onShareToGroup?: (accountId: number) => void;
   onRelationEdgeClick?: (edgeType: RelationType, targetProvider: string) => void;
@@ -101,7 +100,6 @@ export function AccountRow({
   onClearProfileSession,
   onAuthorizeKiroAccount,
   onCopyRefUrl,
-  onRefreshRefUrl,
   onClaim,
   onShareToGroup,
   onRelationEdgeClick,
@@ -216,7 +214,7 @@ export function AccountRow({
             {account.browserEngine === 'shardbrowser' && (
               <>
                 {data.registrationMethodLabel && <span className="text-slate-600">•</span>}
-                <Tooltip content="Зарегистрирован через ShardBrowser (engine-level spoofing)" side="top">
+                <Tooltip content={t('uiTexts.engineShardTooltip')} side="top">
                   <span className="shrink-0 rounded border border-indigo-500/30 bg-indigo-500/10 px-1 py-px text-2xs font-semibold text-indigo-300">
                     {t('uiTexts.engineShard')}
                   </span>
@@ -479,7 +477,6 @@ export function AccountRow({
             onShareToGroup={onShareToGroup ? () => onShareToGroup(account.id) : undefined}
             canShareToGroup={canShareToGroup}
             onCopyRefUrl={onCopyRefUrl}
-            onRefreshRefUrl={onRefreshRefUrl}
             onCopyToken={onCopyToken}
             onShowDetails={onShowDetails}
             onDelete={onDelete}

@@ -199,9 +199,9 @@ export function BrowserSection({
     const active = (browserEngine || 'cloakbrowser') === id;
     const blocked = !engineSupported || (id === 'shardbrowser' && !shardAvailable);
     const tooltip = !engineSupported
-      ? 'Доступно для Kiro v2'
+      ? t('autoReg.engineTab.kiroOnly')
       : id === 'shardbrowser' && !shardAvailable
-        ? 'ShardX SDK не установлен (pip install shardx)'
+        ? t('autoReg.engineTab.shardNotInstalled')
         : hint;
     const btn = (
       <ButtonBase
@@ -233,12 +233,12 @@ export function BrowserSection({
         {engineButton(
           'cloakbrowser',
           'CloakBrowser',
-          'Патченный Chromium + JS-спуфинг отпечатков'
+          t('uiTexts.cloakDesc')
         )}
         {engineButton(
           'shardbrowser',
           'ShardBrowser',
-          'Спуфинг на уровне движка (WebGPU/шрифты/TLS/QUIC)'
+          t('uiTexts.shardDesc')
         )}
       </div>
       {browserEngine === 'cloakbrowser' && (
@@ -249,8 +249,8 @@ export function BrowserSection({
           <div className="flex items-center justify-between gap-2">
             <span className="text-2xs text-slate-500 truncate">
               {engines?.find(e => e.id === 'cloakbrowser')?.available
-                ? 'Бинарь установлен (resources/cloakbrowser)'
-                : 'Бинарь не найден — скачается автоматически при первом запуске'}
+                ? t('autoReg.engineTab.cloakInstalled')
+                : t('autoReg.engineTab.cloakMissing')}
             </span>
           </div>
         </div>
@@ -263,10 +263,10 @@ export function BrowserSection({
           <div className="flex items-center justify-between gap-2">
             <span className="text-2xs text-slate-500 truncate">
               {shardInfo?.updating
-                ? 'Движок скачивается…'
+                ? t('autoReg.engineTab.engineDownloading')
                 : shardInfo?.engineInstalled
-                  ? `Движок ${shardInfo.engineVersion ?? ''} установлен${shardInfo.fingerprints ? ` · отпечатков: ${shardInfo.fingerprints}` : ''}`
-                  : 'Движок не установлен (~170 МБ)'}
+                  ? `${t('autoReg.engineTab.engineInstalledVersion', { version: shardInfo.engineVersion ?? '' })}${shardInfo.fingerprints ? t('autoReg.engineTab.fingerprintsSuffix', { count: shardInfo.fingerprints }) : ''}`
+                  : t('autoReg.engineTab.engineNotInstalled')}
               {shardInfo?.updateError ? (
                 <span className="text-red-400"> · {t('uiTexts.errorLabel')}: {shardInfo.updateError}</span>
               ) : null}
@@ -277,36 +277,36 @@ export function BrowserSection({
               onClick={handleUpdateEngine}
               className="shrink-0 text-2xs font-semibold text-indigo-300 hover:text-indigo-200 disabled:opacity-50 cursor-pointer"
             >
-              {shardInfo?.updating ? 'Качается…' : shardInfo?.engineInstalled ? 'Обновить' : 'Скачать сейчас'}
+              {shardInfo?.updating ? t('autoReg.engineTab.downloading') : shardInfo?.engineInstalled ? t('common.refresh') : t('autoReg.engineTab.downloadNow')}
             </ButtonBase>
           </div>
         </div>
       )}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1 pt-1">
         <InlineToggle
-          label="Окно браузера"
+          label={t('autoReg.engineTab.browserWindow')}
           checked={!headless}
           onChange={enabled => onHeadlessChange(!enabled)}
           disabled={disabled}
-          tooltip="Показывать браузерное окно во время выполнения." />
+          tooltip={t('autoReg.engineTab.browserWindowTip')} />
         <InlineToggle
-          label="Плавный набор"
+          label={t('autoReg.engineTab.realisticTyping')}
           checked={realisticTyping}
           onChange={onRealisticTypingChange}
           disabled={disabled}
-          tooltip="Добавляет задержки между вводимыми символами." />
+          tooltip={t('autoReg.engineTab.realisticTypingTip')} />
         <InlineToggle
-          label="Паузы"
+          label={t('autoReg.engineTab.humanDelays')}
           checked={humanDelays}
           onChange={onHumanDelaysChange}
           disabled={disabled}
-          tooltip="Добавляет небольшие паузы между действиями." />
+          tooltip={t('autoReg.engineTab.humanDelaysTip')} />
         <InlineToggle
-          label="Скриншоты ошибок"
+          label={t('autoReg.engineTab.errorScreenshots')}
           checked={screenshotsOnError}
           onChange={onScreenshotsOnErrorChange}
           disabled={disabled}
-          tooltip="Сохраняет скриншоты для отладки ошибок." />
+          tooltip={t('autoReg.engineTab.errorScreenshotsTip')} />
       </div>
     </div>
   );
@@ -384,9 +384,9 @@ export function LaunchSection({
     <div className="flex flex-col gap-2">
       <GlassCard className="p-2">
         <div className="grid grid-cols-2 gap-2">
-          <Tooltip content="Скорость выполнения операций">
+          <Tooltip content={t('autoReg.engineTab.speedTip')}>
             <NumberInput
-              label="Скорость"
+              label={t('autoReg.engineTab.speedLabel')}
               value={speedMultiplier}
               onChange={onSpeedMultiplierChange}
               min={0.5}
@@ -395,20 +395,20 @@ export function LaunchSection({
               unit="×"
               className="w-full" />
           </Tooltip>
-          <Tooltip content="Задержка между задачами">
+          <Tooltip content={t('autoReg.engineTab.delayTip')}>
             <NumberInput
-              label="Задержка"
+              label={t('autoReg.engineTab.delayLabel')}
               value={delayBetweenAccounts}
               onChange={onDelayBetweenAccountsChange}
               min={1}
               max={10}
               step={1}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               className="w-full" />
           </Tooltip>
           <Tooltip content={t("autoReg.engineTab.passwordLengthTooltip")}>
             <NumberInput
-              label="Длина пароля"
+              label={t('autoReg.engineTab.passwordLengthLabel')}
               value={passwordLength}
               onChange={onPasswordLengthChange}
               min={12}
@@ -422,7 +422,7 @@ export function LaunchSection({
             <Select
               value={logVerbosity}
               onChange={(event) => onLogVerbosityChange(event.target.value as LogVerbosity)}
-              options={LOG_VERBOSITY_OPTIONS.map(option => ({ value: option.value, label: option.label }))}
+              options={LOG_VERBOSITY_OPTIONS.map(option => ({ value: option.value, label: t(option.labelKey) }))}
               disabled={disabled}
               shellClassName="h-8 rounded-md"
               className="h-full py-0 px-2 pr-8 text-xs" />
@@ -442,7 +442,7 @@ export function LaunchSection({
 
       {/* ===== ADVANCED — collapsible groups, flat, minimal ===== */}
       <div className="flex flex-col">
-        <CompactGroup title="Таймауты">
+        <CompactGroup title={t('autoReg.engineTab.timeoutsGroup')}>
           <div className="grid grid-cols-3 gap-x-2 gap-y-1">
             <NumberInput
               label="Email"
@@ -451,9 +451,9 @@ export function LaunchSection({
               min={60}
               max={180}
               step={10}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Ожидание верификации email" />
+              tooltip={t('autoReg.engineTab.timeoutEmailTip')} />
 
             <NumberInput
               label="OAuth"
@@ -462,42 +462,42 @@ export function LaunchSection({
               min={30}
               max={180}
               step={10}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Ожидание OAuth авторизации" />
+              tooltip={t('autoReg.engineTab.timeoutOauthTip')} />
 
             <NumberInput
-              label="Доступ"
+              label={t('autoReg.engineTab.timeoutAccessLabel')}
               value={allowAccessWait}
               onChange={onAllowAccessWaitChange}
               min={60}
               max={300}
               step={10}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Ожидание страницы разрешения" />
+              tooltip={t('autoReg.engineTab.timeoutAccessTip')} />
 
             <NumberInput
-              label="Страница"
+              label={t('autoReg.engineTab.timeoutPageLabel')}
               value={pageLoadTimeout}
               onChange={onPageLoadTimeoutChange}
               min={2}
               max={15}
               step={1}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Загрузка страницы" />
+              tooltip={t('autoReg.engineTab.timeoutPageTip')} />
 
             <NumberInput
-              label="Элемент"
+              label={t('autoReg.engineTab.timeoutElementLabel')}
               value={elementWaitTimeout}
               onChange={onElementWaitTimeoutChange}
               min={1}
               max={10}
               step={1}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Появление элемента на странице" />
+              tooltip={t('autoReg.engineTab.timeoutElementTip')} />
 
             <NumberInput
               label="IMAP"
@@ -506,15 +506,15 @@ export function LaunchSection({
               min={0.5}
               max={5}
               step={0.5}
-              unit="сек"
+              unit={t('common.secondsUnit')}
               disabled={disabled}
-              tooltip="Интервал проверки почты" />
+              tooltip={t('autoReg.engineTab.timeoutImapTip')} />
 
           </div>
         </CompactGroup>
 
         {provider === 'fireworks' && onCardsTextChange &&
-          <CompactGroup title="Карты">
+          <CompactGroup title={t('autoReg.engineTab.cardsGroup')}>
             <Textarea
               value={cardsText || ''}
               onChange={(e) => onCardsTextChange?.(e.target.value)}
@@ -539,7 +539,7 @@ export function LaunchSection({
             </div>
             <div className="flex flex-wrap gap-1">
               {[
-                { value: 'free', label: 'Free', sub: '$0·50кр' },
+                { value: 'free', label: 'Free', sub: t('autoReg.engineTab.planFreeSub') },
                 { value: 'pro', label: 'Pro', sub: '$20·1K' },
                 { value: 'pro_plus', label: 'Pro+', sub: '$40·2K' },
                 { value: 'pro_max', label: 'ProMax', sub: '$100·5K' },
@@ -586,7 +586,7 @@ export function LaunchSection({
               checked={useRegistrationV2}
               onChange={onUseRegistrationV2Change}
               disabled={disabled}
-              tooltip="Новый Rust-based поток с улучшенной обработкой ошибок" />
+              tooltip={t('autoReg.engineTab.v2Tooltip')} />
 
           </div>
         </GlassCard>

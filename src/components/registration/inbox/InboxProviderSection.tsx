@@ -44,8 +44,8 @@ export function InboxProviderSection({
 }: InboxProviderSectionProps) {
   return (
     <CollapsibleSection
-      title="Провайдер почты"
-      description="Настройки подключения к email"
+      title={t('autoReg.inboxProviderSection.sectionTitle')}
+      description={t('autoReg.inboxProviderSection.sectionDescription')}
       icon={<Mail className="w-5 h-5 text-slate-400" />}
       defaultExpanded={allExpanded || true}
       disabled={disabled}
@@ -54,7 +54,7 @@ export function InboxProviderSection({
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <Select
-            label="Провайдер"
+            label={t('autoReg.inboxProviderSection.providerLabel')}
             value={provider}
             onValueChange={value => onProviderChange(value as EmailProviderType)}
             options={[
@@ -63,35 +63,35 @@ export function InboxProviderSection({
             ]}
             disabled={disabled || isBusy || Boolean(session)}
           />
-          <Tooltip content="IMAP — подключение к своему ящику, Mail.tm — временная почта">
+          <Tooltip content={t('autoReg.inboxProviderSection.providerTooltip')}>
             <Info className="w-4 h-4 text-slate-500 mt-6" />
           </Tooltip>
         </div>
 
         {provider === 'mail_tm' && (
           <div className="grid grid-cols-1 gap-2">
-            <Tooltip content="Адрес временной почты Mail.tm">
+            <Tooltip content={t('autoReg.inboxProviderSection.mailtmAddressTooltip')}>
               <Input
-                label="Mail.tm адрес"
+                label={t('autoReg.inboxProviderSection.mailtmAddressLabel')}
                 value={mailtmAddress}
                 onChange={e => onMailtmAddressChange(e.target.value)}
                 placeholder="name@domain"
                 disabled={disabled || isBusy || Boolean(session)}
               />
             </Tooltip>
-            <Tooltip content="Пароль от временной почты Mail.tm">
+            <Tooltip content={t('autoReg.inboxProviderSection.mailtmPasswordTooltip')}>
               <Input
-                label="Mail.tm пароль"
+                label={t('autoReg.inboxProviderSection.mailtmPasswordLabel')}
                 type="password"
                 value={mailtmPassword}
                 onChange={e => onMailtmPasswordChange(e.target.value)}
-                placeholder="пароль"
+                placeholder={t('autoReg.inboxProviderSection.mailtmPasswordPlaceholder')}
                 disabled={disabled || isBusy || Boolean(session)}
               />
             </Tooltip>
-            <Tooltip content="Адрес сервера Mail.tm (оставьте пустым для стандартного)">
+            <Tooltip content={t('autoReg.inboxProviderSection.mailtmBaseUrlTooltip')}>
               <Input
-                label="Mail.tm базовый URL (опционально)"
+                label={t('autoReg.inboxProviderSection.mailtmBaseUrlLabel')}
                 value={mailtmBaseUrl}
                 onChange={e => onMailtmBaseUrlChange(e.target.value)}
                 placeholder="https://api.mail.tm"
@@ -102,7 +102,7 @@ export function InboxProviderSection({
         )}
 
         <div className="flex gap-2">
-          <Tooltip content="Подключиться к почтовому сервису">
+          <Tooltip content={t('autoReg.inboxProviderSection.connectTooltip')}>
             <Button
               variant="primary"
               size="sm"
@@ -112,7 +112,7 @@ export function InboxProviderSection({
               {t('autoReg.inboxProviderSection.connectButton')}
             </Button>
           </Tooltip>
-          <Tooltip content="Отключиться от почтового сервиса">
+          <Tooltip content={t('autoReg.inboxProviderSection.disconnectTooltip')}>
             <Button
               variant="secondary"
               size="sm"

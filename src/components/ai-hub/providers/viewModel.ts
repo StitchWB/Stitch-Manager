@@ -1,3 +1,4 @@
+import { t } from '@/lib/i18n';
 import type {
   Credential,
   CredentialModelAccess,
@@ -72,7 +73,7 @@ export function formatRemainingUsd(value: number | null | undefined): string | n
 export function formatRemainingFreshness(
   checkedAt: string | null | undefined,
   nowMs: number = Date.now(),
-  minutesLabel: string = 'мин'
+  minutesLabel: string = t('aiHub.providersPage.quotaMinutes')
 ): string | null {
   if (!checkedAt) return null;
   const date = new Date(checkedAt);

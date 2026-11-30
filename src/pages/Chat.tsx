@@ -619,9 +619,6 @@ export default function Chat() {
                             {t('chat.proxySettings')}
                           </Button>
                           <Button variant="secondary" size="xs" onClick={() => navigate('/ai/providers')}>
-                            {t('chat.apiKeys')}
-                          </Button>
-                          <Button variant="secondary" size="xs" onClick={() => navigate('/ai/providers')}>
                             {t('chat.providers')}
                           </Button>
                         </>

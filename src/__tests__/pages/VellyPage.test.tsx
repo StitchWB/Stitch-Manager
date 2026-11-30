@@ -34,11 +34,11 @@ function open() { render(<MemoryRouter><VellyPage /></MemoryRouter>); }
 it('shows searchable models without setup fields and never probes on load', async () => {
   open();
   expect(await screen.findByText('Sonnet')).toBeTruthy();
-  expect(screen.queryByLabelText('Профиль Velly')).toBeNull();
+  expect(screen.queryByLabelText('Velly profile')).toBeNull();
   expect(screen.queryByText('Other')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Все 2' }));
+  fireEvent.click(screen.getByRole('button', { name: 'All 2' }));
   expect(screen.getByText('Other')).toBeTruthy();
-  fireEvent.change(screen.getByRole('textbox', { name: 'Поиск моделей' }), { target: { value: 'other' } });
+  fireEvent.change(screen.getByRole('textbox', { name: 'Search models' }), { target: { value: 'other' } });
   expect(screen.queryByText('Sonnet')).toBeNull();
   expect(mockInvoke.mock.calls.some(([command]) => command.includes('probe_model'))).toBe(false);
 });
@@ -46,11 +46,11 @@ it('shows searchable models without setup fields and never probes on load', asyn
 it('exports an API token only after an explicit click and shows the path', async () => {
   open();
   await screen.findByText('Sonnet');
-  fireEvent.click(screen.getByRole('tab', { name: 'Токены' }));
-  expect(screen.getByText('Токен API')).toBeTruthy();
-  expect(screen.getByText('Ключ устройства')).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Tokens' }));
+  expect(screen.getByText('API token')).toBeTruthy();
+  expect(screen.getByText('Device key')).toBeTruthy();
   expect(mockInvoke.mock.calls.some(([command]) => command.includes('export_secrets'))).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Сохранить токен в файл' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save token to file' }));
   await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith('plugin.stitch-velly.export_secrets', { includeDeviceKey: false }));
   expect(await screen.findByText('C:/Fixture/exports/velly.json')).toBeTruthy();
 });
@@ -58,9 +58,9 @@ it('exports an API token only after an explicit click and shows the path', async
 it('prefills connection paths with detected values instead of empty fields', async () => {
   open();
   await screen.findByText('Sonnet');
-  fireEvent.click(screen.getByRole('tab', { name: 'Подключение' }));
-  expect(screen.getByLabelText('Конфигурация')).toHaveProperty('value', config.opencodePath);
-  expect(screen.getByLabelText('Профиль Velly')).toHaveProperty('value', config.profile);
+  fireEvent.click(screen.getByRole('tab', { name: 'Connection' }));
+  expect(screen.getByLabelText('Configuration')).toHaveProperty('value', config.opencodePath);
+  expect(screen.getByLabelText('Velly profile')).toHaveProperty('value', config.profile);
   expect(screen.getByLabelText('Node.js')).toHaveProperty('value', config.node);
 });
 
@@ -68,7 +68,7 @@ it('clears a startup connection error after a successful refresh', async () => {
   failNextStatus = true;
   open();
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Fixture startup failure');
-  fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
   await screen.findByText('Sonnet');
   expect(screen.queryByRole('alert')).toBeNull();
 });

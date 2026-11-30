@@ -108,7 +108,7 @@ export function ProviderReplenishmentSection({
                       <Select
                         value={strategy}
                         onChange={e => handleStrategyChange(p.strategyKey, e.target.value)}
-                        options={strategyOptions}
+                        options={strategyOptions.map(o => ({ value: o.value, label: t(o.labelKey) }))}
                         disabled={disabled}
                         className="h-8 text-xs font-bold bg-white/5 border-white/10"
                       />

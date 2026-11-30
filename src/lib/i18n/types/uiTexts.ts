@@ -10,6 +10,7 @@ export interface UiTextsTranslations {
     debugTitle: string;
     directConnection: string;
     engineLabel: string;
+    engineShardTooltip: string;
     engineShard: string;
     errorLabel: string;
     icloudDesc: string;
@@ -28,6 +29,13 @@ export interface UiTextsTranslations {
     noProxiesAvailable: string;
     noProxy: string;
     pauseHint: string;
+    pauseStepTitle: string;
+    unpauseStepTitle: string;
+    requiredStepTitle: string;
+    disableStepTitle: string;
+    enableStepTitle: string;
+    pauseSingular: string;
+    pausePlural: string;
     providerLabel: string;
     proxyLibraryTitle: string;
     referralDonor: string;

@@ -27,6 +27,15 @@ export const profiles: ProfilesTranslations = {
       create: "Create",
       create_and_record: "Create & record scenario",
       alias_prefix: "browser"
+    },
+    toasts: {
+      cookieFilePickFailed: "Failed to pick cookie file",
+      profileDuplicated: "Profile duplicated: {alias}",
+      duplicateFailed: "Failed to duplicate profile",
+      fieldEmpty: "{label} is empty",
+      fieldCopied: "{label} copied",
+      copyFieldFailed: "Failed to copy {label}",
+      openFieldFailed: "Failed to open {label}"
     }
   }
 };

@@ -123,13 +123,13 @@ export function useProfileActions({
       await saveProfileSettings({ alias: savedAlias, settings: normalized });
       applyLoadedState(savedAlias, normalized);
       await refreshAliases();
-      toast.success(t('common.saved') || 'Saved');
+      toast.success(t('common.saved'));
       onSaved?.();
       onClose();
     } catch (e) {
       console.error('[ProfileSettingsModal] Failed to save settings:', e);
       setError(
-        extractActionErrorMessage(e, t('common.error') || 'Failed to save profile settings')
+        extractActionErrorMessage(e, t('common.error'))
       );
     } finally {
       setSaving(false);
@@ -165,10 +165,10 @@ export function useProfileActions({
       await saveProfileSettings({ alias: duplicateAlias, settings: normalized });
 
       await refreshAliases();
-      toast.success(`Profile duplicated: ${duplicateAlias}`);
+      toast.success(t('profiles.toasts.profileDuplicated', { alias: duplicateAlias }));
       onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to duplicate profile');
+      setError(e instanceof Error ? e.message : t('profiles.toasts.duplicateFailed'));
     } finally {
       setDuplicating(false);
     }
@@ -180,7 +180,7 @@ export function useProfileActions({
     setError(null);
     try {
       await deleteFingerprintProfile({ email: currentAlias });
-      toast.success(t('accounts.profileDeleteSuccess') || 'Profile deleted');
+      toast.success(t('accounts.profileDeleteSuccess'));
       setDeleteConfirmOpen(false);
       onSaved?.();
       onClose();
@@ -194,29 +194,29 @@ export function useProfileActions({
   const handleCopyPath = async (value: string | null | undefined, label: string) => {
     const text = value?.trim();
     if (!text) {
-      toast.error(`${label} is empty`);
+      toast.error(t('profiles.toasts.fieldEmpty', { label }));
       return;
     }
 
     try {
       await copyToClipboard({ text });
-      toast.success(`${label} copied`);
+      toast.success(t('profiles.toasts.fieldCopied', { label }));
     } catch {
-      toast.error(`Failed to copy ${label.toLowerCase()}`);
+      toast.error(t('profiles.toasts.copyFieldFailed', { label: label.toLowerCase() }));
     }
   };
 
   const handleOpenPath = async (value: string | null | undefined, label: string) => {
     const text = value?.trim();
     if (!text) {
-      toast.error(`${label} is empty`);
+      toast.error(t('profiles.toasts.fieldEmpty', { label }));
       return;
     }
 
     try {
       await openInFileManager({ path: text });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : `Failed to open ${label.toLowerCase()}`);
+      toast.error(e instanceof Error ? e.message : t('profiles.toasts.openFieldFailed', { label: label.toLowerCase() }));
     }
   };
 

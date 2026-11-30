@@ -215,10 +215,10 @@ describe('Codes page', () => {
     expect(screen.getAllByText('Revoked').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Expired').length).toBeGreaterThanOrEqual(1);
 
-    // Stats row: total=4. The stat card renders the value as a bold number
-    // in a div with class "text-2xl".
+    // Stats row: total=4. The kit StatCard renders the value as a bold number
+    // in a div with class "text-xl".
     const statValues = screen.getAllByText('4').filter(
-      el => el.tagName === 'DIV' && el.classList.contains('text-2xl')
+      el => el.tagName === 'DIV' && el.classList.contains('text-xl')
     );
     expect(statValues.length).toBeGreaterThanOrEqual(1);
   });

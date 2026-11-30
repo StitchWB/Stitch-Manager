@@ -33,8 +33,8 @@ interface NetworkCardProps {
 }
 
 const CONNECTION_MODE_OPTIONS = [
-  { label: 'Прямое', value: 'direct' },
-  { label: 'Прокси', value: 'proxy' },
+  { labelKey: 'network.connectionDirect', value: 'direct' },
+  { labelKey: 'network.connectionProxy', value: 'proxy' },
 ];
 
 const PROXY_TYPE_OPTIONS = [
@@ -43,10 +43,10 @@ const PROXY_TYPE_OPTIONS = [
 ];
 
 const IP_POLICY_OPTIONS = [
-  { label: 'Новый IP на каждую регистрацию', value: 'per_run' },
-  { label: 'Один IP на аккаунт', value: 'per_account' },
-  { label: 'Менять только после неудачи', value: 'on_failure' },
-  { label: 'Менять каждые N раз', value: 'every_n' },
+  { labelKey: 'network.ipPolicyPerRun', value: 'per_run' },
+  { labelKey: 'network.ipPolicyPerAccount', value: 'per_account' },
+  { labelKey: 'network.ipPolicyOnFailure', value: 'on_failure' },
+  { labelKey: 'network.ipPolicyEveryN', value: 'every_n' },
 ];
 
 export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
@@ -86,7 +86,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
     const lines = config.url.split('\n').filter(l => l.trim());
     if (lines.length <= 1) return null;
     const enabled = lines.filter(l => !l.startsWith('0|')).length;
-    return `Список: ${enabled} из ${lines.length} включено`;
+    return t('network.listSummary', { enabled, total: lines.length });
   }, [config.url]);
 
   return (
@@ -95,7 +95,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
       <div className="flex gap-2">
         <div className="flex-1">
           <SegmentedControl
-            options={CONNECTION_MODE_OPTIONS}
+            options={CONNECTION_MODE_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
             value={connectionMode}
             onChange={handleModeChange}
             disabled={disabled}
@@ -122,7 +122,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
           <div className="flex flex-col gap-1.5">
             <Input
               type="text"
-              label={listSummary ? `Прокси (из библиотеки: ${listSummary})` : t('network.proxyUrlLabel')}
+              label={listSummary ? t('network.proxyFromLibrary', { summary: listSummary }) : t('network.proxyUrlLabel')}
               value={config.rotationEnabled ? '' : config.url}
               onChange={(e) => handleSingleProxyChange(e.target.value)}
               onBlur={(e) => setValidationError(validateProxyString(e.target.value) ?? null)}
@@ -173,7 +173,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
             <div className="flex flex-col gap-1.5">
               <Select
                 label="IP policy"
-                options={IP_POLICY_OPTIONS}
+                options={IP_POLICY_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
                 value={config.ipPolicy ?? 'per_run'}
                 onValueChange={(v) => onChange({ ipPolicy: v as NetworkConfig['ipPolicy'] })}
                 disabled={disabled}
@@ -182,7 +182,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
                 <Input
                   type="number"
                   min={1}
-                  label="Менять каждые N регистраций"
+                  label={t('network.ipReuseEveryN')}
                   value={config.ipReuseCount ?? 1}
                   onChange={(e) =>
                     onChange({ ipReuseCount: Math.max(1, Number(e.target.value) || 1) })

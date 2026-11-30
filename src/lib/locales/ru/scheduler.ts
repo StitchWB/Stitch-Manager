@@ -162,6 +162,33 @@ export const scheduler: SchedulerTranslations = {
     titleDeleteTemplate: "Удалить шаблон",
     composedFlowTask: "Задача составного потока",
     scheduledSuffix: "по расписанию",
-    labelSuccessRate: "Успешность"
+    labelSuccessRate: "Успешность",
+    toasts: {
+      loadTasksFailed: "Не удалось загрузить запланированные задачи",
+      loadTemplatesFailed: "Не удалось загрузить шаблоны планировщика",
+      taskCreated: "Задача создана",
+      createTaskFailed: "Не удалось создать задачу",
+      createFromTemplateFailed: "Не удалось создать задачу из шаблона",
+      taskUpdated: "Задача обновлена",
+      updateTaskFailed: "Не удалось обновить задачу",
+      taskDeleted: "Задача удалена",
+      deleteTaskFailed: "Не удалось удалить задачу",
+      taskEnabled: "Задача включена",
+      taskDisabled: "Задача отключена",
+      toggleTaskFailed: "Не удалось переключить задачу",
+      taskExecuted: "Задача выполнена",
+      executeTaskFailed: "Не удалось выполнить задачу",
+      loadHistoryFailed: "Не удалось загрузить историю выполнений",
+      schedulerStarted: "Планировщик запущен",
+      startSchedulerFailed: "Не удалось запустить планировщик",
+      schedulerStopped: "Планировщик остановлен",
+      stopSchedulerFailed: "Не удалось остановить планировщик",
+      templateCreated: "Шаблон создан",
+      createTemplateFailed: "Не удалось создать шаблон",
+      templateUpdated: "Шаблон обновлён",
+      updateTemplateFailed: "Не удалось обновить шаблон",
+      templateDeleted: "Шаблон удалён",
+      deleteTemplateFailed: "Не удалось удалить шаблон"
+    }
   }
 };

@@ -88,9 +88,9 @@ export function AccountRefCell({ account, hidden = false }: AccountRefCellProps)
 
   const tooltipText = hasLink
     ? isExhausted
-      ? `Квота исчерпана (${refUsedCount}/${refMaxCount})\n${refUrl}`
-      : `Активный донор: ${refUsedCount}/${refMaxCount} рефералов\n${refUrl}`
-    : 'Реферальная ссылка не получена';
+      ? t('accounts.account_ref_cell.tooltipQuotaExhausted', { used: refUsedCount, max: refMaxCount, url: refUrl ?? '' })
+      : t('accounts.account_ref_cell.tooltipActiveDonor', { used: refUsedCount, max: refMaxCount, url: refUrl ?? '' })
+    : t('accounts.account_ref_cell.tooltipNoLink');
 
   return (
     <TableCell className="w-[80px] min-w-[80px] px-2 py-1 align-middle">
