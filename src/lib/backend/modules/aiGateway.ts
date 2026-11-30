@@ -265,10 +265,6 @@ export async function listProviderEndpoints(): Promise<ProviderEndpoint[]> {
   return safeInvoke('list_provider_endpoints', {});
 }
 
-export async function getProviderEndpoint(id: string): Promise<ProviderEndpoint | null> {
-  return safeInvoke('get_provider_endpoint', { id });
-}
-
 export async function updateProviderEndpoint(params: {
   id: string;
   name?: string;
@@ -332,10 +328,6 @@ export async function listCredentials(
   providerEndpointId?: string
 ): Promise<Credential[]> {
   return safeInvoke('list_credentials', { providerEndpointId });
-}
-
-export async function getCredential(id: string): Promise<Credential | null> {
-  return safeInvoke('get_credential', { id });
 }
 
 export async function updateCredential(params: {
@@ -402,10 +394,6 @@ export async function listUpstreamModels(
   return page.models;
 }
 
-export async function getUpstreamModel(id: string): Promise<UpstreamModel | null> {
-  return safeInvoke('get_upstream_model', { id });
-}
-
 export async function updateUpstreamModel(params: {
   id: string;
   displayName?: string | null;
@@ -424,24 +412,11 @@ export async function deleteUpstreamModel(id: string): Promise<{ success: boolea
 // CredentialModelAccess API
 // ═══════════════════════════════════════════════════════════════════════════
 
-export async function upsertCredentialModelAccess(params: {
-  credentialId: string;
-  upstreamModelId: string;
-  status?: string;
-  lastError?: string | null;
-}): Promise<CredentialModelAccess> {
-  return safeInvoke('upsert_credential_model_access', params);
-}
-
 export async function listCredentialModelAccess(params?: {
   credentialId?: string;
   upstreamModelId?: string;
 }): Promise<CredentialModelAccess[]> {
   return safeInvoke('list_credential_model_access', params || {});
-}
-
-export async function deleteCredentialModelAccess(id: number): Promise<{ success: boolean }> {
-  return safeInvoke('delete_credential_model_access', { id });
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -459,10 +434,6 @@ export async function createPublicModel(params: {
 
 export async function listPublicModels(): Promise<PublicModel[]> {
   return safeInvoke('list_public_models', {});
-}
-
-export async function getPublicModel(id: string): Promise<PublicModel | null> {
-  return safeInvoke('get_public_model', { id });
 }
 
 export async function updatePublicModel(params: {
@@ -511,10 +482,6 @@ export async function listRouteTargetsForPublicModel(
   publicModelId: string
 ): Promise<RouteTarget[]> {
   return safeInvoke('list_route_targets_for_public_model', { publicModelId });
-}
-
-export async function getRouteTarget(id: number): Promise<RouteTarget | null> {
-  return safeInvoke('get_route_target', { id });
 }
 
 export async function updateRouteTarget(params: {
@@ -737,12 +704,6 @@ export interface ProbeEndpointModelsResult {
   truncated?: boolean;
   models?: ModelProbeRow[];
   error?: string | null;
-}
-
-export async function probeEndpointModels(
-  params: ProbeEndpointModelsRequest,
-): Promise<ProbeEndpointModelsResult> {
-  return safeInvoke('probe_endpoint_models', params, { noCache: true });
 }
 
 export interface RefreshEndpointModelsResult extends ProbeEndpointModelsResult {

@@ -18,26 +18,19 @@ interface AiGatewayState {
   credentials: Credential[];
   upstreamModels: UpstreamModel[];
   publicModels: PublicModel[];
-  routeTargets: RouteTarget[];
   routingStatus: AiGatewayRoutingStatus | null;
 
   // Loading states
   loading: {
     endpoints: boolean;
     credentials: boolean;
-    upstreamModels: boolean;
     publicModels: boolean;
-    routeTargets: boolean;
     routingStatus: boolean;
   };
 
   // Errors
   errors: {
-    endpoints: string | null;
-    credentials: string | null;
-    upstreamModels: string | null;
     publicModels: string | null;
-    routeTargets: string | null;
     routingStatus: string | null;
   };
 
@@ -46,7 +39,6 @@ interface AiGatewayState {
   fetchCredentials: (endpointId?: string) => Promise<void>;
   fetchUpstreamModels: (endpointId?: string) => Promise<void>;
   fetchPublicModels: () => Promise<void>;
-  fetchRouteTargets: (publicModelId: string) => Promise<void>;
   fetchRoutingStatus: () => Promise<void>;
 
   createEndpoint: (params: Parameters<typeof api.createProviderEndpoint>[0]) => Promise<ProviderEndpoint>;
@@ -61,8 +53,6 @@ interface AiGatewayState {
 
   createUpstreamModel: (params: Parameters<typeof api.createUpstreamModel>[0]) => Promise<UpstreamModel>;
   updateUpstreamModel: (params: Parameters<typeof api.updateUpstreamModel>[0]) => Promise<UpstreamModel | null>;
-  deleteUpstreamModel: (id: string) => Promise<void>;
-
 
   createPublicModel: (params: Parameters<typeof api.createPublicModel>[0]) => Promise<PublicModel>;
   updatePublicModel: (params: Parameters<typeof api.updatePublicModel>[0]) => Promise<PublicModel | null>;
@@ -86,65 +76,42 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
   credentials: [],
   upstreamModels: [],
   publicModels: [],
-  routeTargets: [],
   routingStatus: null,
 
   loading: {
     endpoints: false,
     credentials: false,
-    upstreamModels: false,
     publicModels: false,
-    routeTargets: false,
     routingStatus: false,
   },
 
   errors: {
-    endpoints: null,
-    credentials: null,
-    upstreamModels: null,
     publicModels: null,
-    routeTargets: null,
     routingStatus: null,
   },
 
   fetchEndpoints: async () => {
-    set(s => ({ loading: { ...s.loading, endpoints: true }, errors: { ...s.errors, endpoints: null } }));
-    try {
-      const endpoints = await api.listProviderEndpoints();
-      set({ endpoints });
-    } catch (e) {
-      set(s => ({ errors: { ...s.errors, endpoints: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      set(s => ({ loading: { ...s.loading, endpoints: false } }));
-    }
+    set(s => ({ loading: { ...s.loading, endpoints: true } }));
+    const endpoints = await api.listProviderEndpoints().catch(() => null);
+    if (endpoints) set({ endpoints });
+    set(s => ({ loading: { ...s.loading, endpoints: false } }));
   },
 
   fetchCredentials: async (endpointId?: string) => {
-    set(s => ({ loading: { ...s.loading, credentials: true }, errors: { ...s.errors, credentials: null } }));
-    try {
-      const credentials = await api.listCredentials(endpointId);
-      set({ credentials });
-    } catch (e) {
-      set(s => ({ errors: { ...s.errors, credentials: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      set(s => ({ loading: { ...s.loading, credentials: false } }));
-    }
+    set(s => ({ loading: { ...s.loading, credentials: true } }));
+    const credentials = await api.listCredentials(endpointId).catch(() => null);
+    if (credentials) set({ credentials });
+    set(s => ({ loading: { ...s.loading, credentials: false } }));
   },
 
   fetchUpstreamModels: async (endpointId?: string) => {
-    set(s => ({ loading: { ...s.loading, upstreamModels: true }, errors: { ...s.errors, upstreamModels: null } }));
-    try {
-      const fetched = await api.listUpstreamModels(endpointId);
-      set(s => ({
-        upstreamModels: endpointId
-          ? [...s.upstreamModels.filter(m => m.providerEndpointId !== endpointId), ...fetched]
-          : fetched,
-      }));
-    } catch (e) {
-      set(s => ({ errors: { ...s.errors, upstreamModels: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      set(s => ({ loading: { ...s.loading, upstreamModels: false } }));
-    }
+    const fetched = await api.listUpstreamModels(endpointId).catch(() => null);
+    if (!fetched) return;
+    set(s => ({
+      upstreamModels: endpointId
+        ? [...s.upstreamModels.filter(m => m.providerEndpointId !== endpointId), ...fetched]
+        : fetched,
+    }));
   },
 
   fetchPublicModels: async () => {
@@ -156,18 +123,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
       set(s => ({ errors: { ...s.errors, publicModels: e instanceof Error ? e.message : String(e) } }));
     } finally {
       set(s => ({ loading: { ...s.loading, publicModels: false } }));
-    }
-  },
-
-  fetchRouteTargets: async (publicModelId: string) => {
-    set(s => ({ loading: { ...s.loading, routeTargets: true }, errors: { ...s.errors, routeTargets: null } }));
-    try {
-      const routeTargets = await api.listRouteTargetsForPublicModel(publicModelId);
-      set({ routeTargets });
-    } catch (e) {
-      set(s => ({ errors: { ...s.errors, routeTargets: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      set(s => ({ loading: { ...s.loading, routeTargets: false } }));
     }
   },
 
@@ -257,11 +212,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
     return model;
   },
 
-  deleteUpstreamModel: async (id) => {
-    await api.deleteUpstreamModel(id);
-    set(s => ({ upstreamModels: s.upstreamModels.filter(m => m.id !== id) }));
-  },
-
   createPublicModel: async (params) => {
     const model = await api.createPublicModel(params);
     set(s => ({ publicModels: [...s.publicModels, model] }));
@@ -300,22 +250,15 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
   },
 
   createRouteTarget: async (params) => {
-    const target = await api.createRouteTarget(params);
-    set(s => ({ routeTargets: [...s.routeTargets, target] }));
-    return target;
+    return await api.createRouteTarget(params);
   },
 
   updateRouteTarget: async (params) => {
-    const target = await api.updateRouteTarget(params);
-    if (target) {
-      set(s => ({ routeTargets: s.routeTargets.map(t => t.id === target.id ? target : t) }));
-    }
-    return target;
+    return await api.updateRouteTarget(params);
   },
 
   deleteRouteTarget: async (id) => {
     await api.deleteRouteTarget(id);
-    set(s => ({ routeTargets: s.routeTargets.filter(t => t.id !== id) }));
   },
 
   upsertRoleChainEntry: async (params) => {

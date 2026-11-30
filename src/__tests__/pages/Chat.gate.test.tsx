@@ -26,7 +26,6 @@ jest.mock('../../lib/backend/modules/aiProxy', () => {
     getProxySettings: jest.fn(),
     startAiProxy: jest.fn(),
     getProviderCapabilities: jest.fn(),
-    getProviderModelMappings: jest.fn(),
     getRequestHistorySafe: jest.fn(),
     getDailyStatsSafe: jest.fn(),
     getCostEstimateSafe: jest.fn(),
@@ -125,7 +124,6 @@ describe('Chat provider-setup gate', () => {
       managementKey: '',
     } as any);
     proxy.getProviderCapabilities.mockResolvedValue([] as any);
-    proxy.getProviderModelMappings.mockResolvedValue([] as any);
     proxy.getAvailableModelsSafe.mockResolvedValue([
       { id: 'gpt-4-turbo', provider: 'openai', ownedBy: 'openai', source: 'aiProxy' },
     ] as any);

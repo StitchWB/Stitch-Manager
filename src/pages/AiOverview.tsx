@@ -79,7 +79,7 @@ export default function AiOverview() {
       actions: [
         {
           title: isRu ? 'Маршрутизация' : 'Routing',
-          description: isRu ? 'Прокси, маппинги и ротация' : 'Proxy, mappings and rotation',
+          description: isRu ? 'Прокси, маршруты и трафик' : 'Proxy, routes and traffic',
           to: '/ai/routing',
           icon: Route,
           tone: 'text-emerald-300 bg-emerald-500/10',

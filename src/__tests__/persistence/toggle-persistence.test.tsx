@@ -39,8 +39,6 @@ jest.mock('@/lib/backend/modules/aiGateway', () => ({
   createUpstreamModel: jest.fn(),
   updateUpstreamModel: jest.fn(),
   deleteUpstreamModel: jest.fn(),
-  upsertCredentialModelAccess: jest.fn(),
-  deleteCredentialModelAccess: jest.fn(),
   createPublicModel: jest.fn(),
   updatePublicModel: jest.fn(),
   deletePublicModel: jest.fn(),
@@ -70,8 +68,6 @@ jest.mock('@/lib/backend/modules/aiProxy', () => ({
   debugRunAiProxyMigration: jest.fn(async () => ''),
   getAvailableModelsSafe: jest.fn(async () => []),
   getProviderCapabilities: jest.fn(async () => []),
-  getProviderModelMappings: jest.fn(async () => []),
-  setProviderModelMappings: jest.fn(async () => undefined),
   testProviderConnection: jest.fn(async () => ({ success: true })),
   getRequestHistory: jest.fn(async () => []),
   startAiProxy: jest.fn(async () => null),
@@ -222,7 +218,6 @@ beforeEach(() => {
     credentials: [],
     upstreamModels: [],
     publicModels: [],
-    routeTargets: [],
   });
   gw.listProviderEndpoints.mockResolvedValue([]);
   gw.listCredentials.mockResolvedValue([]);

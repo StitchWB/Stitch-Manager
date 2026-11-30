@@ -301,7 +301,6 @@ const COMMAND_MAP: Record<string, unknown> = {
   get_ai_proxy_accounts: [],
   get_enabled_models: [],
   get_provider_capabilities: [],
-  get_provider_model_mappings: [],
   get_proxy_debug_logs: [],
   get_marketplace: { items: DEMO_MARKETPLACE, activated: false, feeds: { community: 'ok' } },
   list_service_plugins: [],

@@ -13,37 +13,7 @@ export const aiHub: AiHubTranslations = {
     statusValue: "Status: {status}",
     errorValue: "Error: {msg}",
     selectLog: "Select a log entry to view details",
-    loadingKeys: "Loading keys...",
-    apiKeysTitle: "API Keys",
-    keysConfigured: "{count} key(s) configured",
-    addKey: "Add Key",
-    bulkAdd: "Bulk Add",
-    addKeyTitle: "Add Key to {provider}",
-    saveKeysFailed: "Failed to save API keys",
-    keyValid: "Key is valid",
-    keyInvalid: "Key is invalid",
-    testFailed: "Test failed",
-    keyHealth: "Key Health:",
-    healthHealthy: "{count} healthy",
-    healthFlaky: "{count} flaky",
-    healthBroken: "{count} broken",
-    healthExpired: "{count} expired",
-    healthUnknown: "{count} unknown",
-    noData: "No data yet",
-    customProviders: "Custom Providers",
-    customProvidersDesc: "Add any OpenAI-compatible provider with custom base URL",
-    healthToggle: "Health",
-    healthToggleTip: "Auto-refresh key health every 30s",
-    smartPasteFromPost: "Smart Paste from Post",
-    addProvider: "Add Provider",
-    noCustom: "No custom providers yet",
-    customEmpty: "Use {smart} to add from a post, or {add} manually",
-    providerCreatedWithKeys: "Provider \"{name}\" created with {count} keys",
     failedGeneric: "Failed: {msg}",
-    clipboardNoUrlKeys: "Could not find URL or keys in clipboard",
-    existingProviderFound: "Found existing provider: {name}",
-    providerCreateFailed: "Failed to create provider",
-    providerCreated: "Provider created: {name}",
     fmTitle: "FreeModel Bridge",
     fmDesc: "Access Claude models via FreeModel. Set your API key to enable FM-* models in the proxy.",
     apiKeyLabel: "API Key",
@@ -54,53 +24,7 @@ export const aiHub: AiHubTranslations = {
     fmStatusStopped: "Bridge stopped",
     fmStatusError: "Bridge error: {error}",
     fmBridgeNotRunning: "Start the bridge first",
-    account_modal: {
-      account_name: "Account name",
-      account_type: "Account type",
-      accountType: {
-        enterprise: "Enterprise",
-        free: "Free",
-        pro: "Pro",
-        team: "Team"
-      },
-      account_will_be_available_for_routing: "Account will be available for routing",
-      add_title: "Add Account",
-      api_key: "Api key",
-      authMethod: {
-        api_key: "API Key",
-        oauth: "OAuth Token",
-        session: "Session Token"
-      },
-      authenticate_via_browser_recommended: "Authenticate via browser recommended",
-      authentication_method: "Authentication method",
-      cancel: "Cancel",
-      create: "Create",
-      created_success: "Account created successfully",
-      credential_required: "Authentication credential is required",
-      edit_title: "Edit Account",
-      enable_account: "Enable account",
-      login_with_oauth: "Login with oauth",
-      name_placeholder: "My OpenAI Account",
-      name_required: "Account name is required",
-      oauth_completed: "OAuth completed! Token will be automatically saved.",
-      oauth_token: "Oauth token",
-      oauth_token_placeholder: "Enter OAuth token",
-      optional_placeholder: "Optional",
-      positive_integer_error: "{label} must be a positive integer",
-      provider: "Provider",
-      save_failed: "Failed to save account: {error}",
-      saving: "Saving...",
-      session_token: "Session token",
-      session_token_placeholder: "Enter session token",
-      soft_daily_request_quota: "Soft daily request quota",
-      soft_daily_token_quota: "Soft daily token quota",
-      update: "Update",
-      updated_success: "Account updated successfully",
-      use_oauth_login: "Use oauth login"
-    },
     actions: {
-      addAccount: "Add Account",
-      addMapping: "Add mapping",
       cancel: "Cancel",
       close: "Close",
       configureIde: "Configure IDE/CLI",
@@ -108,7 +32,6 @@ export const aiHub: AiHubTranslations = {
       download: "Download",
       generate: "Generate",
       generating: "Generating…",
-      import: "Import",
       importAllFromScan: "Import all from scan",
       importJson: "Import JSON",
       importing: "Importing…",
@@ -119,7 +42,6 @@ export const aiHub: AiHubTranslations = {
       refresh: "Refresh",
       reset: "Reset",
       runMigration: "Debug: Run Migration",
-      save: "Save",
       saveSettings: "Save settings",
       saving: "Saving...",
       scanAuthFiles: "Scan auth files",
@@ -127,27 +49,6 @@ export const aiHub: AiHubTranslations = {
       startProxy: "Start legacy proxy",
       stopProxy: "Stop legacy proxy",
       working: "Working..."
-    },
-    ai_proxy_account_drawer: {
-      advanced: "Advanced",
-      connected: "Connected",
-      connection_error: "Connection error",
-      cooldown: "Cooldown",
-      disabled: "Disabled",
-      edit: "Edit",
-      id: "Id",
-      left: "Left",
-      loading: "Loading",
-      no_quota_fetched_yet: "No quota fetched yet",
-      no_requests_yet: "No requests yet",
-      primary: "Primary",
-      quota: "Quota",
-      recent_requests: "Recent requests",
-      refresh: "Refresh",
-      refresh_error: "Refresh error",
-      resets: "Resets",
-      test: "Test",
-      weekly: "Weekly"
     },
     analytics: {
       durationMs: "{count}ms",
@@ -168,7 +69,6 @@ export const aiHub: AiHubTranslations = {
     },
     holone: {
       activeRules: "Active Rules",
-      block: "Block",
       blockMode: "Block",
       blockModeDescription: "Actively block high-severity threats and strip malicious tool calls. Recommended for production.",
       enabled: "Enabled",
@@ -176,7 +76,6 @@ export const aiHub: AiHubTranslations = {
       findings: "Findings",
       findingsLastHour: "Findings (last hour)",
       highSeverityBlocked: "High Severity Blocked",
-      monitor: "Monitor",
       monitorMode: "Monitor",
       monitorModeDescription: "Log all suspicious activity but allow requests to pass through. Use for testing and observation.",
       noFindings: "No security findings detected",
@@ -186,8 +85,6 @@ export const aiHub: AiHubTranslations = {
       protectionTitle: "AI Protection",
       recentFindings: "Recent Findings",
       rule: "Rule",
-      save: "Save",
-      saveChanges: "Save Changes",
       severity: "Severity",
       soundDescription: "Play a sound when high-severity threats are detected",
       soundEnabled: "Sound Alerts",
@@ -198,7 +95,6 @@ export const aiHub: AiHubTranslations = {
         configSaved: "HoloNe settings saved",
         configSaveFailed: "Failed to save HoloNe settings",
       },
-      unsavedChanges: "You have unsaved changes",
       volume: "Volume",
     },
     compression: {
@@ -213,7 +109,6 @@ export const aiHub: AiHubTranslations = {
       enabled: "Enabled",
       inputCompression: "Input Compression",
       inputCompressionEnabled: "Input Enabled",
-      level: "Level",
       levelFull: "Full",
       levelLite: "Lite",
       levelUltra: "Ultra",
@@ -234,11 +129,6 @@ export const aiHub: AiHubTranslations = {
       },
     },
     apiKeys: {
-      errors: {
-        addFailed: "Failed to add key: {msg}",
-        apiKeyRequired: "API key is required",
-        loadFailed: "Failed to load API keys: {msg}"
-      },
       fireworks: {
         account: "Account",
         checkKey: "Check Key",
@@ -261,31 +151,9 @@ export const aiHub: AiHubTranslations = {
         tier: "Tier",
         totalSpent: "Spent This Month"
       },
-      metrics: {
-        configuredKeys: "Configured Keys",
-        linkedAccounts: "Linked Accounts"
-      },
-      modals: {
-        fields: {
-          apiKeyLabel: "API Key",
-          baseUrlLabel: "Base URL (optional)",
-          modelPrefixLabel: "Model Prefix (optional)",
-        }
-      },
       sections: {
         checkerTitle: "Key Checker",
       },
-      toasts: {
-        keyAdded: "{provider} API key added",
-        keyCopied: "Key copied to clipboard",
-        keyDeleted: "{provider} API key deleted"
-      }
-    },
-    authMechanism: {
-      api_key: "API key",
-      oauth: "OAuth",
-      web: "Web session",
-      local: "Local"
     },
     authScan: {
       failed: "Scan failed: {msg}",
@@ -307,8 +175,6 @@ export const aiHub: AiHubTranslations = {
         prepareFromScan: "Prepare import payload from {count} scanned credential(s)? You'll be able to review before importing."
       },
       errors: {
-        connectionTestFailed: "Connection test failed: {msg}",
-        deleteAccountFailed: "Failed to delete account: {msg}",
         downloadFailed: "Failed to download",
         exportFailed: "Export failed: {msg}",
         importFailed: "Import failed: {msg}",
@@ -317,7 +183,6 @@ export const aiHub: AiHubTranslations = {
         loadAccountsFailed: "Failed to load accounts: {msg}",
         migrationFailed: "Migration failed: {msg}",
         noScanResultsToImport: "No scan results to import",
-        updateAccountFailed: "Failed to update account: {msg}"
       },
       importValidation: {
         invalidJson: "Invalid JSON. Check for syntax errors.",
@@ -326,10 +191,6 @@ export const aiHub: AiHubTranslations = {
         payloadVersionRequired: "Payload must include a numeric version."
       },
       toasts: {
-        accountDeleted: "Account deleted successfully",
-        accountDisabled: "Account disabled",
-        accountEnabled: "Account enabled",
-        connectionOk: "{provider} connection OK",
         downloadStarted: "Download started",
         exportGenerated: "Export generated",
         importedAccounts: "Imported {count} account(s)",
@@ -356,7 +217,6 @@ export const aiHub: AiHubTranslations = {
       modelsUnavailable: "No models available yet.",
       noAuthFiles: "No auth files found.",
       noExportPayload: "Generate an export to view payload.",
-      noMappings: "No mappings configured"
     },
     groups: {
       plugins: "Plugins",
@@ -367,11 +227,6 @@ export const aiHub: AiHubTranslations = {
     integrations: {
       baseUrl: "Base URL",
       apiKey: "API Key",
-    },
-    labels: {
-      moreProviders: "{count} more",
-      providers: "Providers",
-      providersHint: "Counts are accounts."
     },
     modals: {
       csvNoSecrets: "CSV export never includes secrets.",
@@ -388,25 +243,12 @@ export const aiHub: AiHubTranslations = {
       importWarningDescription: "This payload includes secrets (tokens/keys). Importing will store them locally.",
       importWarningTitle: "Warning",
       includeSecrets: "Include secrets",
-      mappingPatternPlaceholder: "^gpt-",
-      mappingTargetPlaceholder: "target model id",
-      mappingsTitle: "Provider Model Mappings",
       noExpiry: "no expiry",
       scanReportLabel: "Scan report",
       scanResultsTitle: "Scan results",
       transferExportTitle: "Export AI Proxy Accounts",
       transferFooter: "Exports are redacted by default. Enabling “include secrets” exports tokens in plaintext.",
       transferImportTitle: "Import AI Proxy Accounts"
-    },
-    o_auth_modal: {
-      click_the_button_below_to_open_the_authorization_p: "Click the button below to open the authorization p",
-      device_code_authorization: "Device code authorization",
-      enter_the_user_code_shown_above: "Enter the user code shown above",
-      enter_this_code_on_the_verification_page: "Enter this code on the verification page",
-      open_the_verification_page_using_the_button_below: "Open the verification page using the button below",
-      return_here_authorization_completes_automatically: "Return here authorization completes automatically",
-      sign_in_with_your_aws_builder_id: "Sign in with your aws builder id",
-      waiting_for_authorization: "Waiting for authorization"
     },
     oauthWizard: {
       authUrlLabel: "Authorization URL",
@@ -434,7 +276,6 @@ export const aiHub: AiHubTranslations = {
       legacyProxyLabel: "Legacy proxy",
       legacyBaseUrl: "Legacy base URL",
       legacyClientApiKey: "Legacy client key",
-      legacyOnly: "legacy compatibility path",
       errors: {
         emptyManagementKey: "Management key cannot be empty",
         invalidPort: "Port must be an integer between 1024 and 65535",
@@ -470,7 +311,6 @@ export const aiHub: AiHubTranslations = {
       cooldown: "In cooldown",
       enabled: "Enabled",
       ready: "Ready",
-      weeklyLimit: "Weekly limit hit",
       weeklyLimitShort: "Weekly limit"
     },
     rotation: {
@@ -508,10 +348,6 @@ export const aiHub: AiHubTranslations = {
         title: "Provider Priority",
         description: "Drag providers to set the order they will be used"
       },
-      hint: {
-        text: "Rotation and priorities are active",
-        action: "Configure"
-      }
     },
     topology: {
       keys: "keys",
@@ -532,28 +368,13 @@ export const aiHub: AiHubTranslations = {
       exponentialBackoffLabel: "Exponential backoff",
       exponentialBackoffHint: "Double cooldown duration on each failure"
     },
-    validateAll: {
-      title: "Validate all keys",
-      description: "Runs a health test on every key across all providers. Results appear as tests complete.",
-      running: "Testing in progress…",
-      done: "Testing complete",
-      summary: "Tested {count} keys",
-      startFailed: "Failed to start validation: {msg}"
-    },
     pasteFirst: {
-      title: "Paste keys",
       addConnectionTitle: "Add connection",
       addKeysTitle: "Add keys",
       hint: "Paste one or more API keys, one per line",
       keysLabel: "API keys",
       providerLabel: "Provider",
-      providerAuto: "Auto-detect",
-      baseUrlLabel: "Base URL",
-      baseUrlToggle: "Custom base URL",
-      newNameLabel: "Provider name",
-      newProviderHint: "Provider not recognized — give it a name and base URL to create it",
       test: "Test",
-      add: "Add",
       saveAction: "Save",
       savedToast: "Connection saved",
       authLabel: "Authentication",
@@ -575,23 +396,18 @@ export const aiHub: AiHubTranslations = {
       statusOk: "Valid",
       statusInvalid: "Invalid",
       statusError: "Error",
-      noBaseUrl: "Base URL required",
       addedToast: "Added {count} key(s)",
       addedToastUnverified: "Added {count} key(s) — not verified yet",
       addFailed: "Failed to add: {msg}",
       nothingToAdd: "No keys to add",
       accountGroupLabel: "Account group",
       accountGroupPlaceholder: "Account name (keys share daily quota)",
-      pasteKey: "Paste key",
       emptyHint: "Paste an API key to add an account",
       fromClipboard: "Insert from clipboard",
       clipboardFailed: "Failed to read the clipboard",
       providerPresetLabel: "Provider",
       providerPresetOther: "Other / Custom",
       modelsHint: "Models are not probed on save — list them anytime from the Models tab.",
-      modelsFound: "Discovered {count} model(s)",
-      modelsLater: "Models will refresh automatically",
-    verifyLater: "Connection check failed — key statuses will update via the background probe",
       batchTitle: "Multiple providers detected",
       batchAddAll: "Add all ({count})",
       batchAddSelected: "Add selected ({count})",
@@ -608,29 +424,13 @@ export const aiHub: AiHubTranslations = {
       mismatchNewAction: "Add as new provider",
       batchUrlLabel: "address for {label}",
       batchUrlPlaceholder: "https://api.example.com/v1",
-      batchNoUrl: "Set an address for: {labels}",
-      batchUrlMissing: "Groups without an address were skipped: {count}",
-      mechanismHint: {
-        oauth: "Paste accepts API keys only — add OAuth accounts via Add Account with browser sign-in.",
-        web: "Paste accepts API keys only — web accounts are added through the browser session flow.",
-        local: "Paste accepts API keys only — FreeModel runs from the local plugin and needs no keys."
-      }
-    },
-    keysOverview: {
-      title: "Accounts & keys",
-      accounts: "Accounts",
-      keys: "Keys",
-      empty: "No accounts or keys yet"
     },
     providersPage: {
       searchProviders: "Search providers…",
       rosterEmpty: "No providers yet",
       rosterEmptyHint: "Add a provider or paste keys — it will show up here.",
-      addProvider: "Provider",
-      pasteKeys: "Paste keys",
       importOpencode: "Import from OpenCode",
       importPackage: "Import package",
-      addManually: "Add manually",
       keysShort: "keys",
       modelsShort: "models",
       failingShort: "failing",
@@ -649,7 +449,6 @@ export const aiHub: AiHubTranslations = {
         models: "Models",
         needsAttention: "Needs attention",
         allHealthy: "All keys are healthy",
-        open: "Open",
         actions: "Quick actions"
       },
       roster: {
@@ -665,14 +464,11 @@ export const aiHub: AiHubTranslations = {
         modelsChip: "models"
       },
       keysSearchPlaceholder: "Search keys…",
-      noSelection: "Select a provider",
-      noSelectionHint: "The list on the left holds your providers. Pick one to see its keys and models.",
       tabKeys: "Keys",
       tabModels: "Models",
       tabSettings: "Settings",
       toolsTitle: "Provider tools",
       enabled: "Enabled",
-      disabled: "Disabled",
       adapterLabel: "Protocol",
       pluginBadge: "plugin",
       pluginManagedHint: "Managed by plugin {plugin} — change settings in the plugin itself.",
@@ -707,7 +503,6 @@ export const aiHub: AiHubTranslations = {
       colGroup: "Group",
       colQuota: "Quota",
       colStatus: "Status",
-      colModels: "Models",
       colLastUsed: "Last success",
       quotaResetTooltip: "Quota reset",
       modelsEmpty: "No models found",
@@ -787,7 +582,6 @@ export const aiHub: AiHubTranslations = {
       quotaMinutes: "min",
       batchProbeSuccess: "Probed: {ok} of {total} available",
       batchProbeFailed: "Model probe failed",
-      endpointSettings: "Provider settings",
       nameLabel: "Name",
       saveLabel: "Save",
       savedLabel: "Saved",
@@ -818,9 +612,6 @@ export const aiHub: AiHubTranslations = {
       degraded: "Degraded",
       disabled: "Disabled"
     },
-    search: {
-      placeholder: "Provider, account, or model…"
-    },
     sections: {
       monitor: {
         subtitle: "Account coverage, proxy health, and request signals.",
@@ -839,26 +630,15 @@ export const aiHub: AiHubTranslations = {
       },
     },
     table: {
-      delete: "Delete",
-      edit: "Edit",
       emptyValue: "—",
-      requestsLine: "{requests} req today · {tokens} tokens",
-      status: "Status",
-      testConnection: "Test connection",
     },
     tabs: {
       board: "Routing",
-      compression: "Compression",
       models: "Models",
       proxy: "Legacy proxy",
-      rotation: "Rotation",
-      holone: "HoloNe Security",
-      tools: "Tools",
       chat: "Chat",
       connections: "Connections",
       monitor: "Monitor",
-      notebooklm: "NotebookLM",
-      opencode: "OpenCode",
       overview: "Overview",
       providers: "Providers",
       routing: "Routing",
@@ -870,7 +650,6 @@ export const aiHub: AiHubTranslations = {
       title: "Role chains",
       subtitle: "Desired fallback order joined with live gateway state. A step becomes active only after positive model-level probe evidence; manual overrides remain visible instead of being silently overwritten.",
       refresh: "Refresh",
-      loading: "Loading role chains…",
       emptyTitle: "No role chains yet",
       emptyDescription: "The role catalog has not materialized any public models on this installation.",
       gatewayTitle: "AI gateway",
@@ -943,7 +722,6 @@ export const aiHub: AiHubTranslations = {
     },
     warnings: {
       copySensitiveConfirm: "Copy {label} to clipboard? This is sensitive and may be visible to other apps.",
-      serverOffline: "Server offline — data may be stale"
     },
     failover: {
       badge: "fallback · {count} attempts",
