@@ -121,7 +121,7 @@ function DemoInner() {
   return (
     <MemoryRouter initialEntries={['/app']}>
       <DemoFrameBoundary>
-        <div className="h-full flex flex-col" style={{ background: '#0a0a0d' }}>
+        <div className="h-full flex flex-col bg-vsc-bg">
           <div className="flex-1 flex min-h-0 overflow-hidden">
             <Sidebar />
             <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -199,8 +199,7 @@ export function DemoAppFrame() {
         */}
         <div className="relative h-[640px] lg:h-[680px] xl:h-[720px] 2xl:h-[760px] overflow-hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden">
           <div
-            className="origin-top-left flex flex-col overflow-hidden w-[1360px] 2xl:w-full h-[1208px] lg:h-[945px] xl:h-[800px] 2xl:h-[760px] scale-[0.53] lg:scale-[0.72] xl:scale-[0.9] 2xl:scale-100"
-            style={{ background: '#0a0a0d' }}
+            className="origin-top-left flex flex-col overflow-hidden w-[1360px] 2xl:w-full h-[1208px] lg:h-[945px] xl:h-[800px] 2xl:h-[760px] scale-[0.53] lg:scale-[0.72] xl:scale-[0.9] 2xl:scale-100 bg-vsc-bg"
           >
             <div ref={hostRef} className="h-full" />
           </div>
@@ -209,7 +208,7 @@ export function DemoAppFrame() {
             className="pointer-events-none absolute inset-x-0 bottom-0 h-24"
             style={{
               background:
-                'linear-gradient(to top, #0a0a0d 8%, rgba(10,10,13,0) 100%)',
+                'linear-gradient(to top, #050508 8%, rgba(5,5,8,0) 100%)',
             }}
           />
         </div>

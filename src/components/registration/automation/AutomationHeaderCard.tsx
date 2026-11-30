@@ -29,7 +29,7 @@ export function AutomationHeaderCard({
         autoReplenishEnabled && 'shadow-[0_0_20px_rgba(16,185,129,0.1)]'
       )}
     >
-      <div className="flex items-center gap-3 z-10">
+      <div className="flex items-center gap-3 z-raised">
         <div
           className={cn(
             'p-2 rounded-lg bg-white/[0.05] text-slate-400 transition-colors',

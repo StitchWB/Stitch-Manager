@@ -1,16 +1,18 @@
 import {
   useState,
   useEffect,
-  useLayoutEffect,
-  useMemo,
   useRef,
   useCallback,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from './popover';
 
 export interface FilterOption<T = string> {
   value: T;
@@ -50,33 +52,22 @@ export function FilterDropdown<T = string>({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
-  const [menuPlacement, setMenuPlacement] = useState<'top' | 'bottom'>('bottom');
 
   const selectedOption = options.find(opt => opt.value === value);
   const isActive = showActiveState && value !== options[0]?.value;
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
-    setMenuStyle(null);
   }, []);
 
-  // Close on click outside
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insideTrigger = dropdownRef.current?.contains(target) ?? false;
-      const insideMenu = menuRef.current?.contains(target) ?? false;
-      if (!insideTrigger && !insideMenu) {
-        closeMenu();
-      }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, closeMenu]);
+  const popover = usePopoverPosition({
+    open: isOpen,
+    anchorRef: dropdownRef,
+    width: 'anchor-min',
+    maxHeight: 288,
+    margin: 8,
+  });
+  usePopoverDismiss(isOpen, [dropdownRef, menuRef], closeMenu);
 
   // Keyboard navigation
   useEffect(() => {
@@ -115,69 +106,8 @@ export function FilterDropdown<T = string>({
     queueMicrotask(() => setFocusedIndex(currentIndex >= 0 ? currentIndex : 0));
   }, [isOpen, value, options]);
 
-  const portalRoot = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    return document.body;
-  }, []);
-
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-
-    const updatePosition = () => {
-      const trigger = dropdownRef.current;
-      if (!trigger) return;
-
-      const rect = trigger.getBoundingClientRect();
-      const margin = 8;
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-
-      const maxMenuHeight = 288; // max-h-72
-      const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-      const availableAbove = Math.max(0, rect.top - margin);
-
-      const shouldOpenUp = availableBelow < 180 && availableAbove > availableBelow;
-      const placement: 'top' | 'bottom' = shouldOpenUp ? 'top' : 'bottom';
-
-      const maxHeight = Math.min(
-        maxMenuHeight,
-        placement === 'bottom' ? availableBelow : availableAbove
-      );
-
-      const minWidth = rect.width;
-      const maxWidth = viewportWidth - margin * 2;
-
-      const left = Math.min(Math.max(rect.left, margin), viewportWidth - margin);
-      const top =
-        placement === 'bottom'
-          ? rect.bottom + margin
-          : Math.max(margin, rect.top - margin - maxHeight);
-
-      setMenuPlacement(placement);
-      setMenuStyle({
-        position: 'fixed',
-        left,
-        top,
-        minWidth,
-        maxWidth,
-        maxHeight,
-      });
-    };
-
-    updatePosition();
-
-    const onScrollOrResize = () => updatePosition();
-    window.addEventListener('resize', onScrollOrResize);
-    window.addEventListener('scroll', onScrollOrResize, true);
-
-    return () => {
-      window.removeEventListener('resize', onScrollOrResize);
-      window.removeEventListener('scroll', onScrollOrResize, true);
-    };
-  }, [isOpen]);
-
   return (
-    <div ref={dropdownRef} className={cn('relative', isOpen && 'z-[70]', className)}>
+    <div ref={dropdownRef} className={cn('relative', className)}>
       {/* Trigger Button */}
       <button
         type="button"
@@ -205,14 +135,15 @@ export function FilterDropdown<T = string>({
       </button>
 
       {/* Dropdown Menu */}
-      {isOpen && portalRoot && menuStyle
+      {isOpen && popover
         ? createPortal(
             <div
               ref={menuRef}
-              style={menuStyle}
+              style={popover.style}
               className={cn(
-                'z-[9999] overflow-y-auto rounded-xl border border-white/10 bg-[#11151f] shadow-2xl shadow-black/70 ring-1 ring-black/40 animate-fade-in',
-                menuPlacement === 'top' ? 'origin-bottom' : 'origin-top',
+                POPOVER_SURFACE_CLASS,
+                'overflow-y-auto animate-fade-in',
+                popover.placement === 'top' ? 'origin-bottom' : 'origin-top',
                 menuClassName
               )}
               role="listbox"
@@ -266,7 +197,7 @@ export function FilterDropdown<T = string>({
                 </button>
               ))}
             </div>,
-            portalRoot
+            document.body
           )
         : null}
     </div>

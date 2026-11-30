@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, CheckCircle, XCircle, Clock } from 'lucide-react';
 
 import { useSchedulerStore } from '../../../stores/scheduler';
@@ -47,8 +48,8 @@ export function TaskExecutionHistory({ taskId, onClose }: TaskExecutionHistoryPr
     return `${Math.floor(duration / 60)}m ${duration % 60}s`;
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-modal">
       <div className="bg-vsc-sidebar border border-vsc-border rounded-lg w-full max-w-4xl max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between p-4 border-b border-vsc-border">
           <h2 className="text-lg font-semibold text-vsc-text">{t('scheduler.executionHistory')}</h2>
@@ -131,6 +132,7 @@ export function TaskExecutionHistory({ taskId, onClose }: TaskExecutionHistoryPr
           </Button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

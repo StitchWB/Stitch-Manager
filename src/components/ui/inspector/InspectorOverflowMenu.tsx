@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Copy,
@@ -13,6 +13,7 @@ import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
 import { IconButton } from '@/components/ui/IconButton';
 import { ButtonBase } from '@/components/ui/ButtonBase';
+import { PopoverPanel } from '@/components/ui/popover';
 import { useAccountsStore } from '@/stores/accounts';
 import type { Account } from '@/types/generated';
 
@@ -35,6 +36,7 @@ export function InspectorOverflowMenu({
 }: InspectorOverflowMenuProps) {
   const navigate = useNavigate();
   const [overflowOpen, setOverflowOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   // Two-step delete via overflow menu (no confirm modal): first click arms 3s.
   const [deleteArmed, setDeleteArmed] = useState(false);
 
@@ -122,6 +124,7 @@ export function InspectorOverflowMenu({
   return (
     <div className="ml-auto relative">
       <IconButton
+        ref={triggerRef}
         type="button"
         size="sm"
         variant="ghost"
@@ -132,12 +135,15 @@ export function InspectorOverflowMenu({
         <MoreHorizontal size={14} />
       </IconButton>
       {overflowOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOverflowOpen(false)} />
-          <div
-            className="absolute right-0 top-8 z-50 w-56 rounded-lg border border-white/10 bg-vsc-panel p-1 shadow-xl shadow-black/50"
-            data-row-actions-menu="true"
-          >
+        <PopoverPanel
+          open={overflowOpen}
+          anchorRef={triggerRef}
+          onClose={() => setOverflowOpen(false)}
+          width={224}
+          align="end"
+          className="p-1"
+          panelProps={{ 'data-row-actions-menu': 'true' } as React.HTMLAttributes<HTMLDivElement>}
+        >
             {overflowItems.map(item => (
               <ButtonBase
                 key={item.id}
@@ -158,6 +164,7 @@ export function InspectorOverflowMenu({
               <Mail size={12} />
               {t('accounts.inspector.openMail')}
             </ButtonBase>
+
             {refItems.length > 0 && (
               <>
                 <div className="my-1 h-px bg-white/10" />
@@ -200,8 +207,7 @@ export function InspectorOverflowMenu({
               <Trash2 size={12} />
               {deleteArmed ? t('scenarios.deleteArmedLabel') || 'Delete?' : t('common.delete')}
             </ButtonBase>
-          </div>
-        </>
+        </PopoverPanel>
       )}
     </div>
   );

@@ -112,7 +112,7 @@ export const QuotaDisplay = React.memo(function QuotaDisplay({
           initial={{ width: 0 }}
           animate={{ width: `${percent}%` }}
           transition={{ duration: 1.2, ease: 'circOut' }}
-          className={cn('h-full rounded-full relative z-10', getBarColor())}
+          className={cn('h-full rounded-full relative z-raised', getBarColor())}
         />
         {/* Glow effect */}
         <div

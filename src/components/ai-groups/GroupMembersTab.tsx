@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AtSign, X, Crown } from 'lucide-react';
 import { toast } from 'sonner';
 import {
@@ -13,6 +13,7 @@ import {
   Tooltip,
 } from '@/components/ui';
 import { TierBadge } from '@/components/ui/TierBadge';
+import { PopoverPanel } from '@/components/ui/popover';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
 import { t, getLocale } from '@/lib/i18n';
 import { useGroupsStore } from '@/stores/groups';
@@ -76,6 +77,7 @@ export function GroupMembersTab({ groupId, isOwner, currentUserId, onLeft }: Gro
   const [inviteInput, setInviteInput] = useState('');
   const [userResults, setUserResults] = useState<AuthUser[]>([]);
   const [autocompleteOpen, setAutocompleteOpen] = useState(false);
+  const inviteAnchorRef = useRef<HTMLDivElement>(null);
   const [activeOption, setActiveOption] = useState<number>(-1);
   const [sending, setSending] = useState(false);
 
@@ -284,7 +286,7 @@ export function GroupMembersTab({ groupId, isOwner, currentUserId, onLeft }: Gro
       {isOwner && (
         <div className="mb-3">
           <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0 relative">
+            <div className="flex-1 min-w-0 relative" ref={inviteAnchorRef}>
               <Input
                 type="text"
                 value={inviteInput}
@@ -308,12 +310,15 @@ export function GroupMembersTab({ groupId, isOwner, currentUserId, onLeft }: Gro
                 }
                 aria-autocomplete="list"
               />
-              {autocompleteOpen && (
-                <div
-                  id={listboxId}
-                  role="listbox"
-                  className="absolute top-full left-0 right-0 z-50 bg-vsc-panel/95 backdrop-blur-xl border border-white/10 rounded-lg shadow-2xl overflow-hidden animate-fade-in mt-1 max-h-60 overflow-y-auto"
-                >
+              <PopoverPanel
+                open={autocompleteOpen}
+                anchorRef={inviteAnchorRef}
+                onClose={() => setAutocompleteOpen(false)}
+                width="anchor"
+                maxHeight={240}
+                className="bg-vsc-panel/95 backdrop-blur-xl"
+                panelProps={{ id: listboxId, role: 'listbox' }}
+              >
                   {userResults.map((u, idx) => (
                     <ButtonBase
                       key={u.id}
@@ -337,8 +342,7 @@ export function GroupMembersTab({ groupId, isOwner, currentUserId, onLeft }: Gro
                       <TierBadge tier={u.role} size="sm" />
                     </ButtonBase>
                   ))}
-                </div>
-              )}
+              </PopoverPanel>
             </div>
             <Button
               size="sm"

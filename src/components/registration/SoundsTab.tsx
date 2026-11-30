@@ -98,7 +98,7 @@ export function SoundsTab({
                 options={SOUND_OPTIONS}
                 placeholder={t("autoReg.soundsTab.selectSoundPlaceholder")}
                 disabled={disabled || !captchaSoundEnabled}
-                className="w-full relative z-20"
+                className="w-full relative z-sticky"
                 buttonClassName="w-full justify-between rounded-lg bg-black/40 border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/5"
                 menuClassName="w-full min-w-0"
               />

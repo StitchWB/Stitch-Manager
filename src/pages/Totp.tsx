@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import {
   KeyRound,
   Plus,
@@ -29,6 +29,7 @@ import {
   SegmentedControl,
   Badge,
   OverflowMenu,
+  PopoverPanel,
 } from '@/components/ui';
 import { useTotpStore } from '../stores/totp';
 import { useAppStore } from '../stores/app';
@@ -745,6 +746,7 @@ function IssuerSuggestInput({
   className,
 }: IssuerSuggestInputProps) {
   const [open, setOpen] = useState(false);
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   const filtered = useMemo(() => {
     const q = value.trim().toLowerCase();
@@ -752,7 +754,7 @@ function IssuerSuggestInput({
   }, [suggestions, value]);
 
   return (
-    <div className="relative flex-1 min-w-0">
+    <div className="relative flex-1 min-w-0" ref={anchorRef}>
       <Input
         value={value}
         onChange={(e) => {
@@ -767,24 +769,29 @@ function IssuerSuggestInput({
         placeholder={placeholder}
         className={className}
       />
-      {open && filtered.length > 0 && (
-          <div className="absolute inset-x-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-lg bg-vsc-panel-solid border border-white/10 shadow-xl shadow-black/40">
-          {filtered.map((s) => (
-            <ButtonBase
-              key={s}
-              type="button"
-              onMouseDown={(e) => {
-                e.preventDefault();
-                onChange(s);
-                setOpen(false);
-              }}
-              className="w-full px-3 py-1.5 text-left text-sm text-slate-300 hover:bg-white/5 transition-colors"
-            >
-              {s}
-            </ButtonBase>
-          ))}
-        </div>
-      )}
+      <PopoverPanel
+        open={open && filtered.length > 0}
+        anchorRef={anchorRef}
+        onClose={() => setOpen(false)}
+        width="anchor"
+        maxHeight={192}
+        className="bg-vsc-panel-solid"
+      >
+        {filtered.map((s) => (
+          <ButtonBase
+            key={s}
+            type="button"
+            onMouseDown={(e) => {
+              e.preventDefault();
+              onChange(s);
+              setOpen(false);
+            }}
+            className="w-full px-3 py-1.5 text-left text-sm text-slate-300 hover:bg-white/5 transition-colors"
+          >
+            {s}
+          </ButtonBase>
+        ))}
+      </PopoverPanel>
     </div>
   );
 }

@@ -377,7 +377,7 @@ export default function Dashboard() {
       <div className="relative isolate flex flex-col h-full overflow-hidden">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10"
+          className="pointer-events-none absolute inset-0 -z-raised"
           style={{
             backgroundImage:
               'radial-gradient(600px 300px at 15% 0%, rgba(99,102,241,0.07), transparent 70%), radial-gradient(700px 350px at 85% 100%, rgba(139,92,246,0.05), transparent 70%)',

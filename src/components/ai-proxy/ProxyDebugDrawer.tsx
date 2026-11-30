@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Trash2, RefreshCw, Bug } from 'lucide-react';
 import { aiProxy } from '@/lib/backend';
 import type { ProxyDebugLog } from '@/lib/backend/modules/aiProxy';
@@ -54,8 +55,8 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
 
   if (!isOpen) return null;
 
-  return (
-    <div className="fixed inset-0 z-50 flex justify-end">
+  return createPortal(
+    <div className="fixed inset-0 z-modal flex justify-end">
       {/* Backdrop */}
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
@@ -106,7 +107,7 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
           {/* Logs list */}
           <div className="w-1/2 border-r border-white/10 overflow-auto">
             <Table className="w-full text-xs">
-              <TableHeader className="sticky top-0 bg-vsc-panel-solid z-10">
+              <TableHeader className="sticky top-0 bg-vsc-panel-solid z-raised">
                 <TableRow className="border-b border-white/10 text-slate-400 hover:bg-transparent">
                   <TableHead className="px-3 py-2 text-left font-medium">{t('aiHub.debugMethod')}</TableHead>
                   <TableHead className="px-3 py-2 text-left font-medium">{t('aiHub.debugPath')}</TableHead>
@@ -221,6 +222,7 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -82,7 +82,7 @@ export function FlowVariablesEditor({
           {variableKeys.map(key => {
             const detected = flowInputKeys.includes(key);
             return (
-              <div key={key} className="grid grid-cols-1 md:grid-cols-[1fr,2fr,auto] gap-2">
+              <div key={key} className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2">
                 <Input label="Key" value={key} disabled className="h-9" />
                 <Input
                   label="Value"
@@ -107,7 +107,7 @@ export function FlowVariablesEditor({
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-[1fr,2fr,auto] gap-2">
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_auto] gap-2">
         <Input
           label={t('scheduler.newKey')}
           value={newVarKey}

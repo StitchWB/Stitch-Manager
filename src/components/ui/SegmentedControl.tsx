@@ -120,7 +120,7 @@ export function SegmentedControl({
             disabled={isDisabled}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'relative z-10 flex items-center justify-center gap-2 px-3 select-none',
+              'relative z-raised flex items-center justify-center gap-2 px-3 select-none',
               'transition-colors duration-150',
               stretch && 'flex-1',
               opt.danger

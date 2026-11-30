@@ -600,7 +600,7 @@ export default function Accounts() {
 
       <div className="flex-1 flex overflow-hidden">
         {/* Main Content Area */}
-        <div className="flex-1 flex flex-col overflow-hidden p-6">
+        <div className="relative flex-1 flex flex-col overflow-hidden p-6">
           <AccountsToolbar
             resolvedViewMode={resolvedViewMode}
             showAccountsModes={showAccountsModes}
@@ -697,7 +697,7 @@ export default function Accounts() {
           ) : null}
 
           {/* Table */}
-          <div className="flex-1 overflow-auto">
+          <div className="flex-1 overflow-auto pb-24">
             <AccountsMainPanels
               resolvedViewMode={resolvedViewMode}
               entityFilter={entityFilter}
@@ -816,7 +816,7 @@ export default function Accounts() {
       />
 
       {selectedIds.size > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 px-6 pb-6 pointer-events-none">
+        <div className="absolute inset-x-0 bottom-0 z-overlay px-6 pb-6 pointer-events-none">
           <div className="max-w-2xl mx-auto pointer-events-auto">
             <FloatingActionBar
               selectedCount={selectedIds.size}

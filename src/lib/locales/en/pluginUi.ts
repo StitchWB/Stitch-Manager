@@ -11,6 +11,7 @@ export const pluginUi: PluginUiTranslations = {
     pluginNotInstalled: "Plugin not installed",
     pluginNotInstalledDescription: "The plugin is not installed or is unavailable.",
     noData: "No data",
+    truncatedRows: "Showing {shown} of {total} rows",
     emptyHint: "Data will appear here once it becomes available.",
     showSecret: "Show",
     hideSecret: "Hide",

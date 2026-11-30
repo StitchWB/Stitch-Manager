@@ -61,6 +61,17 @@ export function Modal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, closeOnEscape, isLoading, onClose]);
 
+  // Lock document scroll while open — the page must not scroll under the
+  // backdrop. Restores the previous value on cleanup.
+  useEffect(() => {
+    if (!isOpen) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [isOpen]);
+
   const handleBackdropClick = () => {
     if (closeOnBackdrop && !isLoading) {
       onClose();
@@ -71,7 +82,7 @@ export function Modal({
 
   // portal escapes ancestor backdrop-filter/transform, which would otherwise trap this fixed overlay in their stacking context
   return createPortal(
-    <div className={cn('fixed inset-0 z-50 flex items-center justify-center p-4', overlayClassName)}>
+    <div className={cn('fixed inset-0 z-modal flex items-center justify-center p-4', overlayClassName)}>
       {/* Backdrop */}
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
@@ -82,7 +93,7 @@ export function Modal({
       <div
         ref={modalRef}
         className={cn(
-          'relative w-full max-h-[90vh] flex flex-col bg-[#0f1115] border border-white/10 rounded-xl shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-hidden',
+          'relative w-full max-h-[90vh] flex flex-col bg-vsc-panel-solid border border-white/10 rounded-xl shadow-2xl animate-in fade-in zoom-in-95 duration-200 overflow-hidden',
           sizeClasses[size],
           className
         )}
@@ -92,7 +103,7 @@ export function Modal({
       >
         {/* Loading Overlay */}
         {isLoading && (
-          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-xl z-10 flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm rounded-xl z-raised flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
               <svg className="animate-spin h-8 w-8 text-primary" viewBox="0 0 24 24">
                 <circle
@@ -150,7 +161,7 @@ export function Modal({
             className={cn(
               'px-6 py-4 border-t border-white/10 bg-white/[0.02] shrink-0',
               stickyFooter &&
-                'sticky bottom-0 z-10 backdrop-blur supports-[backdrop-filter]:bg-[#0f1115]/85'
+                'sticky bottom-0 z-raised backdrop-blur supports-[backdrop-filter]:bg-vsc-panel-solid/85'
             )}
           >
             {footer}

@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Play, MoreHorizontal, Key, Copy, Clock, StickyNote, UserPlus, Users } from 'lucide-react';
 import {
   Badge,
@@ -108,6 +109,7 @@ export function AccountRow({
   onSetBrowserEngine,
 }: AccountRowProps) {
   const data = useAccountRowData(account, relationHints, relationEdges);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const { copy } = useCopyToClipboard();
   const allTotpKeys = useTotpStore((s) => s.keys);
   const hasPermission = useAuthStore((s) => s.hasPermission);
@@ -130,8 +132,8 @@ export function AccountRow({
       {/* Checkbox */}
       <TableCell
         className={cn(
-          'sticky left-0 z-10 w-[40px] min-w-[40px] max-w-[40px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-[#0b0b0f]',
-          isInspected && 'bg-[#0e0d26] border-l-2 border-indigo-500 group-hover/row:bg-[#0e0d26]',
+          'sticky left-0 z-raised w-[40px] min-w-[40px] max-w-[40px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-vsc-raised',
+          isInspected && 'bg-vsc-selected border-l-2 border-indigo-500 group-hover/row:bg-vsc-selected',
         )}
         onClick={event => event.stopPropagation()}
       >
@@ -145,8 +147,8 @@ export function AccountRow({
 
       {/* Provider */}
       <TableCell className={cn(
-        'sticky left-[40px] z-10 w-[80px] min-w-[80px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-[#0b0b0f]',
-        isInspected && 'bg-[#0e0d26] group-hover/row:bg-[#0e0d26]',
+        'sticky left-[40px] z-raised w-[80px] min-w-[80px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-vsc-raised',
+        isInspected && 'bg-vsc-selected group-hover/row:bg-vsc-selected',
       )}>
         <div className="flex items-center gap-1.5 overflow-hidden">
           <ProviderLogo provider={account.provider} size={14} className="shrink-0" />
@@ -156,8 +158,8 @@ export function AccountRow({
 
       {/* Account */}
       <TableCell className={cn(
-        'sticky left-[120px] z-10 w-[160px] min-w-[160px] max-w-[180px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-[#0b0b0f]',
-        isInspected && 'bg-[#0e0d26] group-hover/row:bg-[#0e0d26]',
+        'sticky left-[120px] z-raised w-[160px] min-w-[160px] max-w-[180px] px-2 py-1 align-middle bg-vsc-bg group-hover/row:bg-vsc-raised',
+        isInspected && 'bg-vsc-selected group-hover/row:bg-vsc-selected',
       )}>
         <ButtonBase
           type="button"
@@ -418,9 +420,9 @@ export function AccountRow({
         className={cn(
           // Opaque bg + inner shadow so the pinned column reads as intentional
           // when the table overflows and content scrolls underneath it.
-          'sticky right-0 z-10 w-[68px] min-w-[68px] max-w-[68px] px-1 py-1 align-middle bg-vsc-bg shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.8)]',
-          !isInspected && 'group-hover/row:bg-[#0b0b0f]',
-          isInspected && 'bg-[#0e0d26] group-hover/row:bg-[#0e0d26]',
+          'sticky right-0 z-raised w-[68px] min-w-[68px] max-w-[68px] px-1 py-1 align-middle bg-vsc-bg shadow-[-6px_0_6px_-6px_rgba(0,0,0,0.8)]',
+          !isInspected && 'group-hover/row:bg-vsc-raised',
+          isInspected && 'bg-vsc-selected group-hover/row:bg-vsc-selected',
         )}
         onClick={event => event.stopPropagation()}
       >
@@ -445,6 +447,7 @@ export function AccountRow({
               <Play size={12} />
             </Button>
             <ButtonBase
+              ref={menuButtonRef}
               type="button"
               className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-white/10 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white"
               onClick={() => onToggleMenu(account.id)}
@@ -455,6 +458,7 @@ export function AccountRow({
           </div>
 
           <AccountRowMenu
+            anchorRef={menuButtonRef}
             account={account}
             isActive={isActive}
             isRefreshing={isRefreshing}

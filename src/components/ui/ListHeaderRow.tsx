@@ -15,7 +15,7 @@ export function ListHeaderRow({
   return (
     <div
       className={cn(
-        'sticky z-10 border-b border-white/10 bg-black/70 px-3 py-2 text-[11px] uppercase tracking-wide text-slate-400 backdrop-blur',
+        'sticky z-raised border-b border-white/10 bg-black/70 px-3 py-2 text-[11px] uppercase tracking-wide text-slate-400 backdrop-blur',
         stickyTopClassName,
         className
       )}

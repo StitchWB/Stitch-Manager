@@ -1,10 +1,15 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { t } from '@/lib/i18n';
 import { createPortal } from 'react-dom';
 import { Command } from 'cmdk';
 import { ChevronDown, Check, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Badge } from './Badge';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from './popover';
 
 export interface ModelOption {
   value: string;
@@ -32,9 +37,18 @@ export function ModelPicker({
   label,
 }: ModelPickerProps) {
   const [open, setOpen] = useState(false);
-  const [rect, setRect] = useState<{ top: number; left: number; width: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+
+  const popover = usePopoverPosition({
+    open,
+    anchorRef: triggerRef,
+    width: 'anchor-min',
+    minWidth: 380,
+    maxHeight: 340,
+    offset: 4,
+  });
+  usePopoverDismiss(open, [triggerRef, listRef], () => setOpen(false));
 
   const selected = options.find(o => o.value === value);
 
@@ -49,36 +63,7 @@ export function ModelPicker({
     return Array.from(map.entries());
   }, [options]);
 
-  const updatePosition = () => {
-    const el = triggerRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    setRect({
-      top: Math.min(r.bottom + 4, window.innerHeight - 340),
-      left: Math.max(8, Math.min(r.left, window.innerWidth - 400)),
-      width: Math.max(r.width, 380),
-    });
-  };
-
-  useEffect(() => {
-    if (!open) return;
-    updatePosition();
-    const close = (e: MouseEvent) => {
-      const t = e.target as Node;
-      if (!triggerRef.current?.contains(t) && !listRef.current?.contains(t)) {
-        setOpen(false);
-      }
-    };
-    const reposition = () => updatePosition();
-    document.addEventListener('mousedown', close);
-    window.addEventListener('scroll', reposition, true);
-    window.addEventListener('resize', reposition);
-    return () => {
-      document.removeEventListener('mousedown', close);
-      window.removeEventListener('scroll', reposition, true);
-      window.removeEventListener('resize', reposition);
-    };
-  }, [open]);
+  // Positioning/dismissal handled by usePopoverPosition/usePopoverDismiss.
 
   return (
     <div>
@@ -106,11 +91,11 @@ export function ModelPicker({
         <ChevronDown size={14} className={cn('shrink-0 ml-2 text-slate-500 transition-transform', open && 'rotate-180')} />
       </button>
 
-      {open && rect && createPortal(
+      {open && popover && createPortal(
         <div
           ref={listRef}
-          style={{ position: 'fixed', top: rect.top, left: rect.left, width: rect.width }}
-          className="z-[9999] rounded-lg bg-slate-900 border border-white/10 shadow-xl shadow-black/40 overflow-hidden"
+          style={popover.style}
+          className={cn(POPOVER_SURFACE_CLASS, 'overflow-hidden')}
         >
           <Command>
             <div className="flex items-center gap-2 px-3 py-2 border-b border-white/10">

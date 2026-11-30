@@ -322,7 +322,7 @@ export function LogFilterBar({ tabCounts }: LogFilterBarProps) {
   );
 
   return (
-    <div className="px-6 pt-3 pb-2 border-b border-white/5 bg-vsc-bg/80 backdrop-blur-xl sticky top-0 z-20">
+    <div className="px-6 pt-3 pb-2 border-b border-white/5 bg-vsc-bg/80 backdrop-blur-xl sticky top-0 z-sticky">
       <div className="flex flex-wrap items-center gap-2">
         <Input
           ref={searchInputRef}

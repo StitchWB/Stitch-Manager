@@ -544,7 +544,7 @@ export function DevboxAgent({
                 >
                   <Icon
                     size={12}
-                    className={cn('relative z-10 shrink-0 bg-void-base', TONE_CLASSES[tone])}
+                    className={cn('relative z-raised shrink-0 bg-void-base', TONE_CLASSES[tone])}
                     data-testid="devbox-agent-event-icon"
                     data-tone={tone}
                     aria-hidden

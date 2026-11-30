@@ -6,6 +6,7 @@ import { subscribeBackendOffline } from '@/lib/backend/core/invoke';
 import { t } from '@/lib/i18n';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { IconButton } from '@/components/ui/IconButton';
+import { PopoverPanel } from '@/components/ui/popover';
 
 
 
@@ -25,6 +26,7 @@ export default function Header({ title, subtitle, icon, actions }: HeaderProps) 
   const { language, setLanguage } = useAppStore();
   const [langOpen, setLangOpen] = useState(false);
   const langRef = useRef<HTMLDivElement>(null);
+  const langTriggerRef = useRef<HTMLButtonElement>(null);
   const [backendOffline, setBackendOffline] = useState(false);
 
   useEffect(() => subscribeBackendOffline(setBackendOffline), []);
@@ -37,20 +39,11 @@ export default function Header({ title, subtitle, icon, actions }: HeaderProps) 
     return () => stopProxyStatusPolling();
   }, []);
 
-  // Close dropdowns when clicking outside
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (langRef.current && !langRef.current.contains(event.target as Node)) {
-        setLangOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  // Language dropdown dismissal/positioning handled by PopoverPanel.
 
   return (
     <header
-      className="min-h-12 bg-black/60 border-b border-white/[0.06] flex flex-col items-start sm:flex-row sm:items-center shrink-0 sticky top-0 z-[60] backdrop-blur-md"
+      className="min-h-12 bg-black/60 border-b border-white/[0.06] flex flex-col items-start sm:flex-row sm:items-center shrink-0 sticky top-0 z-header backdrop-blur-md"
       role="banner"
     >
       {/* Left: Title, subtitle, icon */}
@@ -94,6 +87,7 @@ export default function Header({ title, subtitle, icon, actions }: HeaderProps) 
         {/* Language Switcher */}
         <div className="relative" ref={langRef}>
           <IconButton
+            ref={langTriggerRef}
             onClick={() => {
               setLangOpen(!langOpen);
             }}
@@ -105,28 +99,30 @@ export default function Header({ title, subtitle, icon, actions }: HeaderProps) 
           >
             <Globe size={18} aria-hidden="true" />
           </IconButton>
-          {langOpen && (
-            <div
-              className="absolute right-0 top-full mt-1 w-32 bg-vsc-panel border border-vsc-border-light rounded-sm shadow-xl z-50 py-1"
-              role="listbox"
-              aria-label={t('header.selectLanguage')}
-            >
-              {languages.map(lang => (
-                <ButtonBase
-                  key={lang.code}
-                  onClick={() => {
-                    setLanguage(lang.code);
-                    setLangOpen(false);
-                  }}
-                  className={`w-full px-3 py-1.5 text-xs text-left hover:bg-white/5 ${language === lang.code ? 'text-primary' : 'text-slate-300'}`}
-                  role="option"
-                  aria-selected={language === lang.code}
-                >
-                  {lang.label}
-                </ButtonBase>
-              ))}
-            </div>
-          )}
+          <PopoverPanel
+            open={langOpen}
+            anchorRef={langTriggerRef}
+            onClose={() => setLangOpen(false)}
+            width={128}
+            align="end"
+            className="py-1"
+            panelProps={{ role: 'listbox', 'aria-label': t('header.selectLanguage') }}
+          >
+            {languages.map(lang => (
+              <ButtonBase
+                key={lang.code}
+                onClick={() => {
+                  setLanguage(lang.code);
+                  setLangOpen(false);
+                }}
+                className={`w-full px-3 py-1.5 text-xs text-left hover:bg-white/5 ${language === lang.code ? 'text-primary' : 'text-slate-300'}`}
+                role="option"
+                aria-selected={language === lang.code}
+              >
+                {lang.label}
+              </ButtonBase>
+            ))}
+          </PopoverPanel>
         </div>
       </div>
     </header>

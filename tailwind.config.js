@@ -8,18 +8,23 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Primary accent
-        primary: "#6366f1",             // Indigo-500
-        accent: "#06b6d4",              // Cyan-500
-        success: "#10b981",             // Emerald-500
-        
+        // Primary accent — driven by CSS vars so themes can restyle at runtime
+        primary: "rgb(var(--color-primary) / <alpha-value>)",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
+        success: "rgb(var(--color-success) / <alpha-value>)",
+
         // Deep Space Void - Core backgrounds (never pure black)
         'void': {
           'base': '#050508',            // Main app background
         },
-        
+
         // VS Code / Deep Space Theme
         'vsc-bg': '#050508',
+        // Opaque surfaces for contexts that cannot use translucent overlays
+        // (sticky table cells, pinned columns — translucency would show the
+        // rows scrolling underneath).
+        'vsc-raised': '#0b0b0f',
+        'vsc-selected': '#0e0d26',
         'vsc-sidebar': 'rgba(10, 12, 20, 0.7)',
         'vsc-sidebar-solid': '#111116',
         'vsc-panel': 'rgba(15, 18, 30, 0.7)',
@@ -37,11 +42,30 @@ export default {
         'vsc-terminal': 'rgba(0, 0, 0, 0.4)',
       },
       fontFamily: {
-        sans: ['Segoe UI', 'system-ui', 'sans-serif'],
+        // Keep in sync with `body` in src/index.css
+        sans: ['Inter', 'Geist', 'Segoe UI', 'system-ui', 'sans-serif'],
         mono: ['Consolas', 'Courier New', 'monospace'],
       },
       fontSize: {
         '2xs': ['0.625rem', { lineHeight: '0.875rem' }],
+      },
+      // Semantic stacking scale — raw numeric z-N is gated by
+      // ui-kit/no-raw-zindex. Order matters, values are stable contracts:
+      // raised < sticky < sticky-corner < sidebar < header < overlay < modal
+      // < popover < toast < tooltip. Popovers sit above modals because menus
+      // open from inside dialogs; toasts and tooltips sit above everything.
+      zIndex: {
+        behind: '-10',
+        raised: '10',
+        sticky: '20',
+        'sticky-corner': '30',
+        sidebar: '40',
+        header: '45',
+        overlay: '50',
+        modal: '60',
+        popover: '70',
+        toast: '80',
+        tooltip: '90',
       },
       boxShadow: {
         'glow-primary': '0 0 10px rgba(99, 102, 241, 0.2)',

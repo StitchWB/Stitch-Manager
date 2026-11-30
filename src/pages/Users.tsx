@@ -226,7 +226,7 @@ export default function Users() {
               <h2 className="text-sm font-semibold text-white">{t('auth.users.addUser')}</h2>
             </div>
             <form onSubmit={onCreate} className="p-5 flex flex-col gap-4" noValidate>
-              <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_180px_auto] gap-3 items-end">
+              <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_180px_auto] gap-3 items-end">
                 <Input
                   label={t('auth.users.username')}
                   placeholder={t('auth.users.usernamePlaceholder')}

@@ -163,7 +163,7 @@ export default function Logs() {
           <div className="h-full card overflow-hidden flex flex-col bg-vsc-bg">
             <div ref={logListRef} className="overflow-auto flex-1 relative">
               {/* Follow toggle + new logs badge */}
-              <div className="absolute top-2 right-2 z-10 flex items-center gap-2">
+              <div className="absolute top-2 right-2 z-raised flex items-center gap-2">
                 {newLogCount > 0 && (
                   <Button
                     size="xs"

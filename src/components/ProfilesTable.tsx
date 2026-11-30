@@ -1,6 +1,6 @@
 import { t } from "@/lib/i18n";
 import { Globe, Trash2, Settings, FolderKanban, MoreHorizontal } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 
@@ -10,6 +10,11 @@ import { ScenarioRecordModal } from './scenarioRecorder/ScenarioRecordModal';
 import { getProfileSettings, saveProfileSettings } from '@/lib/backend/modules/profiles';
 import { ProfileScenariosPanel } from './scenarioRecorder/ProfileScenariosPanel';
 import { Badge, Button, ConfirmActionButton, EmptyState, IconButton, Tooltip } from '@/components/ui';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from '@/components/ui/popover';
 import { EngineToggle } from './profiles/EngineToggle';
 import { type BrowserEngineId } from '@/lib/browser/engines';
 
@@ -75,49 +80,28 @@ export default function ProfilesTable({
   const [engineSaving, setEngineSaving] = useState<string | null>(null);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const menuTriggerRef = useRef<HTMLElement | null>(null);
-  const [menuPosition, setMenuPosition] = useState<{top: number;left: number;} | null>(null);
+  const [menuAnchorEl, setMenuAnchorEl] = useState<HTMLElement | null>(null);
   const portalRoot = typeof document !== 'undefined' ? document.body : null;
   const canEdit = typeof onEdit === 'function';
 
-  const closeMenu = () => {
+  const closeMenu = useCallback(() => {
     setOpenMenuAlias(null);
-    setMenuPosition(null);
+    setMenuAnchorEl(null);
     menuTriggerRef.current = null;
-  };
-
-  const calculateMenuPosition = useCallback((triggerEl: HTMLElement) => {
-    menuTriggerRef.current = triggerEl;
-
-    const rect = triggerEl.getBoundingClientRect();
-    const margin = 8;
-    const menuWidth = 208; // w-52
-    const estimatedMenuHeight = menuContainerRef.current?.offsetHeight ?? 180;
-
-    const viewportWidth = window.innerWidth;
-    const viewportHeight = window.innerHeight;
-
-    const left = Math.min(
-      Math.max(rect.right - menuWidth, margin),
-      viewportWidth - menuWidth - margin
-    );
-
-    const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-    const availableAbove = Math.max(0, rect.top - margin);
-    const openUp = availableBelow < estimatedMenuHeight && availableAbove > availableBelow;
-
-    const top = openUp ?
-    Math.max(margin, rect.top - estimatedMenuHeight - margin) :
-    Math.min(
-      rect.bottom + margin,
-      Math.max(margin, viewportHeight - estimatedMenuHeight - margin)
-    );
-
-    return { top, left };
   }, []);
 
+  const popover = usePopoverPosition({
+    open: !!openMenuAlias,
+    anchorEl: menuAnchorEl,
+    width: 208, // w-52
+    align: 'end',
+    maxHeight: 320,
+    margin: 8,
+  });
+
   const openMenu = (alias: string, triggerEl: HTMLElement) => {
-    const nextPos = calculateMenuPosition(triggerEl);
-    setMenuPosition(nextPos);
+    menuTriggerRef.current = triggerEl;
+    setMenuAnchorEl(triggerEl);
     setOpenMenuAlias(alias);
   };
 
@@ -143,59 +127,7 @@ export default function ProfilesTable({
     }
   };
 
-  useEffect(() => {
-    if (!openMenuAlias) {
-      return;
-    }
-
-    const handlePointerDown = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const insideMenu = menuContainerRef.current?.contains(target) ?? false;
-      const insideTrigger = menuTriggerRef.current?.contains(target) ?? false;
-      if (!insideMenu && !insideTrigger) closeMenu();
-    };
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        closeMenu();
-      }
-    };
-
-    const handleScrollOrResize = () => {
-      const triggerEl = menuTriggerRef.current;
-      if (!triggerEl || !triggerEl.isConnected) {
-        closeMenu();
-        return;
-      }
-      setMenuPosition(calculateMenuPosition(triggerEl));
-    };
-
-    document.addEventListener('mousedown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('scroll', handleScrollOrResize, true);
-    window.addEventListener('resize', handleScrollOrResize);
-
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('scroll', handleScrollOrResize, true);
-      window.removeEventListener('resize', handleScrollOrResize);
-    };
-  }, [calculateMenuPosition, openMenuAlias]);
-
-  useEffect(() => {
-    if (!openMenuAlias) return;
-    const trigger = menuTriggerRef.current;
-    if (!trigger) return;
-
-    const raf = window.requestAnimationFrame(() => {
-      const currentTrigger = menuTriggerRef.current;
-      if (!currentTrigger) return;
-      setMenuPosition(calculateMenuPosition(currentTrigger));
-    });
-
-    return () => window.cancelAnimationFrame(raf);
-  }, [calculateMenuPosition, openMenuAlias]);
+  usePopoverDismiss(!!openMenuAlias, [menuTriggerRef, menuContainerRef], closeMenu);
 
   const buildScenarioName = (alias: string) => {
     const now = new Date();
@@ -450,12 +382,12 @@ export default function ProfilesTable({
         })}
       </div>
 
-      {openMenuAlias && menuPosition && portalRoot ?
+      {openMenuAlias && popover && portalRoot ?
       createPortal(
         <div
           ref={menuContainerRef}
-          className="fixed z-[9999] w-52 rounded-lg border border-white/10 bg-vsc-terminal p-1 shadow-xl shadow-black/40"
-          style={{ top: menuPosition.top, left: menuPosition.left }}>
+          className={`fixed ${POPOVER_SURFACE_CLASS} w-52 p-1 animate-fade-in`}
+          style={popover.style}>
 
               <Button
             size="xs"

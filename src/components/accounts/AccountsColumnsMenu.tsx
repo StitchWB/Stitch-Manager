@@ -1,17 +1,18 @@
 import {
   useCallback,
-  useEffect,
-  useLayoutEffect,
-  useMemo,
   useRef,
   useState,
-  type CSSProperties,
 } from 'react';
 
 import { createPortal } from 'react-dom';
 import { Columns3, RotateCcw } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { ButtonBase, Checkbox } from '@/components/ui';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from '@/components/ui/popover';
 
 
 export interface AccountsVisibleColumns {
@@ -34,88 +35,23 @@ export function AccountsColumnsMenu({
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
-
-  const portalRoot = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    return document.body;
-  }, []);
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
-    setMenuStyle(null);
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const onOutside = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const insideTrigger = rootRef.current?.contains(target) ?? false;
-      const insideMenu = menuRef.current?.contains(target) ?? false;
-      if (!insideTrigger && !insideMenu) closeMenu();
-    };
-
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeMenu();
-    };
-
-    document.addEventListener('mousedown', onOutside);
-    document.addEventListener('keydown', onEscape);
-
-    return () => {
-      document.removeEventListener('mousedown', onOutside);
-      document.removeEventListener('keydown', onEscape);
-    };
-  }, [isOpen, closeMenu]);
-
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-
-    const updatePosition = () => {
-      const trigger = rootRef.current;
-      if (!trigger) return;
-
-      const rect = trigger.getBoundingClientRect();
-      const margin = 8;
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-      const desiredHeight = 260;
-
-      const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-      const availableAbove = Math.max(0, rect.top - margin);
-      const openUp = availableBelow < 200 && availableAbove > availableBelow;
-
-      const maxHeight = Math.min(desiredHeight, openUp ? availableAbove : availableBelow);
-      const width = 224;
-      const left = Math.min(Math.max(rect.right - width, margin), viewportWidth - width - margin);
-      const top = openUp
-        ? Math.max(margin, rect.top - maxHeight - margin)
-        : Math.min(viewportHeight - maxHeight - margin, rect.bottom + margin);
-
-      setMenuStyle({
-        position: 'fixed',
-        left,
-        top,
-        width,
-        maxHeight,
-      });
-    };
-
-    updatePosition();
-
-    const onScrollOrResize = () => updatePosition();
-    window.addEventListener('resize', onScrollOrResize);
-    window.addEventListener('scroll', onScrollOrResize, true);
-
-    return () => {
-      window.removeEventListener('resize', onScrollOrResize);
-      window.removeEventListener('scroll', onScrollOrResize, true);
-    };
-  }, [isOpen]);
+  const popover = usePopoverPosition({
+    open: isOpen,
+    anchorRef: rootRef,
+    width: 224,
+    align: 'end',
+    maxHeight: 260,
+    margin: 8,
+  });
+  usePopoverDismiss(isOpen, [rootRef, menuRef], closeMenu);
 
   return (
-    <div ref={rootRef} className="relative z-[30]">
+    <div ref={rootRef} className="relative">
       <ButtonBase
         className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors"
         onClick={() => {
@@ -126,12 +62,12 @@ export function AccountsColumnsMenu({
         <Columns3 size={15} />
       </ButtonBase>
 
-      {isOpen && portalRoot && menuStyle
+      {isOpen && popover
         ? createPortal(
             <div
               ref={menuRef}
-              style={menuStyle}
-              className="z-[9999] overflow-y-auto rounded-xl border border-white/10 bg-vsc-sidebar p-2 shadow-2xl shadow-black/70 ring-1 ring-black/40"
+              style={popover.style}
+              className={`${POPOVER_SURFACE_CLASS} overflow-y-auto p-2 animate-fade-in`}
             >
               <div className="px-2 py-1 text-[11px] uppercase tracking-wider text-slate-400">
                 {t('accounts.columnsMenuTitle')}
@@ -176,7 +112,7 @@ export function AccountsColumnsMenu({
                 {t('accounts.columnsReset')}
               </ButtonBase>
             </div>,
-            portalRoot
+            document.body
           )
         : null}
     </div>

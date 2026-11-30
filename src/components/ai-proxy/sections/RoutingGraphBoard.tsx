@@ -56,7 +56,7 @@ function NodeCard({ data, stageNumber }: { data: StageNodeData; stageNumber: num
       data-testid={`routing-node-${stageNumber}`}
       className={cn(
         'group relative flex w-[200px] flex-col gap-2.5 rounded-xl border p-3.5',
-        'bg-gradient-to-br from-[#1a2340] to-[#0f172a]',
+        'bg-gradient-to-br from-slate-800/80 to-slate-900',
         'transition-all duration-200',
         'hover:scale-[1.03] hover:border-white/30',
         c.ring,
@@ -64,7 +64,7 @@ function NodeCard({ data, stageNumber }: { data: StageNodeData; stageNumber: num
       )}
     >
       {/* Stage number badge */}
-      <div className={cn('absolute -top-2 -left-2 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-[#0f172a]', c.iconBg)}>
+      <div className={cn('absolute -top-2 -left-2 flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-bold text-white ring-2 ring-slate-900', c.iconBg)}>
         {stageNumber}
       </div>
 
@@ -136,7 +136,7 @@ function HConnector({ active, fromColor, toColor }: { active: boolean; fromColor
       />
       <div
         className={cn(
-          'relative z-10 h-2 w-2 rounded-full transition-all',
+          'relative z-raised h-2 w-2 rounded-full transition-all',
           active ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-slate-600',
         )}
       />
@@ -165,7 +165,7 @@ function VConnector({ active, fromColor, toColor }: { active: boolean; fromColor
       />
       <div
         className={cn(
-          'relative z-10 h-2 w-2 rounded-full transition-all',
+          'relative z-raised h-2 w-2 rounded-full transition-all',
           active ? 'bg-white shadow-[0_0_8px_rgba(255,255,255,0.8)]' : 'bg-slate-600',
         )}
       />

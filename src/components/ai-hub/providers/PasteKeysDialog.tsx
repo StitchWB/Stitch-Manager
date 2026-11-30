@@ -538,7 +538,7 @@ export function PasteKeysDialog({ open, endpoint, onClose, onAdded }: PasteKeysD
       onClose={onClose}
       title={endpoint ? t('aiHub.pasteFirst.addKeysTitle') : t('aiHub.pasteFirst.addConnectionTitle')}
       size="md"
-      overlayClassName="z-[70]"
+      overlayClassName="z-modal"
       footer={
         batchEntries ? (
           <div className="flex items-center justify-between gap-3">

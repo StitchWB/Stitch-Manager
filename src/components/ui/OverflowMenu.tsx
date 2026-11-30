@@ -1,9 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useRef, useState } from 'react';
 import { MoreHorizontal } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { IconButton } from './IconButton';
+import { PopoverPanel } from './popover';
 
 export interface OverflowMenuItem {
   /** Stable id for keys. */
@@ -56,60 +56,16 @@ export function OverflowMenu({
   className,
 }: OverflowMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
 
-  useLayoutEffect(() => {
-    if (!isOpen || !triggerRef.current) return;
-    const update = () => {
-      const trigger = triggerRef.current;
-      if (!trigger) return;
-      const rect = trigger.getBoundingClientRect();
-      const margin = 4;
-      const width = 200;
-      const left = Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin));
-      const top = rect.bottom + margin;
-      setMenuStyle({ position: 'fixed', left, top, width });
-    };
-    update();
-    window.addEventListener('resize', update);
-    window.addEventListener('scroll', update, true);
-    return () => {
-      window.removeEventListener('resize', update);
-      window.removeEventListener('scroll', update, true);
-    };
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        triggerRef.current?.contains(target) ||
-        menuRef.current?.contains(target)
-      ) {
-        return;
-      }
-      setIsOpen(false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsOpen(false);
-    };
-    document.addEventListener('mousedown', onOutside);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onOutside);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [isOpen]);
-
-  const menu = isOpen ? (
-    <div
-      ref={menuRef}
-      role="menu"
-      style={menuStyle ?? {}}
-      className="z-50 bg-vsc-panel/95 backdrop-blur-xl border border-white/10 rounded-lg shadow-2xl overflow-hidden animate-fade-in"
+  const menu = (
+    <PopoverPanel
+      open={isOpen}
+      anchorRef={triggerRef}
+      onClose={() => setIsOpen(false)}
+      width={200}
+      align="end"
+      panelProps={{ role: 'menu' }}
     >
       {items.map(item => (
         <button
@@ -135,8 +91,8 @@ export function OverflowMenu({
           <span className="flex-1">{item.label}</span>
         </button>
       ))}
-    </div>
-  ) : null;
+    </PopoverPanel>
+  );
 
   return (
     <div className={cn('inline-flex', className)}>
@@ -153,7 +109,7 @@ export function OverflowMenu({
       >
         {triggerIcon ?? <MoreHorizontal size={16} />}
       </IconButton>
-      {menu ? createPortal(menu, document.body) : null}
+      {menu}
     </div>
   );
 }

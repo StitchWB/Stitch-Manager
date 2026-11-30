@@ -87,7 +87,7 @@ export function HealthChip({ report, details }: HealthChipProps) {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-1.5 w-64 z-50 rounded-lg bg-vsc-panel backdrop-blur-md border border-vsc-border-light shadow-xl p-2 flex flex-col gap-1"
+            className="absolute right-0 top-full mt-1.5 w-64 z-popover rounded-lg bg-vsc-panel backdrop-blur-md border border-vsc-border-light shadow-xl p-2 flex flex-col gap-1"
             role="dialog"
             aria-label={t('dashboard.cc.health.title')}
           >

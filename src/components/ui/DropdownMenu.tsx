@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useRef, useState, useLayoutEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '../../lib/utils';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from './popover';
 
 export interface DropdownMenuOption<TValue = string> {
   value: TValue;
@@ -37,7 +42,6 @@ export function DropdownMenu<TValue = string>({
 }: DropdownMenuProps<TValue>) {
   const [isOpen, setIsOpen] = useState(false);
   const [focusedIndex, setFocusedIndex] = useState(0);
-  const [menuStyle, setMenuStyle] = useState<React.CSSProperties | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -48,66 +52,14 @@ export function DropdownMenu<TValue = string>({
     [options, value]
   );
 
-  // Position menu via fixed positioning in a portal
-  useLayoutEffect(() => {
-    if (!isOpen || !buttonRef.current) return;
-
-    const updatePosition = () => {
-      const trigger = buttonRef.current;
-      if (!trigger) return;
-
-      const rect = trigger.getBoundingClientRect();
-      const margin = 4;
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-
-      const maxMenuHeight = 320;
-      const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-      const availableAbove = Math.max(0, rect.top - margin);
-
-      const shouldOpenUp = availableBelow < 200 && availableAbove > availableBelow;
-      const placement: 'top' | 'bottom' = shouldOpenUp ? 'top' : 'bottom';
-
-      const maxHeight = Math.min(
-        maxMenuHeight,
-        placement === 'bottom' ? availableBelow : availableAbove
-      );
-
-      const width = rect.width;
-      const left = Math.min(Math.max(rect.left, margin), viewportWidth - margin - width);
-      const top =
-        placement === 'bottom'
-          ? rect.bottom + margin
-          : Math.max(margin, rect.top - margin - maxHeight);
-
-      setMenuStyle({
-        position: 'fixed',
-        left,
-        top,
-        width,
-        maxHeight,
-      });
-    };
-
-    updatePosition();
-    window.addEventListener('resize', updatePosition);
-    return () => window.removeEventListener('resize', updatePosition);
-  }, [isOpen]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onOutsideClick = (event: MouseEvent) => {
-      const target = event.target as Node;
-      const insideRoot = rootRef.current?.contains(target) ?? false;
-      const insideMenu = menuRef.current?.contains(target) ?? false;
-      if (!insideRoot && !insideMenu) {
-        setIsOpen(false);
-      }
-    };
-
-    document.addEventListener('mousedown', onOutsideClick);
-    return () => document.removeEventListener('mousedown', onOutsideClick);
-  }, [isOpen]);
+  const popover = usePopoverPosition({
+    open: isOpen,
+    anchorRef: buttonRef,
+    width: 'anchor',
+    maxHeight: 320,
+    offset: 4,
+  });
+  usePopoverDismiss(isOpen, [rootRef, menuRef], () => setIsOpen(false));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -144,14 +96,15 @@ export function DropdownMenu<TValue = string>({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [focusedIndex, isOpen, onValueChange, options]);
 
-  const menu = isOpen ? (
+  const menu = isOpen && popover ? (
     <div
       ref={menuRef}
       className={cn(
-        'z-50 bg-vsc-panel/95 backdrop-blur-xl border border-vsc-border-light rounded-lg shadow-2xl overflow-hidden animate-fade-in max-w-full',
+        POPOVER_SURFACE_CLASS,
+        'overflow-y-auto animate-fade-in max-w-full',
         menuClassName
       )}
-      style={menuStyle ?? {}}
+      style={popover?.style ?? {}}
       role="listbox"
     >
       {options.map((option, index) => {
