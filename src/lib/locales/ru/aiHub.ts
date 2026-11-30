@@ -760,6 +760,22 @@ export const aiHub: AiHubTranslations = {
         alive: "жива",
         down: "недоступна"
       },
+      modelAccess: {
+        title: "Доступ ключей",
+        expandAria: "Показать доступ ключей для {model}",
+        empty: "Пока нет access-строк — ни один ключ не проверял эту модель.",
+        publishedTo: "опубликована → {name}",
+        verifiedAt: "проверена {at}",
+        nextProbe: "следующая проверка {at}",
+        removedKey: "ключ удалён",
+        status: {
+          available: "доступна",
+          unknown: "неизвестно",
+          temporarilyUnavailable: "временно недоступна",
+          denied: "запрещена",
+          unavailable: "пропала из каталога"
+        }
+      },
       selectAllPage: "Выбрать все на странице",
       selectedOnPage: "Выбрано на странице: {count}",
       enableToggleAria: "Включить модель {model}",

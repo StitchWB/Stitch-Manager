@@ -758,6 +758,22 @@ export interface AiHubTranslations {
         alive: string;
         down: string;
       }
+      modelAccess: {
+        title: string;
+        expandAria: string;
+        empty: string;
+        publishedTo: string;
+        verifiedAt: string;
+        nextProbe: string;
+        removedKey: string;
+        status: {
+          available: string;
+          unknown: string;
+          temporarilyUnavailable: string;
+          denied: string;
+          unavailable: string;
+        };
+      }
       selectAllPage: string;
       selectedOnPage: string;
       enableToggleAria: string;

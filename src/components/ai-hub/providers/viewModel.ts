@@ -124,7 +124,48 @@ const MODEL_ACCESS_HEALTH: Record<string, ProviderHealth> = {
   unknown: 'degraded',
   temporarily_unavailable: 'degraded',
   denied: 'broken',
+  // Model vanished from the /v1/models catalog (soft-mark): the credential
+  // can no longer serve it — counts as a hard failure for roster health.
+  unavailable: 'broken',
 };
+
+export interface ModelAccessMeta {
+  labelKey: string;
+  dotClass: string;
+  textClass: string;
+}
+
+const MODEL_ACCESS_META: Record<string, ModelAccessMeta> = {
+  available: {
+    labelKey: 'aiHub.providersPage.modelAccess.status.available',
+    dotClass: 'bg-emerald-400',
+    textClass: 'text-emerald-300',
+  },
+  unknown: {
+    labelKey: 'aiHub.providersPage.modelAccess.status.unknown',
+    dotClass: 'bg-slate-500',
+    textClass: 'text-slate-400',
+  },
+  temporarily_unavailable: {
+    labelKey: 'aiHub.providersPage.modelAccess.status.temporarilyUnavailable',
+    dotClass: 'bg-amber-400',
+    textClass: 'text-amber-300',
+  },
+  denied: {
+    labelKey: 'aiHub.providersPage.modelAccess.status.denied',
+    dotClass: 'bg-red-400',
+    textClass: 'text-red-300',
+  },
+  unavailable: {
+    labelKey: 'aiHub.providersPage.modelAccess.status.unavailable',
+    dotClass: 'bg-slate-600',
+    textClass: 'text-slate-500',
+  },
+};
+
+export function modelAccessMeta(status: string): ModelAccessMeta {
+  return MODEL_ACCESS_META[status] ?? MODEL_ACCESS_META.unknown;
+}
 
 function aggregateHealth(levels: ProviderHealth[]): ProviderHealth {
   if (levels.length === 0) return 'off';
@@ -207,9 +248,14 @@ export interface ProviderRosterItem {
 export function buildRosterItem(
   endpoint: ProviderEndpoint,
   credentials: Credential[],
-  models: UpstreamModel[]
+  models: UpstreamModel[],
+  modelAccess?: CredentialModelAccess[]
 ): ProviderRosterItem {
   const forEndpoint = credentials.filter(credential => credential.providerEndpointId === endpoint.id);
+  const endpointModels = models.filter(model => model.providerEndpointId === endpoint.id);
+  // Access rows reference the upstream-model ROW id, not the model-name string.
+  const endpointModelIds = new Set(endpointModels.map(model => model.id));
+  const access = modelAccess?.filter(row => endpointModelIds.has(row.upstreamModelId));
   return {
     endpoint,
     credentialCount: forEndpoint.length,
@@ -219,8 +265,8 @@ export function buildRosterItem(
     problemCount: forEndpoint.filter(
       credential => credential.enabled && isProblemStatus(credential.runtimeStatus)
     ).length,
-    modelCount: models.filter(model => model.providerEndpointId === endpoint.id).length,
-    health: deriveProviderHealth(forEndpoint, endpoint),
+    modelCount: endpointModels.length,
+    health: deriveProviderHealth(forEndpoint, endpoint, access),
     logoKey: logoKeyFor(endpoint),
   };
 }

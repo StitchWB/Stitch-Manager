@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   ArrowUpDown,
   Boxes,
+  ChevronRight,
   EyeOff,
   Globe,
   Loader2,
@@ -13,13 +14,20 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import type { ModelHealthRow, UpstreamModel } from '@/lib/backend/modules/aiGateway';
+import type {
+  Credential,
+  CredentialModelAccess,
+  ModelHealthRow,
+  UpstreamModel,
+} from '@/lib/backend/modules/aiGateway';
 import {
+  listCredentialModelAccess,
   listModelHealth,
   listUpstreamModelsPage,
   refreshEndpointModels,
 } from '@/lib/backend/modules/aiGateway';
 import { useAiGatewayStore } from '@/stores/aiGateway';
+import { credStatusMeta, modelAccessMeta } from './viewModel';
 import {
   askConfirm,
   Badge,
@@ -171,6 +179,7 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
   } = props;
 
   const storeModels = useAiGatewayStore(state => state.upstreamModels);
+  const storeCredentials = useAiGatewayStore(state => state.credentials);
   const createPublicModel = useAiGatewayStore(state => state.createPublicModel);
   const createRouteTarget = useAiGatewayStore(state => state.createRouteTarget);
   const updateUpstreamModel = useAiGatewayStore(state => state.updateUpstreamModel);
@@ -192,6 +201,8 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
   const [liveTotal, setLiveTotal] = useState(0);
   const [allTotal, setAllTotal] = useState(0);
   const [health, setHealth] = useState<Record<string, ModelHealthRow>>({});
+  const [modelAccess, setModelAccess] = useState<CredentialModelAccess[]>([]);
+  const [expandedIds, setExpandedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
 
   const [modelIdInput, setModelIdInput] = useState('');
@@ -209,12 +220,17 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
   const loadHealth = useCallback(async () => {
     if (!endpointId) return;
     try {
-      const page = await listModelHealth({ endpointId, limit: 0 });
+      const [page, accessRows] = await Promise.all([
+        listModelHealth({ endpointId, limit: 0 }),
+        listCredentialModelAccess({ endpointId }),
+      ]);
       const map: Record<string, ModelHealthRow> = {};
       for (const row of page.models) map[row.model] = row;
       setHealth(map);
+      setModelAccess(accessRows);
     } catch {
       setHealth({});
+      setModelAccess([]);
     }
   }, [endpointId]);
 
@@ -251,17 +267,25 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
         if (seq === requestSeq.current) setLoading(false);
       }
       try {
-        const healthPage = await listModelHealth({ endpointId, limit: 0 });
+        const [healthPage, accessRows] = await Promise.all([
+          listModelHealth({ endpointId, limit: 0 }),
+          // One endpoint-scoped call per panel; rows map to model.id below.
+          listCredentialModelAccess({ endpointId }),
+        ]);
         if (seq !== requestSeq.current) return;
         const map: Record<string, ModelHealthRow> = {};
         for (const row of healthPage.models) map[row.model] = row;
         setHealth(map);
+        setModelAccess(accessRows);
       } catch {
         if (seq !== requestSeq.current) return;
         setHealth({});
+        setModelAccess([]);
       }
     })();
-  }, [endpointId, segment, query, orderBy, storeModels]);
+    // storeCredentials invalidates too: credential.state_changed →
+    // refreshCatalog rewrites the slice, and access rows may have shifted.
+  }, [endpointId, segment, query, orderBy, storeModels, storeCredentials]);
 
   const vendors = useMemo(() => {
     const set = new Set<string>();
@@ -295,6 +319,48 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
         return true;
       }),
     [rows, classes, vendor, freeOnly, publishedOnly, problemsOnly, published, health]
+  );
+
+  const credById = useMemo(() => {
+    const map = new Map<string, Credential>();
+    for (const credential of storeCredentials) map.set(credential.id, credential);
+    return map;
+  }, [storeCredentials]);
+
+  const accessByModelId = useMemo(() => {
+    // Access rows reference the upstream-model ROW id (UpstreamModel.id).
+    const map = new Map<string, CredentialModelAccess[]>();
+    for (const row of modelAccess) {
+      const list = map.get(row.upstreamModelId) ?? [];
+      list.push(row);
+      map.set(row.upstreamModelId, list);
+    }
+    return map;
+  }, [modelAccess]);
+
+  const toggleExpand = useCallback((id: string) => {
+    setExpandedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleRowExpandClick = useCallback(
+    (event: React.MouseEvent, modelId: string) => {
+      const target = event.target as HTMLElement;
+      // Interactive cells (checkbox, toggles, menus, buttons) keep their own
+      // behaviour; a click anywhere else on the row expands the drill-down.
+      if (target.closest('button, input, a, select, textarea, [role="switch"], [role="menuitem"]')) {
+        return;
+      }
+      toggleExpand(modelId);
+    },
+    [toggleExpand]
   );
 
   const selectedRows = useMemo(
@@ -795,6 +861,7 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
           <Table>
             <TableHeader className="sticky top-0 z-raised bg-vsc-panel-solid">
               <TableRow className="hover:bg-transparent">
+                <TableHead className="w-8" />
                 <TableHead className="w-10">
                   <Checkbox
                     aria-label={t('aiHub.providersPage.selectAllPage')}
@@ -822,8 +889,30 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
                 const view = healthView(health[model.upstreamModelId]);
                 const ref = published?.[model.id];
                 const displayName = model.displayName || model.upstreamModelId;
+                const expanded = expandedIds.has(model.id);
+                const accessRows = accessByModelId.get(model.id) ?? [];
                 return (
-                  <TableRow key={model.id} className="hover:bg-white/[0.02]">
+                  <Fragment key={model.id}>
+                  <TableRow
+                    className="cursor-pointer hover:bg-white/[0.02]"
+                    onClick={event => handleRowExpandClick(event, model.id)}
+                  >
+                    <TableCell className="w-8 pr-0">
+                      <ButtonBase
+                        type="button"
+                        aria-expanded={expanded}
+                        aria-label={t('aiHub.providersPage.modelAccess.expandAria', {
+                          model: model.upstreamModelId,
+                        })}
+                        onClick={() => toggleExpand(model.id)}
+                        className="rounded-md p-1 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
+                      >
+                        <ChevronRight
+                          size={13}
+                          className={cn('transition-transform', expanded && 'rotate-90')}
+                        />
+                      </ButtonBase>
+                    </TableCell>
                     <TableCell className="w-10">
                       <Checkbox
                         aria-label={t('aiHub.providersPage.selectModelAria', { model: model.upstreamModelId })}
@@ -936,6 +1025,109 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
                       )}
                     </TableCell>
                   </TableRow>
+                  {expanded && (
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={8} className="bg-black/20 px-4 py-2.5">
+                        <div className="flex flex-col gap-1.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                              {t('aiHub.providersPage.modelAccess.title')}
+                            </span>
+                            {ref && (
+                              <Badge size="sm" variant={ref.enabled ? 'indigo' : 'slate'}>
+                                {t('aiHub.providersPage.modelAccess.publishedTo', {
+                                  name: ref.publicModelId,
+                                })}
+                              </Badge>
+                            )}
+                          </div>
+                          {accessRows.length === 0 ? (
+                            <p className="px-1 py-1 text-[11px] text-slate-500">
+                              {t('aiHub.providersPage.modelAccess.empty')}
+                            </p>
+                          ) : (
+                            <div className="divide-y divide-white/[0.04] rounded-lg border border-white/[0.06] bg-black/20">
+                              {accessRows.map(access => {
+                                const credential = credById.get(access.credentialId);
+                                const meta = modelAccessMeta(access.status);
+                                const credMeta = credential
+                                  ? credStatusMeta(credential.runtimeStatus)
+                                  : null;
+                                const credLabel = credential
+                                  ? (credential.label ?? credential.fingerprint.slice(0, 12))
+                                  : t('aiHub.providersPage.modelAccess.removedKey');
+                                return (
+                                  <div
+                                    key={access.id}
+                                    className="flex items-center gap-2 px-1.5 py-1"
+                                  >
+                                    <span
+                                      className={cn(
+                                        'inline-flex shrink-0 items-center gap-1.5 text-xs font-medium',
+                                        meta.textClass
+                                      )}
+                                    >
+                                      <span
+                                        className={cn('h-1.5 w-1.5 rounded-full', meta.dotClass)}
+                                      />
+                                      {t(meta.labelKey)}
+                                    </span>
+                                    <span
+                                      className="min-w-0 shrink truncate font-mono text-xs text-slate-300"
+                                      title={credential ? credential.fingerprint : access.credentialId}
+                                    >
+                                      {credLabel}
+                                    </span>
+                                    {credMeta && (
+                                      <span
+                                        className={cn(
+                                          'inline-flex shrink-0 items-center gap-1 text-[11px]',
+                                          credMeta.textClass
+                                        )}
+                                      >
+                                        <span
+                                          className={cn(
+                                            'h-1.5 w-1.5 rounded-full',
+                                            credMeta.dotClass
+                                          )}
+                                        />
+                                        {t(credMeta.labelKey)}
+                                      </span>
+                                    )}
+                                    {access.lastError && (
+                                      <span
+                                        className="min-w-0 flex-1 truncate text-[11px] text-red-300/80"
+                                        title={access.lastError}
+                                      >
+                                        {access.lastError}
+                                      </span>
+                                    )}
+                                    <span className="ml-auto flex shrink-0 items-center gap-3 text-[11px] tabular-nums text-slate-500">
+                                      <span>
+                                        {access.lastVerifiedAt
+                                          ? t('aiHub.providersPage.modelAccess.verifiedAt', {
+                                              at: formatVerifiedAt(access.lastVerifiedAt),
+                                            })
+                                          : t('aiHub.providersPage.healthNotChecked')}
+                                      </span>
+                                      {access.nextProbeAt && (
+                                        <span>
+                                          {t('aiHub.providersPage.modelAccess.nextProbe', {
+                                            at: formatVerifiedAt(access.nextProbeAt),
+                                          })}
+                                        </span>
+                                      )}
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )}
+                  </Fragment>
                 );
               })}
             </TableBody>

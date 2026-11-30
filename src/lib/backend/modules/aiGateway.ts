@@ -80,6 +80,9 @@ export interface CredentialModelAccess {
   status: string;
   lastVerifiedAt?: string | null;
   lastError?: string | null;
+  // Probe-backoff state (powers the joined model → creds → health drill-down).
+  nextProbeAt?: string | null;
+  probeFailures?: number;
   createdAt: string;
   updatedAt?: string | null;
 }
@@ -436,6 +439,8 @@ export async function upsertCredentialModelAccess(params: {
 export async function listCredentialModelAccess(params?: {
   credentialId?: string;
   upstreamModelId?: string;
+  // Scope to access rows whose upstream model belongs to this endpoint.
+  endpointId?: string;
 }): Promise<CredentialModelAccess[]> {
   return safeInvoke('list_credential_model_access', params || {});
 }

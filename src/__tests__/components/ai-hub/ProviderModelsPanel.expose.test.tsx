@@ -18,10 +18,25 @@ const mockDeletePublicModel = jest.fn();
 const mockRefreshEndpointModels = jest.fn();
 const mockListUpstreamModelsPage = jest.fn();
 const mockListModelHealth = jest.fn();
+const mockListCredentialModelAccess = jest.fn();
 const mockAskConfirm = jest.fn();
+
+const credential = {
+  id: 'cred-1',
+  providerEndpointId: 'ep-1',
+  label: 'Main key',
+  authType: 'api_key',
+  fingerprint: 'abcdef1234567890',
+  enabled: true,
+  runtimeStatus: 'active',
+  consecutiveFailures: 0,
+  createdAt: '2024-01-01T00:00:00Z',
+  updatedAt: null,
+};
 
 const storeState = {
   upstreamModels: [],
+  credentials: [credential],
   createPublicModel: mockCreatePublicModel,
   createRouteTarget: mockCreateRouteTarget,
   updateUpstreamModel: mockUpdateUpstreamModel,
@@ -40,6 +55,7 @@ jest.mock('@/lib/backend/modules/aiGateway', () => {
     refreshEndpointModels: (...args: unknown[]) => mockRefreshEndpointModels(...args),
     listUpstreamModelsPage: (...args: unknown[]) => mockListUpstreamModelsPage(...args),
     listModelHealth: (...args: unknown[]) => mockListModelHealth(...args),
+    listCredentialModelAccess: (...args: unknown[]) => mockListCredentialModelAccess(...args),
   };
 });
 
@@ -171,6 +187,7 @@ const model2: UpstreamModel = {
 function mockPage(models: UpstreamModel[]) {
   mockListUpstreamModelsPage.mockResolvedValue({ models, total: models.length });
   mockListModelHealth.mockResolvedValue({ total: 0, count: 0, models: [] });
+  mockListCredentialModelAccess.mockResolvedValue([]);
 }
 
 function renderPanel(extra: Record<string, unknown> = {}) {
@@ -414,5 +431,83 @@ describe('ProviderModelsPanel server query and filters', () => {
       },
       { timeout: 2000 },
     );
+  });
+});
+
+describe('ProviderModelsPanel credential access drill-down', () => {
+  const accessRow = {
+    id: 11,
+    credentialId: 'cred-1',
+    upstreamModelId: 'up-1',
+    status: 'available',
+    lastVerifiedAt: '2024-01-02T10:00:00Z',
+    lastError: null,
+    nextProbeAt: '2024-01-03T10:00:00Z',
+    probeFailures: 0,
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: null,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAskConfirm.mockResolvedValue(true);
+    mockPage([model]);
+  });
+
+  it('fetches endpoint-scoped access rows once for the panel', async () => {
+    renderPanel();
+    await screen.findByText('GPT-4o Mini');
+
+    await waitFor(() => {
+      expect(mockListCredentialModelAccess).toHaveBeenCalledWith({ endpointId: 'ep-1' });
+    });
+  });
+
+  it('expands a row via the chevron and lists credentials serving the model', async () => {
+    mockListCredentialModelAccess.mockResolvedValue([accessRow]);
+    renderPanel();
+
+    const expander = await screen.findByRole('button', { name: /modelAccess\.expandAria/ });
+    fireEvent.click(expander);
+
+    expect(await screen.findByText('aiHub.providersPage.modelAccess.title')).toBeTruthy();
+    expect(screen.getByText('aiHub.providersPage.modelAccess.status.available')).toBeTruthy();
+    // Credential matched by id shows its label and runtime status chip.
+    expect(screen.getByText('Main key')).toBeTruthy();
+    expect(screen.getByText('aiHub.credStatus.active')).toBeTruthy();
+    expect(screen.getByText(/modelAccess\.verifiedAt/)).toBeTruthy();
+    expect(screen.getByText(/modelAccess\.nextProbe/)).toBeTruthy();
+  });
+
+  it('shows the published-target chip inside the drill-down', async () => {
+    mockListCredentialModelAccess.mockResolvedValue([accessRow]);
+    renderPanel({
+      published: { 'up-1': { publicModelId: 'my-model', enabled: true } },
+    });
+
+    fireEvent.click(await screen.findByRole('button', { name: /modelAccess\.expandAria/ }));
+
+    expect(await screen.findByText(/modelAccess\.publishedTo.*my-model/)).toBeTruthy();
+  });
+
+  it('renders the empty state when no credential has probed the model', async () => {
+    mockListCredentialModelAccess.mockResolvedValue([]);
+    renderPanel();
+
+    fireEvent.click(await screen.findByRole('button', { name: /modelAccess\.expandAria/ }));
+
+    expect(await screen.findByText('aiHub.providersPage.modelAccess.empty')).toBeTruthy();
+  });
+
+  it('collapses the drill-down on a second chevron click', async () => {
+    mockListCredentialModelAccess.mockResolvedValue([accessRow]);
+    renderPanel();
+
+    const expander = await screen.findByRole('button', { name: /modelAccess\.expandAria/ });
+    fireEvent.click(expander);
+    expect(await screen.findByText('aiHub.providersPage.modelAccess.title')).toBeTruthy();
+
+    fireEvent.click(expander);
+    expect(screen.queryByText('aiHub.providersPage.modelAccess.title')).toBeNull();
   });
 });
