@@ -297,6 +297,11 @@ class ProbeWorker:
 
     _task: asyncio.Task[None] | None = None
     _interval_seconds: int = 300
+    _nudge_event: asyncio.Event | None = None
+    _last_pass_monotonic: float = 0.0
+    # Out-of-band passes are bounded: a routing miss may hint the loop, but a
+    # stream of misses must not turn into a probe storm.
+    _NUDGE_MIN_INTERVAL_SECONDS = 60.0
 
     # ── Lifecycle ────────────────────────────────────────────────────────────
 
@@ -311,6 +316,26 @@ class ProbeWorker:
         _PROBE_WORKER_STARTED_AT = _utcnow()
         cls._task = asyncio.create_task(cls._loop())
         logger.info("ProbeWorker started — interval=%ds", interval_seconds)
+
+    @classmethod
+    def request_pass(cls) -> None:
+        """Ask the loop for an out-of-band probe pass (routing-miss hint).
+
+        Cheap and idempotent: merely sets the nudge event the loop waits on.
+        A caller must not assume the pass probes any specific pair — the hint
+        only pulls the normal recovery machinery forward.  Bounded by
+        ``_NUDGE_MIN_INTERVAL_SECONDS`` so sustained misses cannot spin the
+        loop back-to-back.
+        """
+        if cls._task is None or cls._nudge_event is None:
+            return
+        if (
+            cls._last_pass_monotonic
+            and time.monotonic() - cls._last_pass_monotonic
+            < cls._NUDGE_MIN_INTERVAL_SECONDS
+        ):
+            return
+        cls._nudge_event.set()
 
     @classmethod
     async def stop(cls) -> None:
@@ -336,11 +361,21 @@ class ProbeWorker:
 
     @classmethod
     async def _loop(cls) -> None:
+        cls._nudge_event = asyncio.Event()
         await cls._warmup()
         while True:
             try:
-                await asyncio.sleep(cls._interval_seconds)
+                try:
+                    await asyncio.wait_for(
+                        cls._nudge_event.wait(),
+                        timeout=cls._interval_seconds,
+                    )
+                    cls._nudge_event.clear()
+                    logger.info("ProbeWorker: out-of-band pass requested")
+                except TimeoutError:
+                    pass
                 await cls._probe_all()
+                cls._last_pass_monotonic = time.monotonic()
             except asyncio.CancelledError:
                 raise
             except Exception:
