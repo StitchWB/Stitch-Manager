@@ -1,5 +1,5 @@
-import { Fragment, useEffect } from 'react';
-import { ArrowRight, Layers3, RefreshCw } from 'lucide-react';
+import { useEffect } from 'react';
+import { Layers3, RefreshCw } from 'lucide-react';
 
 import { Badge, Button, EmptyState, GlassCard, SkeletonLoader } from '@/components/ui';
 import type { BadgeProps } from '@/components/ui';
@@ -81,7 +81,7 @@ function StepCard({ step, locale }: { step: RoleChainStepStatus; locale: string 
     <div
       data-testid={`role-chain-step-${step.ordinal}`}
       className={cn(
-        'min-w-[230px] max-w-[270px] flex-1 rounded-lg border bg-slate-950/35 p-3 transition-colors',
+        'min-w-0 rounded-lg border bg-slate-950/35 p-3 transition-colors',
         step.state === 'active'
           ? 'border-emerald-400/25 shadow-[0_0_18px_rgba(16,185,129,0.08)]'
           : step.state === 'demoted'
@@ -312,16 +312,16 @@ export function RoleChainBoard() {
                 </div>
               </div>
 
-              <div className="flex items-stretch gap-2 overflow-x-auto pb-1">
-                {role.steps.map((step, index) => (
-                  <Fragment key={step.entryId ?? `${role.id}-${step.ordinal}-${step.upstreamModelKey}`}>
-                    <StepCard step={step} locale={locale} />
-                    {index < role.steps.length - 1 ? (
-                      <div className="flex shrink-0 items-center text-slate-600">
-                        <ArrowRight size={16} />
-                      </div>
-                    ) : null}
-                  </Fragment>
+              {/* Wrapping grid instead of a horizontal scroller: the chain
+                  order is already explicit via the ordinal badge, so arrows
+                  are dropped rather than rendered mid-wrap. */}
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] items-stretch gap-2">
+                {role.steps.map(step => (
+                  <StepCard
+                    key={step.entryId ?? `${role.id}-${step.ordinal}-${step.upstreamModelKey}`}
+                    step={step}
+                    locale={locale}
+                  />
                 ))}
               </div>
             </section>
