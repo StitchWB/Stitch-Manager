@@ -161,8 +161,8 @@ async def preview_legacy_credentials(session: AsyncSession) -> dict[str, int]:
         api_key_count += sum(1 for k in await svc.get_keys(provider) if k.get("apiKey"))
 
     custom_provider_count = 0
-    for provider in await get_custom_providers(session):
-        keys = await svc.get_keys_by_db_key(custom_provider_db_key(provider.id))
+    for custom_provider in await get_custom_providers(session):
+        keys = await svc.get_keys_by_db_key(custom_provider_db_key(custom_provider.id))
         if any(k.get("apiKey") for k in keys):
             custom_provider_count += 1
 
