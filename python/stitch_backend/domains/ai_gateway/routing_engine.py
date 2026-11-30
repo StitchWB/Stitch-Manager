@@ -40,6 +40,7 @@ from stitch_backend.domains.ai_gateway import (
     circuit_breaker,
     credential_state,
     model_latency,
+    model_liveness,
 )
 from stitch_backend.domains.ai_gateway.adapters.base import (
     ClassifiedError,
@@ -153,6 +154,8 @@ class RoutingResult:
     """Control-plane lifecycle of the materialized route target, for observability."""
     sticky_hit: bool = False
     """Whether this candidate belongs to the upstream bucket hit by session affinity."""
+    upstream_demoted: bool = False
+    """Live-traffic liveness tracker demoted this upstream bucket (observability)."""
 
 
 class RoutingError(Exception):
@@ -284,10 +287,18 @@ def _order_candidates(
     that share a tier and never overrides the user's choice.  Only the
     priority+LRU policy is implemented today (round-robin/random are out of
     scope); every strategy maps to it.
+
+    The single signal allowed to cross priority tiers is model-liveness
+    demotion: an upstream the live path just pronounced dead loses to any
+    live upstream regardless of tier — that IS the substitution the catalog
+    exists for.  Demotion is never an exclusion; a fully-dead candidate set
+    still returns in priority order as last resort.
     """
+    liveness = model_liveness.model_liveness_tracker
     return sorted(
         candidates,
         key=lambda pair: (
+            liveness.is_demoted(pair[1].id),
             pair[0].priority,
             -_score(
                 pair[0].weight,
@@ -356,7 +367,7 @@ def _reorder_cached(
     # only.  ``sorted`` is stable, so equal-priority/equal-band buckets retain
     # the existing priority+score order and different priorities can never
     # cross even when a lower-priority upstream is faster.
-    def _bucket_order_key(upstream_id: str) -> tuple[int, int]:
+    def _bucket_order_key(upstream_id: str) -> tuple[bool, int, int]:
         bucket = buckets[upstream_id]
         priority = min(result.route_target_priority for result in bucket)
         bands = [
@@ -369,16 +380,31 @@ def _reorder_cached(
         # A bucket is as fast as its best usable credential.  Unknown pairs
         # are band zero (neutral), so an unknown credential beside a slow one
         # keeps the bucket neutral instead of inheriting a penalty.
-        return priority, min(bands, default=0)
+        #
+        # Liveness demotion leads the key: a model the live path pronounced
+        # dead sorts below every live bucket, including lower-priority ones —
+        # the only signal allowed to cross the user's priority boundary.
+        return (
+            model_liveness.model_liveness_tracker.is_demoted(upstream_id),
+            priority,
+            min(bands, default=0),
+        )
 
     order = sorted(order, key=_bucket_order_key)
 
     affinity_upstream = affinity[2] if affinity is not None else None
-    if affinity_upstream in buckets and order[0] != affinity_upstream:
+    # Sticky affinity may cross priority but not death: a demoted bucket is
+    # never hoisted above live ones.
+    if (
+        affinity_upstream in buckets
+        and order[0] != affinity_upstream
+        and not model_liveness.model_liveness_tracker.is_demoted(affinity_upstream)
+    ):
         order.remove(affinity_upstream)
         order.insert(0, affinity_upstream)
 
     ordered: list[RoutingResult] = []
+    demoted = model_liveness.model_liveness_tracker.demoted_set(order)
     for key in order:
         bucket = buckets[key]
         endpoint_id = bucket[0].endpoint.id
@@ -393,8 +419,11 @@ def _reorder_cached(
             ),
         )
         sticky_hit = affinity_upstream == key
+        bucket_demoted = key in demoted
         ordered.extend(
-            replace(result, sticky_hit=sticky_hit) if result.sticky_hit != sticky_hit else result
+            replace(result, sticky_hit=sticky_hit, upstream_demoted=bucket_demoted)
+            if result.sticky_hit != sticky_hit or result.upstream_demoted != bucket_demoted
+            else result
             for result in balanced
         )
     return ordered
@@ -910,6 +939,20 @@ class RoutingEngine:
         )
         if error is not None and model_specific:
             if upstream_model_id is not None:
+                upstream_transient = (
+                    isinstance(http_status, int)
+                    and not isinstance(http_status, bool)
+                    and 500 <= http_status < 600
+                )
+                # Model-level liveness: a hard model-gone verdict demotes the
+                # upstream for everyone (note_dead); softer model-scoped
+                # failures accumulate; entitlement failures stay pair-scoped
+                # — one denied key says nothing about the model's other keys.
+                liveness = model_liveness.model_liveness_tracker
+                if error.category == "model_not_found" and not upstream_transient:
+                    liveness.note_dead(upstream_model_id)
+                elif error.category not in ("model_access_denied",):
+                    liveness.note_failure(upstream_model_id)
                 row = (await session.execute(select(CredentialModelAccess).where(
                     CredentialModelAccess.credential_id == credential_id,
                     CredentialModelAccess.upstream_model_id == upstream_model_id,
@@ -920,11 +963,6 @@ class RoutingEngine:
                     # says otherwise; inventory/transient model failures remain
                     # temporary.  ``token_model_not_allowed`` can arrive either
                     # as the normalized category or as the vendor error code.
-                    upstream_transient = (
-                        isinstance(http_status, int)
-                        and not isinstance(http_status, bool)
-                        and 500 <= http_status < 600
-                    )
                     denied = not upstream_transient and (
                         error.category == "model_access_denied"
                         or error.error_code in {"token_model_not_allowed", "provider_forbidden"}
@@ -970,6 +1008,11 @@ class RoutingEngine:
                 success=(error is None),
                 lease=probe_lease,
             )
+
+        # A positive live outcome on this upstream is resurrection evidence —
+        # clear its demotion regardless of which credential carried it.
+        if error is None and upstream_model_id is not None:
+            model_liveness.model_liveness_tracker.note_success(upstream_model_id)
 
         # Role-catalog health hook: re-evaluate role-managed targets after the
         # access-row writes above, in the same write session.  Only meaningful

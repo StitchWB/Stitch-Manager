@@ -28,6 +28,7 @@ from stitch_backend.domains.ai_gateway import (
     account_ledger,
     credential_state,
     model_latency,
+    model_liveness,
     routing_engine,
 )
 from stitch_backend.domains.ai_gateway.adapters.base import ClassifiedError
@@ -102,10 +103,12 @@ def _reset_in_memory_state():
     credential_state.metrics_store.reset()
     account_ledger.reset_affinity()
     model_latency.model_latency_tracker.reset()
+    model_liveness.model_liveness_tracker.reset()
     yield
     credential_state.metrics_store.reset()
     account_ledger.reset_affinity()
     model_latency.model_latency_tracker.reset()
+    model_liveness.model_liveness_tracker.reset()
 
 
 async def _seed_route(
@@ -638,3 +641,172 @@ def test_upstream_error_frame_error_shape_preserved():
     exc = UpstreamErrorFrameError(frame)
     assert exc.frame == frame
     assert json.loads(exc.frame[len("data:"):])["error"]["message"] == "x"
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Model-level liveness memory: a dying upstream must lose to lower-priority
+# live upstreams, never burn a paid attempt per credential, and never become
+# a hard exclusion (last-resort traffic still flows).
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+async def _seed_two_upstreams(db_session):
+    """One public model backed by two upstreams on one endpoint:
+    X at priority 1 (preferred), Y at priority 10 (fallback).  Both pairs
+    ``available`` on two credentials."""
+    import stitch_backend.domains.ai_gateway.adapters  # noqa: F401 - registration
+
+    endpoint = await ProviderEndpointService(db_session).create_endpoint(
+        name="Test",
+        adapter_type="openai_compatible",
+        base_url="https://api.test.com/v1",
+    )
+    cred_svc = CredentialService(db_session)
+    cred_a = await cred_svc.create_credential(endpoint.id, "key-a", "api_key", "sk-a")
+    cred_b = await cred_svc.create_credential(endpoint.id, "key-b", "api_key", "sk-b")
+    up_svc = UpstreamModelService(db_session)
+    upstream_x = await up_svc.upsert_model(endpoint.id, "x-1", capabilities={})
+    upstream_y = await up_svc.upsert_model(endpoint.id, "y-1", capabilities={})
+    access = CredentialModelAccessService(db_session)
+    for cred in (cred_a, cred_b):
+        for upstream in (upstream_x, upstream_y):
+            await access.upsert_access(cred.id, upstream.id, status="available")
+    pub = await PublicModelService(db_session).create_public_model(
+        "vision-best", display_name="vision-best",
+    )
+    target_svc = RouteTargetService(db_session)
+    await target_svc.create_target(pub.id, upstream_x.id, priority=1)
+    await target_svc.create_target(pub.id, upstream_y.id, priority=10)
+    await db_session.commit()
+    return endpoint, (cred_a, cred_b), upstream_x, upstream_y, pub
+
+
+async def _route_upstream_order(db_session) -> list[str]:
+    results = await RoutingEngine().route(
+        db_session,
+        routing_engine.GatewayRequest(
+            model="vision-best",
+            messages=[{"role": "user", "content": "hi"}],
+        ),
+    )
+    return [r.upstream_model.id for r in results]
+
+
+async def test_model_not_found_demotes_upstream_across_priority(db_session):
+    """A hard model-gone verdict is model-level evidence: the dead upstream
+    must sort below lower-priority live upstreams instead of being paid a
+    failed attempt per credential."""
+    endpoint, (cred_a, _cred_b), upstream_x, upstream_y, _pub = (
+        await _seed_two_upstreams(db_session)
+    )
+
+    assert (await _route_upstream_order(db_session))[0] == upstream_x.id
+
+    engine = RoutingEngine()
+    await engine.record_result(
+        db_session,
+        cred_a.id,
+        endpoint.id,
+        error=ClassifiedError(
+            category="model_not_found", is_model_specific=True,
+        ),
+        http_status=404,
+        upstream_model_id=upstream_x.id,
+    )
+    await db_session.commit()
+
+    order = await _route_upstream_order(db_session)
+    assert order[0] == upstream_y.id
+    assert upstream_x.id in order  # demoted, not excluded
+
+
+async def test_model_demotion_is_soft_not_exclusion(db_session):
+    """When the demoted upstream is the only one, traffic still flows — death
+    memory reorders, it never blackholes a public model."""
+    endpoint, cred, upstream, _pub, _target = await _seed_route(db_session)
+    import stitch_backend.domains.ai_gateway.adapters  # noqa: F401
+
+    model_liveness.model_liveness_tracker.note_dead(upstream.id)
+
+    results = await RoutingEngine().route(
+        db_session,
+        routing_engine.GatewayRequest(
+            model="vision-best",
+            messages=[{"role": "user", "content": "hi"}],
+        ),
+    )
+    assert [r.upstream_model.id for r in results] == [upstream.id]
+
+
+async def test_success_clears_model_demotion(db_session):
+    """Positive live evidence on the upstream lifts the demotion — the
+    tracker is memory, not a sentence."""
+    endpoint, (cred_a, _cred_b), upstream_x, upstream_y, _pub = (
+        await _seed_two_upstreams(db_session)
+    )
+    engine = RoutingEngine()
+    dead = ClassifiedError(category="model_not_found", is_model_specific=True)
+    await engine.record_result(
+        db_session, cred_a.id, endpoint.id,
+        error=dead, http_status=404, upstream_model_id=upstream_x.id,
+    )
+    assert (await _route_upstream_order(db_session))[0] == upstream_y.id
+
+    await engine.record_result(
+        db_session, cred_a.id, endpoint.id,
+        error=None, http_status=None, upstream_model_id=upstream_x.id,
+    )
+    assert (await _route_upstream_order(db_session))[0] == upstream_x.id
+
+
+async def test_entitlement_failure_does_not_demote_upstream(db_session):
+    """``model_access_denied`` is per-(credential, model) evidence — one
+    denied key must not demote the model for keys that may still serve it."""
+    endpoint, (cred_a, _cred_b), upstream_x, _upstream_y, _pub = (
+        await _seed_two_upstreams(db_session)
+    )
+    engine = RoutingEngine()
+    await engine.record_result(
+        db_session, cred_a.id, endpoint.id,
+        error=ClassifiedError(
+            category="model_access_denied",
+            is_model_specific=True,
+            error_code="token_model_not_allowed",
+        ),
+        http_status=403,
+        upstream_model_id=upstream_x.id,
+    )
+    await db_session.commit()
+
+    assert not model_liveness.model_liveness_tracker.is_demoted(upstream_x.id)
+    # cred_b still serves X: the bucket stays first by priority.
+    assert (await _route_upstream_order(db_session))[0] == upstream_x.id
+
+
+def test_model_liveness_tracker_ttl_and_threshold():
+    tracker = model_liveness.ModelLivenessTracker()
+
+    tracker.note_failure("m1", now=1000.0)
+    assert not tracker.is_demoted("m1", now=1000.0)
+    tracker.note_failure("m1", now=1001.0)
+    assert tracker.is_demoted("m1", now=1001.0)
+
+    tracker.note_dead("m2", now=1000.0)
+    assert tracker.is_demoted("m2", now=1000.0)
+    ttl = model_liveness._DEMOTE_TTL_SECONDS
+    assert tracker.is_demoted("m2", now=1000.0 + ttl - 1)
+    assert not tracker.is_demoted("m2", now=1000.0 + ttl + 1)
+
+    tracker.note_dead("m3", now=1000.0)
+    tracker.note_success("m3", now=1001.0)
+    assert not tracker.is_demoted("m3", now=1001.0)
+
+
+def test_model_liveness_failure_window_expires():
+    """Failures outside the demotion window must not count — sparse noise
+    must not pin a model down forever."""
+    tracker = model_liveness.ModelLivenessTracker()
+    window = model_liveness._DEMOTE_WINDOW_SECONDS
+    tracker.note_failure("m1", now=1000.0)
+    tracker.note_failure("m1", now=1000.0 + window + 1)
+    assert not tracker.is_demoted("m1", now=1000.0 + window + 1)
