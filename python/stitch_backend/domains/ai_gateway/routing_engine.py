@@ -882,6 +882,16 @@ class RoutingEngine:
                     f"(groups: {', '.join(sorted(over_quota))})",
                     groups=sorted(over_quota),
                 )
+            # A live miss is recovery evidence: pull the periodic probe pass
+            # forward instead of parking requests until the next interval.
+            # Bounded inside request_pass — a stream of misses cannot spin
+            # the loop, and a configuration-level miss costs one event set.
+            try:
+                from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
+
+                ProbeWorker.request_pass()
+            except Exception:
+                pass
             raise RoutingError(f"No eligible credentials found for {request.model!r}")
 
         # Half-open probe resolutions are intentionally not cached: the lease

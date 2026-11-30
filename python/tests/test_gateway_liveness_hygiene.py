@@ -810,3 +810,57 @@ def test_model_liveness_failure_window_expires():
     tracker.note_failure("m1", now=1000.0)
     tracker.note_failure("m1", now=1000.0 + window + 1)
     assert not tracker.is_demoted("m1", now=1000.0 + window + 1)
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Routing miss nudges the probe loop — recovery is not parked on the
+# periodic interval while requests keep failing.
+# ═══════════════════════════════════════════════════════════════════════════
+
+
+async def test_routing_miss_nudges_probe_worker(db_session, monkeypatch):
+    endpoint, cred, upstream, _pub, _target = await _seed_route(db_session)
+    access = (
+        await CredentialModelAccessService(db_session).list_access(cred.id, upstream.id)
+    )[0]
+    access.status = "denied"
+    await db_session.commit()
+
+    from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
+
+    calls = []
+    monkeypatch.setattr(
+        ProbeWorker, "request_pass", classmethod(lambda cls: calls.append(1)),
+    )
+    with pytest.raises(routing_engine.RoutingError):
+        await RoutingEngine().route(
+            db_session,
+            routing_engine.GatewayRequest(
+                model="vision-best",
+                messages=[{"role": "user", "content": "hi"}],
+            ),
+        )
+    assert calls == [1]
+
+
+def test_probe_worker_nudge_is_rate_limited(monkeypatch):
+    """Sustained misses must not spin the loop back-to-back — the nudge is
+    bounded by the min-interval guard."""
+    import asyncio
+    import time
+
+    from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
+
+    event = asyncio.Event()
+    monkeypatch.setattr(ProbeWorker, "_task", object())
+    monkeypatch.setattr(ProbeWorker, "_nudge_event", event)
+    monkeypatch.setattr(ProbeWorker, "_last_pass_monotonic", 0.0)
+    ProbeWorker.request_pass()
+    assert event.is_set()
+
+    event.clear()
+    monkeypatch.setattr(
+        ProbeWorker, "_last_pass_monotonic", time.monotonic(),
+    )
+    ProbeWorker.request_pass()
+    assert not event.is_set()
