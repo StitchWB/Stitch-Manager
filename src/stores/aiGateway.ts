@@ -3,7 +3,6 @@ import type {
   ProviderEndpoint,
   Credential,
   UpstreamModel,
-  CredentialModelAccess,
   PublicModel,
   RouteTarget,
   AiGatewayRoutingStatus,
@@ -18,7 +17,6 @@ interface AiGatewayState {
   endpoints: ProviderEndpoint[];
   credentials: Credential[];
   upstreamModels: UpstreamModel[];
-  credentialModelAccess: CredentialModelAccess[];
   publicModels: PublicModel[];
   routeTargets: RouteTarget[];
   routingStatus: AiGatewayRoutingStatus | null;
@@ -28,7 +26,6 @@ interface AiGatewayState {
     endpoints: boolean;
     credentials: boolean;
     upstreamModels: boolean;
-    credentialModelAccess: boolean;
     publicModels: boolean;
     routeTargets: boolean;
     routingStatus: boolean;
@@ -39,7 +36,6 @@ interface AiGatewayState {
     endpoints: string | null;
     credentials: string | null;
     upstreamModels: string | null;
-    credentialModelAccess: string | null;
     publicModels: string | null;
     routeTargets: string | null;
     routingStatus: string | null;
@@ -49,7 +45,6 @@ interface AiGatewayState {
   fetchEndpoints: () => Promise<void>;
   fetchCredentials: (endpointId?: string) => Promise<void>;
   fetchUpstreamModels: (endpointId?: string) => Promise<void>;
-  fetchCredentialModelAccess: (credentialId?: string, modelId?: string) => Promise<void>;
   fetchPublicModels: () => Promise<void>;
   fetchRouteTargets: (publicModelId: string) => Promise<void>;
   fetchRoutingStatus: () => Promise<void>;
@@ -68,8 +63,6 @@ interface AiGatewayState {
   updateUpstreamModel: (params: Parameters<typeof api.updateUpstreamModel>[0]) => Promise<UpstreamModel | null>;
   deleteUpstreamModel: (id: string) => Promise<void>;
 
-  upsertCredentialModelAccess: (params: Parameters<typeof api.upsertCredentialModelAccess>[0]) => Promise<CredentialModelAccess>;
-  deleteCredentialModelAccess: (id: number) => Promise<void>;
 
   createPublicModel: (params: Parameters<typeof api.createPublicModel>[0]) => Promise<PublicModel>;
   updatePublicModel: (params: Parameters<typeof api.updatePublicModel>[0]) => Promise<PublicModel | null>;
@@ -81,14 +74,17 @@ interface AiGatewayState {
   updateRouteTarget: (params: Parameters<typeof api.updateRouteTarget>[0]) => Promise<RouteTarget | null>;
   deleteRouteTarget: (id: number) => Promise<void>;
 
+  upsertRoleChainEntry: (params: Parameters<typeof api.upsertRoleChainEntry>[0]) => Promise<void>;
+  disableRoleChainEntry: (id: string) => Promise<void>;
+  resetRoleChainEntry: (id: string) => Promise<void>;
+
   migrateLegacyData: () => Promise<{ endpoints_created: number; credentials_created: number }>;
 }
 
-export const useAiGatewayStore = create<AiGatewayState>((set) => ({
+export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
   endpoints: [],
   credentials: [],
   upstreamModels: [],
-  credentialModelAccess: [],
   publicModels: [],
   routeTargets: [],
   routingStatus: null,
@@ -97,7 +93,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set) => ({
     endpoints: false,
     credentials: false,
     upstreamModels: false,
-    credentialModelAccess: false,
     publicModels: false,
     routeTargets: false,
     routingStatus: false,
@@ -107,7 +102,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set) => ({
     endpoints: null,
     credentials: null,
     upstreamModels: null,
-    credentialModelAccess: null,
     publicModels: null,
     routeTargets: null,
     routingStatus: null,
@@ -150,18 +144,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set) => ({
       set(s => ({ errors: { ...s.errors, upstreamModels: e instanceof Error ? e.message : String(e) } }));
     } finally {
       set(s => ({ loading: { ...s.loading, upstreamModels: false } }));
-    }
-  },
-
-  fetchCredentialModelAccess: async (credentialId?: string, modelId?: string) => {
-    set(s => ({ loading: { ...s.loading, credentialModelAccess: true }, errors: { ...s.errors, credentialModelAccess: null } }));
-    try {
-      const credentialModelAccess = await api.listCredentialModelAccess({ credentialId, upstreamModelId: modelId });
-      set({ credentialModelAccess });
-    } catch (e) {
-      set(s => ({ errors: { ...s.errors, credentialModelAccess: e instanceof Error ? e.message : String(e) } }));
-    } finally {
-      set(s => ({ loading: { ...s.loading, credentialModelAccess: false } }));
     }
   },
 
@@ -280,22 +262,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set) => ({
     set(s => ({ upstreamModels: s.upstreamModels.filter(m => m.id !== id) }));
   },
 
-  upsertCredentialModelAccess: async (params) => {
-    const access = await api.upsertCredentialModelAccess(params);
-    set(s => ({
-      credentialModelAccess: [
-        ...s.credentialModelAccess.filter(a => !(a.credentialId === access.credentialId && a.upstreamModelId === access.upstreamModelId)),
-        access,
-      ],
-    }));
-    return access;
-  },
-
-  deleteCredentialModelAccess: async (id) => {
-    await api.deleteCredentialModelAccess(id);
-    set(s => ({ credentialModelAccess: s.credentialModelAccess.filter(a => a.id !== id) }));
-  },
-
   createPublicModel: async (params) => {
     const model = await api.createPublicModel(params);
     set(s => ({ publicModels: [...s.publicModels, model] }));
@@ -350,6 +316,21 @@ export const useAiGatewayStore = create<AiGatewayState>((set) => ({
   deleteRouteTarget: async (id) => {
     await api.deleteRouteTarget(id);
     set(s => ({ routeTargets: s.routeTargets.filter(t => t.id !== id) }));
+  },
+
+  upsertRoleChainEntry: async (params) => {
+    await api.upsertRoleChainEntry(params);
+    await get().fetchRoutingStatus();
+  },
+
+  disableRoleChainEntry: async (id) => {
+    await api.disableRoleChainEntry(id);
+    await get().fetchRoutingStatus();
+  },
+
+  resetRoleChainEntry: async (id) => {
+    await api.resetRoleChainEntryToDefault(id);
+    await get().fetchRoutingStatus();
   },
 
   migrateLegacyData: async () => {

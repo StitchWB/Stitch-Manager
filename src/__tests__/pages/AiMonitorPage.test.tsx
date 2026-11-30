@@ -31,11 +31,6 @@ jest.mock('../../lib/backend/modules/aiProxy', () => {
   };
 });
 
-jest.mock('../../components/ai-proxy/AccountModal', () => ({
-  __esModule: true,
-  default: () => null,
-}));
-
 jest.mock(
   '../../components/ai-proxy/QuotaDashboard',
   () => ({ QuotaDashboard: () => null }),

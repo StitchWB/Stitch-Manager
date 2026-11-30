@@ -888,6 +888,9 @@ export interface AiHubTranslations {
       never: string;
       manualOverride: string;
       managedByCatalog: string;
+      enable: string;
+      disable: string;
+      resetToDefault: string;
       missingEndpoint: string;
       missingUpstream: string;
       missingRoute: string;
