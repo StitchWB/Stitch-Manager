@@ -4,14 +4,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import Header from '../components/layout/Header';
 import { IdeConfigWizard } from '../components/ai-proxy/IdeConfigWizard';
-import { VellyConnectionCard } from '../components/ai-proxy/VellyConnectionCard';
 import { AiProxyControlsSection } from '../components/ai-proxy/sections/AiProxyControlsSection';
 import { UserProxyCard } from '../components/ai-proxy/UserProxyCard';
 import { RotationSettingsPanel } from '../components/ai-proxy/sections/RotationSettingsPanel';
 import { CompressionSection } from '../components/ai-proxy/sections/CompressionSection';
 import { HoloneSection } from '../components/ai-proxy/sections/HoloneSection';
 import { RoutingGraphBoard } from '../components/ai-proxy/sections/RoutingGraphBoard';
-import { MappingsEditor } from '../components/ai-proxy/sections/MappingsEditor';
 import { PublicModelsSection } from '../components/ai-gateway/PublicModelsSection';
 import { RoleChainBoard } from '../components/ai-gateway/RoleChainBoard';
 import { useAiProvidersController, maskKey } from './hooks/useAiProvidersController';
@@ -23,10 +21,11 @@ import { ButtonBase, PageHeader } from '@/components/ui';
 import { t } from '../lib/i18n';
 import { useAppStore } from '../stores/app';
 
-const ROUTING_TABS = ['board', 'mappings', 'models', 'traffic', 'proxy'] as const;
+const ROUTING_TABS = ['board', 'models', 'traffic', 'proxy'] as const;
 type RoutingTab = (typeof ROUTING_TABS)[number];
 
 const LEGACY_TAB_ALIASES: Record<string, RoutingTab> = {
+  mappings: 'models',
   rotation: 'traffic',
   compression: 'traffic',
   holone: 'traffic',
@@ -34,7 +33,6 @@ const LEGACY_TAB_ALIASES: Record<string, RoutingTab> = {
 
 const ROUTING_TAB_LABELS: Record<RoutingTab, string> = {
   board: 'aiHub.tabs.board',
-  mappings: 'aiHub.tabs.mappings',
   models: 'aiHub.tabs.models',
   traffic: 'aiHub.tabs.traffic',
   proxy: 'aiHub.tabs.proxy',
@@ -51,7 +49,6 @@ export default function AiRoutingPage() {
 
   const {
     accounts,
-    modelMappings,
     proxyStatus,
     proxySettings,
     proxyDraft,
@@ -66,10 +63,6 @@ export default function AiRoutingPage() {
     handleSaveProxySettings,
     handleResetProxyDraft,
     handleStartStopProxy,
-    upsertMapping,
-    addMapping,
-    removeMapping,
-    handleSaveMappings,
   } = controller;
 
   const handleCopy = useAiHubCopy();
@@ -157,7 +150,6 @@ export default function AiRoutingPage() {
             {routingTab === 'board' && (
               <RoutingGraphBoard
                 accounts={accounts}
-                mappings={modelMappings}
                 proxyStatus={proxyStatus}
                 proxySettings={proxySettings}
                 baseUrl={baseUrl}
@@ -172,22 +164,11 @@ export default function AiRoutingPage() {
                 compressionEnabled={boardStatus.compressionEnabled}
                 onOpenHolone={() => openRoutingTab('traffic')}
                 onOpenProviders={() => navigate('/ai/providers')}
-                onOpenMappings={() => openRoutingTab('mappings')}
+                onOpenModels={() => openRoutingTab('models')}
                 onOpenRotation={() => openRoutingTab('traffic')}
                 onOpenProxy={() => openRoutingTab('proxy')}
                 onOpenCompression={() => openRoutingTab('traffic')}
                 onStartStopProxy={handleStartStopProxy}
-              />
-            )}
-            {routingTab === 'board' && <VellyConnectionCard />}
-
-            {routingTab === 'mappings' && (
-              <MappingsEditor
-                modelMappings={modelMappings}
-                onAddMapping={addMapping}
-                onUpsertMapping={upsertMapping}
-                onRemoveMapping={removeMapping}
-                onSaveMappings={handleSaveMappings}
               />
             )}
 

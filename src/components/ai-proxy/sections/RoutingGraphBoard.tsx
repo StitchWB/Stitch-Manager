@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { Server, Route, Power, Shield, CheckCircle2, Minimize2 } from 'lucide-react';
 import { Button, GlassCard, ProviderLogo, StatusBadge } from '@/components/ui';
-import type { ProviderModelMapping } from '@/lib/backend/modules/aiProxy';
 import type { AiProxyAccount, ProxySettings, ProxyStatus } from '@/types/generated';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/stores/app';
@@ -186,14 +185,13 @@ function VConnector({ active, fromColor, toColor }: { active: boolean; fromColor
 
 interface RoutingGraphBoardProps {
   accounts: AiProxyAccount[];
-  mappings: ProviderModelMapping[];
   proxyStatus: ProxyStatus | null;
   proxySettings: ProxySettings | null;
   baseUrl: string;
   autoSwitchEnabled: boolean | null;
   proxyBusy: boolean;
   onOpenProviders: () => void;
-  onOpenMappings: () => void;
+  onOpenModels: () => void;
   onOpenRotation: () => void;
   onOpenProxy: () => void;
   onStartStopProxy: () => void;
@@ -225,7 +223,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
     ? {
         sources: 'Источники', avail: 'доступно', manage: 'Открыть',
         rules: 'Правила', rulesSubtitle: 'Приоритет · вес · LRU', failover: 'фейловер ×3', circuit: 'circuit breaker',
-        map: 'Маппинги', rot: 'Ротация',
+        map: 'Каталог', rot: 'Ротация',
         caveman: 'Caveman', comp: 'Компрессия', off2: 'Выкл', cfg: 'Настр.',
         proxy: 'Legacy proxy', run: 'Работает', stop: 'Остановлен', set: 'Настр.', start: 'Старт', stop2: 'Стоп',
         holone: 'Holone', block: 'Блок', mon: 'Монитор', dis: 'Выкл', rules2: 'правил', find: 'находок', sec: 'Безоп.',
@@ -234,7 +232,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
     : {
         sources: 'Sources', avail: 'avail', manage: 'Open',
         rules: 'Rules', rulesSubtitle: 'Priority · weight · LRU', failover: 'failover ×3', circuit: 'circuit breaker',
-        map: 'Mappings', rot: 'Rotation',
+        map: 'Catalog', rot: 'Rotation',
         caveman: 'Caveman', comp: 'Compress', off2: 'Off', cfg: 'Config',
         proxy: 'Legacy proxy', run: 'Running', stop: 'Stopped', set: 'Config', start: 'Start', stop2: 'Stop',
         holone: 'Holone', block: 'Block', mon: 'Monitor', dis: 'Off', rules2: 'rules', find: 'finds', sec: 'Security',
@@ -265,7 +263,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
       label: c.rules, subtitle: c.rulesSubtitle,
       detail: `${c.failover} · ${c.circuit}`,
       icon: <Route size={16} />, color: 'violet', active: running,
-      actionLabel: c.map, onAction: props.onOpenMappings,
+      actionLabel: c.map, onAction: props.onOpenModels,
       action2Label: c.rot, onAction2: props.onOpenRotation,
     },
     {

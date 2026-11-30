@@ -317,7 +317,6 @@ export const aiHub: AiHubTranslations = {
         loadAccountsFailed: "Не удалось загрузить аккаунты: {msg}",
         migrationFailed: "Миграция завершилась с ошибкой: {msg}",
         noScanResultsToImport: "Нет результатов сканирования для импорта",
-        saveMappingsFailed: "Не удалось сохранить сопоставления: {msg}",
         updateAccountFailed: "Не удалось обновить аккаунт: {msg}"
       },
       importValidation: {
@@ -335,7 +334,6 @@ export const aiHub: AiHubTranslations = {
         exportGenerated: "Экспорт сформирован",
         importedAccounts: "Импортировано аккаунтов: {count}",
         importedAccountsWithSkipped: "Импортировано: {imported}, пропущено дубликатов: {skipped}",
-        mappingsSaved: "Сопоставления моделей провайдеров сохранены",
         migrationCompleted: "Миграция завершена! Подробности смотрите в консоли.",
         migrationRunning: "Запуск миграции...",
         preparedImportFromScan: "Подготовлен JSON для импорта из скана (проверьте и импортируйте)",
@@ -849,7 +847,6 @@ holone: {
     tabs: {
       board: "Маршрутизация",
       compression: "Сжатие",
-      mappings: "Маппинги",
       models: "Модели",
       proxy: "Legacy proxy",
       rotation: "Ротация",

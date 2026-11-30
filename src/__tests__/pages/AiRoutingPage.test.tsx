@@ -144,27 +144,6 @@ describe('AiRoutingPage', () => {
       modelId: null,
       message: 'ok',
     } as any);
-    proxy.setProviderModelMappings.mockResolvedValue(undefined as any);
-  });
-
-  it('saves model mappings on the routing mappings tab', async () => {
-    const user = userEvent.setup();
-
-    render(
-      <MemoryRouter initialEntries={['/ai/routing?tab=mappings']}>
-        <Routes>
-          <Route path="/ai/routing" element={<AiRoutingPage />} />
-        </Routes>
-      </MemoryRouter>
-    );
-
-    // MappingsEditor renders when there are mappings; wait for save button.
-    const saveButton = await screen.findByRole('button', { name: 'Save' });
-    await user.click(saveButton);
-
-    await waitFor(() => {
-      expect(proxy.setProviderModelMappings).toHaveBeenCalled();
-    });
   });
 
   it('shows the routing board by default on the routing page', async () => {
