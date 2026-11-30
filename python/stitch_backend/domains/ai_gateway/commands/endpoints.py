@@ -17,6 +17,9 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _owner_uid_for_create,
 )
 from stitch_backend.domains.ai_gateway.models import ProviderEndpoint, _utcnow
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     ProviderEndpointCreateRequest,
     ProviderEndpointIdRequest,
@@ -76,6 +79,7 @@ async def cmd_create_provider_endpoint(db: AsyncSession, params: dict) -> Any:
         owner_id=owner_id,
     )
     await _reconcile_role_catalog_best_effort(db, endpoint)
+    invalidate_resolve_caches()
     return ProviderEndpointResponse.from_orm_model(endpoint)
 
 
@@ -133,6 +137,10 @@ async def cmd_update_provider_endpoint(db: AsyncSession, params: dict) -> Any:
     await _reconcile_role_catalog_best_effort(db, endpoint)
     if "enabled" in updates:
         await event_bus.emit("endpoint.models_changed", {"endpoint_ids": [endpoint.id]})
+    # Any field edit (base_url, adapter_type, headers) changes where a cached
+    # resolution would still send traffic — invalidate unconditionally, not
+    # just on enable/disable.
+    invalidate_resolve_caches()
     return ProviderEndpointResponse.from_orm_model(endpoint)
 
 
@@ -158,4 +166,6 @@ async def cmd_delete_provider_endpoint(params: dict) -> dict:
         return True
 
     deleted = await run_in_session(_op)
+    if deleted:
+        invalidate_resolve_caches()
     return {"success": deleted}

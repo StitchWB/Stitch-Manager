@@ -71,7 +71,7 @@ jobs:
         run: python scripts/check_zone_boundary.py
 
       - name: Mechanical gate regression tests
-        run: python -m pytest tests/test_check_zone_coverage.py tests/test_python_spawn_defaults.py -q
+        run: python -m pytest tests/test_check_zone_coverage.py tests/test_python_spawn_defaults.py tests/test_gateway_liveness_hygiene.py -q
 
       - name: Ruff check
         run: ruff check .

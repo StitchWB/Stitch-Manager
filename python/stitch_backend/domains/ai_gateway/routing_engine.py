@@ -1001,8 +1001,13 @@ class RoutingEngine:
 
         Applies the same pool predicate as :meth:`route` — fixes the prior
         bug where ``owner_id=None`` saw ONLY NULL rows (per-user public
-        models were invisible).  Models whose route targets all sit on
-        disabled endpoints are excluded, matching :meth:`route`.
+        models were invisible).  A model is listed only when it has at least
+        one *routable* path: enabled route target -> enabled upstream model
+        -> enabled endpoint -> an ``available`` access row on an enabled,
+        pool-visible credential.  Transient credential state (runtime_status,
+        cooldowns) is deliberately not part of the listing check — the
+        catalog advertises configured capability, not this-minute health;
+        :meth:`route` still applies the full eligibility gates per request.
         """
         if pool is None:
             pool = PoolScope(owner_user_id=None)
@@ -1016,19 +1021,48 @@ class RoutingEngine:
             return []
 
         ids = [m.id for m in enabled_models]
-        rows = await session.execute(
-            select(RouteTarget.public_model_id, ProviderEndpoint.enabled)
-            .join(UpstreamModel, UpstreamModel.id == RouteTarget.upstream_model_id)
-            .join(ProviderEndpoint, ProviderEndpoint.id == UpstreamModel.provider_endpoint_id)
-            .where(RouteTarget.public_model_id.in_(ids)),
-        )
-        endpoint_enabled: dict[str, list[bool]] = {}
-        for public_model_id, enabled in rows.all():
-            endpoint_enabled.setdefault(public_model_id, []).append(bool(enabled))
-        return [
-            m for m in enabled_models
-            if m.id not in endpoint_enabled or any(endpoint_enabled[m.id])
-        ]
+        cgs_alias = aliased(CredentialGroupShare)
+        routable = (
+            await session.execute(
+                select(RouteTarget.public_model_id)
+                .join(
+                    UpstreamModel,
+                    UpstreamModel.id == RouteTarget.upstream_model_id,
+                )
+                .join(
+                    ProviderEndpoint,
+                    ProviderEndpoint.id == UpstreamModel.provider_endpoint_id,
+                )
+                .join(
+                    CredentialModelAccess,
+                    CredentialModelAccess.upstream_model_id == UpstreamModel.id,
+                )
+                .join(Credential, Credential.id == CredentialModelAccess.credential_id)
+                .outerjoin(
+                    cgs_alias,
+                    and_(
+                        cgs_alias.credential_id == Credential.id,
+                        *(
+                            [cgs_alias.group_id.in_(list(pool.group_ids))]
+                            if pool.group_ids
+                            else []
+                        ),
+                    ),
+                )
+                .where(
+                    RouteTarget.public_model_id.in_(ids),
+                    RouteTarget.enabled == True,  # noqa: E712
+                    UpstreamModel.enabled == True,  # noqa: E712
+                    ProviderEndpoint.enabled == True,  # noqa: E712
+                    CredentialModelAccess.status == "available",
+                    Credential.enabled == True,  # noqa: E712
+                    _pool_predicate_for_credentials(pool, Credential, cgs_alias),
+                )
+                .distinct()
+            )
+        ).scalars().all()
+        routable_ids = set(routable)
+        return [m for m in enabled_models if m.id in routable_ids]
 
 
 # ═══════════════════════════════════════════════════════════════════════════

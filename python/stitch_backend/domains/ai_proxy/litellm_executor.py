@@ -35,6 +35,7 @@ from stitch_backend.domains.ai_proxy.litellm_errors import is_managed_routing_er
 from stitch_backend.domains.ai_proxy.litellm_gateway import _earliest_recovery_seconds
 from stitch_backend.domains.ai_proxy.litellm_invoke_pipeline import (
     _classify_invoke_failure,
+    _http_status_from_exc,
     invoke_via_gateway,
     invoke_via_gateway_messages,
     invoke_via_gateway_responses,
@@ -47,7 +48,9 @@ from stitch_backend.domains.ai_proxy.litellm_public_models import (
 )
 from stitch_backend.domains.ai_proxy.litellm_streaming import (
     StreamStallError,
+    UpstreamErrorFrameError,
     _anthropic_frame_has_content,
+    _is_error_frame,
     _openai_frame_has_content,
     notify_stream_complete,
     prime_stream,
@@ -1381,6 +1384,14 @@ class LiteLLMExecutor:
                         line = await iterator.__anext__()
                 except StopAsyncIteration:
                     break
+                if _is_error_frame(line):
+                    # An in-band upstream error IS the failure: it must not be
+                    # forwarded to the client as data (where it reads as a
+                    # successful-but-truncated stream).  Before the first
+                    # frame it escapes unrecorded (the invoke pipeline
+                    # classifies and fails over); afterwards it is recorded
+                    # here and the stream aborts.
+                    raise UpstreamErrorFrameError(line)
                 started = True
                 yield line
         except Exception as exc:
@@ -1404,6 +1415,27 @@ class LiteLLMExecutor:
                     scope="key",
                     error_code="stream_stall",
                 )
+            elif isinstance(captured, UpstreamErrorFrameError):
+                # The frame body carries the upstream's real error
+                # (envelope codes, quota/auth/model signals) — classify from
+                # it so a mid-stream quota or auth death marks the right
+                # scope.  An unclassifiable frame is still model-level
+                # evidence, never a silent success.
+                classified = routing_result.adapter.classify_error(
+                    captured, response_body=captured.frame,
+                )
+                if getattr(classified, "category", "unknown") == "unknown":
+                    from stitch_backend.domains.ai_gateway.adapters.base import (
+                        ClassifiedError,
+                    )
+
+                    classified = ClassifiedError(
+                        category="server_error",
+                        is_endpoint_wide=False,
+                        is_model_specific=True,
+                        scope="key",
+                        error_code="upstream_error_frame",
+                    )
             else:
                 classified = routing_result.adapter.classify_error(captured)
             try:
@@ -1414,7 +1446,7 @@ class LiteLLMExecutor:
                         endpoint_id=routing_result.endpoint.id,
                         upstream_model_id=routing_result.upstream_model.id,
                         error=classified,
-                        http_status=None,
+                        http_status=_http_status_from_exc(captured),
                         probe_lease=getattr(routing_result, "probe_lease", None),
                     )
                 await run_in_session(_record)

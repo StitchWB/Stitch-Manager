@@ -123,6 +123,11 @@ async def migrate_legacy_credentials(session: AsyncSession) -> dict[str, Any]:
     await _migrate_api_keys(session, credential_service, counters)
     await _migrate_custom_providers(session, credential_service, counters)
 
+    from stitch_backend.domains.ai_gateway.routing_engine import (
+        invalidate_resolve_caches,
+    )
+
+    invalidate_resolve_caches()
     return counters
 
 

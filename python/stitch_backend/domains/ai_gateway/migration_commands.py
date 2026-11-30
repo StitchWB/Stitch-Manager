@@ -73,4 +73,10 @@ async def cmd_gateway_import_payload(params: dict) -> int:
     async def _op(session):
         return await import_payload(session, payload_str)
 
-    return await run_in_session(_op)
+    imported: int = await run_in_session(_op)
+    from stitch_backend.domains.ai_gateway.routing_engine import (
+        invalidate_resolve_caches,
+    )
+
+    invalidate_resolve_caches()
+    return imported

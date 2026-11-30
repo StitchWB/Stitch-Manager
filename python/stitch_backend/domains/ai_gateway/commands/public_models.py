@@ -16,6 +16,9 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _owner_uid_for_create,
 )
 from stitch_backend.domains.ai_gateway.models import PublicModel, _utcnow
+from stitch_backend.domains.ai_gateway.routing_engine import (
+    invalidate_resolve_caches,
+)
 from stitch_backend.domains.ai_gateway.schemas import (
     MergePublicModelsRequest,
     PublicModelCreateRequest,
@@ -47,6 +50,7 @@ async def cmd_create_public_model(db: AsyncSession, params: dict) -> Any:
         contract=req.contract,
         owner_id=owner_id,
     )
+    invalidate_resolve_caches()
     return PublicModelResponse.from_orm_model(model)
 
 
@@ -111,6 +115,7 @@ async def cmd_update_public_model(db: AsyncSession, params: dict) -> Any:
         model.updated_at = _utcnow()
     await db.flush()
     await db.refresh(model)
+    invalidate_resolve_caches()
     return PublicModelResponse.from_orm_model(model)
 
 
@@ -136,6 +141,8 @@ async def cmd_delete_public_model(params: dict) -> dict:
         return True
 
     deleted = await run_in_session(_op)
+    if deleted:
+        invalidate_resolve_caches()
     return {"success": deleted}
 
 
@@ -179,6 +186,7 @@ async def cmd_merge_public_models(db: AsyncSession, params: dict) -> Any:
     await db.delete(source)
     await db.flush()
     await db.refresh(target)
+    invalidate_resolve_caches()
     return PublicModelResponse.from_orm_model(target)
 
 
@@ -220,4 +228,5 @@ async def cmd_unmerge_route_target(db: AsyncSession, params: dict) -> Any:
         target.updated_at = _utcnow()
     await db.flush()
     await db.refresh(new_public)
+    invalidate_resolve_caches()
     return PublicModelResponse.from_orm_model(new_public)

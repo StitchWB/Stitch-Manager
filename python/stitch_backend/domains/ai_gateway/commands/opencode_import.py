@@ -79,5 +79,10 @@ async def cmd_import_opencode_providers(params: dict) -> dict:
         )
 
     report: dict = await run_in_session(_op)
+    from stitch_backend.domains.ai_gateway.routing_engine import (
+        invalidate_resolve_caches,
+    )
+
+    invalidate_resolve_caches()
     report["skipped"] = skipped
     return report

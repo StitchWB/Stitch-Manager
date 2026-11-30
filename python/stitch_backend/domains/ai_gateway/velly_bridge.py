@@ -147,6 +147,13 @@ async def sync_bundle(session, bundle: dict) -> int:
                 public.enabled = False
                 public.contract = {**(public.contract or {}), "auto_disabled": True}
     await session.flush()
+    # Mirror plugin_bridge: sync rewrites catalog rows, so drop stale
+    # resolutions before the next route().
+    from stitch_backend.domains.ai_gateway.routing_engine import (
+        invalidate_resolve_caches,
+    )
+
+    invalidate_resolve_caches()
     return count
 
 
