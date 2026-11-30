@@ -97,6 +97,7 @@ jest.mock('../../lib/backend/modules/aiGateway', () => ({
   listRouteTargetsForPublicModel: jest.fn(async () => []),
   listCredentialModelAccess: jest.fn(async () => []),
   migrateLegacyData: jest.fn(async () => ({ endpoints_created: 0, credentials_created: 0 })),
+  legacyMigrationSummary: jest.fn(async () => ({ ai_proxy_accounts: 0, api_keys: 0, custom_providers: 0, total: 0 })),
   importOpencodeProviders: jest.fn(async () => ({
     imported: [],
     skipped: [],

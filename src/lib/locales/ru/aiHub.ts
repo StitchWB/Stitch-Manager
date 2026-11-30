@@ -674,6 +674,8 @@ export const aiHub: AiHubTranslations = {
       enabled: "Включён",
       disabled: "Выключен",
       adapterLabel: "Протокол",
+      pluginBadge: "плагин",
+      pluginManagedHint: "Управляется плагином {plugin} — настройки меняются в самом плагине.",
       baseUrlLabel: "Адрес",
       addConnection: "Добавить подключение",
       refresh: "Обновить",

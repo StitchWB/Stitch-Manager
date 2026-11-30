@@ -3,7 +3,7 @@ import { Search, Server } from 'lucide-react';
 import { Badge, Button, ButtonBase, EmptyState, Input, ProviderLogo } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
-import { HEALTH_META } from './viewModel';
+import { HEALTH_META, pluginManagedId } from './viewModel';
 import type { ProviderRosterItem } from './viewModel';
 
 export interface ProviderRosterProps {
@@ -57,6 +57,7 @@ export function ProviderRoster(props: ProviderRosterProps): JSX.Element {
             : items.map(item => {
                 const selected = item.endpoint.id === selectedId;
                 const meta = HEALTH_META[item.health];
+                const pluginId = pluginManagedId(item.endpoint);
                 return (
                   <ButtonBase
                     key={item.endpoint.id}
@@ -81,6 +82,11 @@ export function ProviderRoster(props: ProviderRosterProps): JSX.Element {
                         {item.endpoint.name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1 font-mono text-[11px] text-slate-500">
+                        {pluginId && (
+                          <Badge size="sm" variant="indigo" className="shrink-0" title={pluginId}>
+                            {t('aiHub.providersPage.pluginBadge')}
+                          </Badge>
+                        )}
                         <Badge size="sm" variant="slate" className="shrink-0">
                           {item.credentialCount} {t('aiHub.providersPage.keysShort')}
                         </Badge>

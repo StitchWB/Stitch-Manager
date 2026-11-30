@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { toast } from 'sonner';
 import AiProvidersPage from '../../pages/AiProvidersPage';
 import * as aiGatewayModule from '../../lib/backend/modules/aiGateway';
-import * as customProvidersModule from '../../lib/backend/modules/customProviders';
 import { useAiGatewayStore } from '../../stores/aiGateway';
 import { useServicePlugins } from '@/hooks/useServicePlugins';
 
@@ -104,6 +103,12 @@ jest.mock('../../lib/backend/modules/aiGateway', () => ({
   listRouteTargetsForPublicModel: jest.fn(async () => []),
   listCredentialModelAccess: jest.fn(async () => []),
   migrateLegacyData: jest.fn(async () => ({ endpoints_created: 0, credentials_created: 0 })),
+  legacyMigrationSummary: jest.fn(async () => ({
+    ai_proxy_accounts: 0,
+    api_keys: 0,
+    custom_providers: 0,
+    total: 0,
+  })),
   importOpencodeProviders: jest.fn(async () => ({
     imported: [],
     skipped: [],
@@ -123,12 +128,7 @@ jest.mock('../../lib/backend/modules/aiGateway', () => ({
   proxyKeysRevoke: jest.fn(async () => ({ success: true })),
 }));
 
-jest.mock('../../lib/backend/modules/customProviders', () => ({
-  getCustomProviders: jest.fn(async () => []),
-}));
-
 const gw = aiGatewayModule as jest.Mocked<typeof aiGatewayModule>;
-const cp = customProvidersModule as jest.Mocked<typeof customProvidersModule>;
 
 const endpointOpenAi = {
   id: 'ep-openai',
@@ -182,7 +182,7 @@ describe('AiProvidersPage (unified master-detail)', () => {
     gw.listProviderEndpoints.mockResolvedValue([endpointOpenAi, endpointDeepSeek] as never);
     gw.listCredentials.mockResolvedValue([credentialActive] as never);
     gw.listUpstreamModels.mockResolvedValue([] as never);
-    cp.getCustomProviders.mockResolvedValue([] as never);
+    gw.legacyMigrationSummary.mockResolvedValue({ ai_proxy_accounts: 0, api_keys: 0, custom_providers: 0, total: 0 } as never);
   });
 
   it('renders the provider roster, the add action and the proxy strip', async () => {
@@ -475,7 +475,7 @@ describe('AiProvidersPage (unified master-detail)', () => {
   it('shows the legacy migration banner and empty roster when the gateway is empty', async () => {
     gw.listProviderEndpoints.mockResolvedValue([] as never);
     gw.listCredentials.mockResolvedValue([] as never);
-    cp.getCustomProviders.mockResolvedValue([{ id: 'legacy-1' }] as never);
+    gw.legacyMigrationSummary.mockResolvedValue({ ai_proxy_accounts: 0, api_keys: 0, custom_providers: 1, total: 1 } as never);
 
     renderPage();
 
@@ -486,7 +486,7 @@ describe('AiProvidersPage (unified master-detail)', () => {
   it('hides the migration banner on a fresh install with no legacy data', async () => {
     gw.listProviderEndpoints.mockResolvedValue([] as never);
     gw.listCredentials.mockResolvedValue([] as never);
-    cp.getCustomProviders.mockResolvedValue([] as never);
+    gw.legacyMigrationSummary.mockResolvedValue({ ai_proxy_accounts: 0, api_keys: 0, custom_providers: 0, total: 0 } as never);
 
     renderPage();
 

@@ -187,6 +187,13 @@ export function logoKeyFor(endpoint: ProviderEndpoint): string {
   return 'cloud';
 }
 
+export function pluginManagedId(endpoint: ProviderEndpoint): string | null {
+  const policy = endpoint.discoveryPolicy;
+  if (!policy || policy['mode'] !== 'plugin') return null;
+  const pluginId = policy['plugin_id'];
+  return typeof pluginId === 'string' && pluginId !== '' ? pluginId : 'plugin';
+}
+
 export interface ProviderRosterItem {
   endpoint: ProviderEndpoint;
   credentialCount: number;

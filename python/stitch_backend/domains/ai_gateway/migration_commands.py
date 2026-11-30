@@ -16,6 +16,19 @@ from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.migration import migrate_legacy_credentials
 
 
+@register_command("legacy_migration_summary", readonly=True, admin_only=True)
+async def cmd_legacy_migration_summary(params: dict) -> dict:
+    """Read-only preview: how many legacy credential rows would migrate."""
+    from stitch_backend.domains.ai_gateway.migration import (
+        preview_legacy_credentials,
+    )
+
+    async def _op(session):
+        return await preview_legacy_credentials(session)
+
+    return await run_in_session(_op)
+
+
 @register_command("migrate_ai_gateway_legacy_data", admin_only=True)
 async def cmd_migrate_ai_gateway_legacy_data(params: dict) -> dict:
     """Backfill ``ai_gateway_provider_endpoints`` / ``credentials`` /

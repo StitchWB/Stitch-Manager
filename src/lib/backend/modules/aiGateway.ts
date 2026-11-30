@@ -571,6 +571,17 @@ export async function resetRoleChainEntryToDefault(id: string): Promise<RoleChai
 // the wire format.
 // ═══════════════════════════════════════════════════════════════════════════
 
+export interface LegacyMigrationSummary {
+  ai_proxy_accounts: number;
+  api_keys: number;
+  custom_providers: number;
+  total: number;
+}
+
+export async function legacyMigrationSummary(): Promise<LegacyMigrationSummary> {
+  return safeInvoke('legacy_migration_summary', {}, { noCache: true });
+}
+
 export async function migrateLegacyData(): Promise<{
   endpoints_created: number;
   credentials_created: number;

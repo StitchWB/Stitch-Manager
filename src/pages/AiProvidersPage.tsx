@@ -10,13 +10,13 @@ import { useAiGatewayStore } from '@/stores/aiGateway';
 import {
   discoverModelsForEndpoint,
   importOpencodeProviders,
+  legacyMigrationSummary,
   listPublicModels,
   refreshEndpointQuota,
   testCredentialConnection,
 } from '@/lib/backend/modules/aiGateway';
 import type { CredentialProbeResult, UpstreamModel } from '@/lib/backend/modules/aiGateway';
 import { PublicModelForm } from '@/components/ai-gateway/PublicModelForm';
-import { getCustomProviders } from '@/lib/backend/modules/customProviders';
 import { useAiProvidersController } from './hooks/useAiProvidersController';
 import { useLocalChatToken } from '../hooks/useLocalChatToken';
 import { useAiHubCopy } from './hooks/useAiHubCopy';
@@ -119,9 +119,11 @@ export default function AiProvidersPage() {
     void fetchEndpoints();
     void fetchCredentials();
     void fetchUpstreamModels();
-    void loadPublished();
-    getCustomProviders()
-      .then(list => setLegacyCount(list.length))
+    queueMicrotask(() => {
+      void loadPublished();
+    });
+    legacyMigrationSummary()
+      .then(summary => setLegacyCount(summary.total))
       .catch(() => setLegacyCount(0));
   }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished]);
 
@@ -303,6 +305,7 @@ export default function AiProvidersPage() {
           );
         }
       } catch {
+        // Quota refresh is best-effort; the catalog refetch below still runs.
       }
       await Promise.all([
         fetchEndpoints(),
