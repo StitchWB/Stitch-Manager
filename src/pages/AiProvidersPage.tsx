@@ -11,11 +11,16 @@ import {
   discoverModelsForEndpoint,
   importOpencodeProviders,
   legacyMigrationSummary,
+  listCredentialModelAccess,
   listPublicModels,
   refreshEndpointQuota,
   testCredentialConnection,
 } from '@/lib/backend/modules/aiGateway';
-import type { CredentialProbeResult, UpstreamModel } from '@/lib/backend/modules/aiGateway';
+import type {
+  CredentialModelAccess,
+  CredentialProbeResult,
+  UpstreamModel,
+} from '@/lib/backend/modules/aiGateway';
 import { PublicModelForm } from '@/components/ai-gateway/PublicModelForm';
 import { useAiProvidersController } from './hooks/useAiProvidersController';
 import { useLocalChatToken } from '../hooks/useLocalChatToken';
@@ -95,6 +100,7 @@ export default function AiProvidersPage() {
   const [pasteMode, setPasteMode] = useState<'closed' | 'new' | 'scoped'>('closed');
   const [exposeModel, setExposeModel] = useState<UpstreamModel | null>(null);
   const [published, setPublished] = useState<Record<string, PublishedModelRef>>({});
+  const [modelAccess, setModelAccess] = useState<CredentialModelAccess[]>([]);
   const autoDiscovered = useRef<Set<string>>(new Set());
 
   const loadPublished = useCallback(async () => {
@@ -115,6 +121,14 @@ export default function AiProvidersPage() {
     }
   }, []);
 
+  const loadModelAccess = useCallback(async () => {
+    try {
+      setModelAccess(await listCredentialModelAccess());
+    } catch {
+      setModelAccess([]);
+    }
+  }, []);
+
   useEffect(() => {
     void fetchEndpoints();
     void fetchCredentials();
@@ -127,9 +141,18 @@ export default function AiProvidersPage() {
       .catch(() => setLegacyCount(0));
   }, [fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished]);
 
+  // Access rows are not in the store; the catalog events (models_changed /
+  // state_changed) rewrite credentials/upstreamModels, so keying this effect
+  // on those slices keeps the roster's model-access health in sync.
+  useEffect(() => {
+    queueMicrotask(() => {
+      void loadModelAccess();
+    });
+  }, [loadModelAccess, credentials, upstreamModels]);
+
   const rosterItems = useMemo(
-    () => endpoints.map(endpoint => buildRosterItem(endpoint, credentials, upstreamModels)),
-    [endpoints, credentials, upstreamModels]
+    () => endpoints.map(endpoint => buildRosterItem(endpoint, credentials, upstreamModels, modelAccess)),
+    [endpoints, credentials, upstreamModels, modelAccess]
   );
 
   const filteredItems = useMemo(() => {
@@ -312,6 +335,7 @@ export default function AiProvidersPage() {
         fetchCredentials(selectedEndpoint.id),
         fetchUpstreamModels(selectedEndpoint.id),
         loadPublished(),
+        loadModelAccess(),
       ]);
       toast.success(t('aiHub.providersPage.refreshDone'));
     } catch (error) {
@@ -319,7 +343,7 @@ export default function AiProvidersPage() {
     } finally {
       setRefreshingProvider(false);
     }
-  }, [selectedEndpoint, fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished]);
+  }, [selectedEndpoint, fetchEndpoints, fetchCredentials, fetchUpstreamModels, loadPublished, loadModelAccess]);
 
   const handleDeleteEndpoint = useCallback(async () => {
     if (!selectedEndpoint) return;

@@ -760,6 +760,22 @@ export const aiHub: AiHubTranslations = {
         alive: "alive",
         down: "down"
       },
+      modelAccess: {
+        title: "Key access",
+        expandAria: "Show key access for {model}",
+        empty: "No access rows yet — no key has probed this model.",
+        publishedTo: "published → {name}",
+        verifiedAt: "checked {at}",
+        nextProbe: "next probe {at}",
+        removedKey: "removed key",
+        status: {
+          available: "available",
+          unknown: "unknown",
+          temporarilyUnavailable: "temporarily unavailable",
+          denied: "denied",
+          unavailable: "gone from catalog"
+        }
+      },
       selectAllPage: "Select all on page",
       selectedOnPage: "Selected on page: {count}",
       enableToggleAria: "Enable model {model}",
