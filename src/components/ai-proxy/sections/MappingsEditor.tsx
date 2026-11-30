@@ -129,7 +129,12 @@ export function MappingsEditor({
                     {String(index + 1).padStart(2, '0')}
                   </div>
 
-                  <div className="grid min-w-0 flex-1 gap-3 xl:grid-cols-[minmax(220px,1fr)_28px_minmax(360px,1.35fr)] xl:items-start">
+                  {/* lg (not xl): the horizontal rule layout must engage at
+                      realistic content widths — sidebar + hub nav eat ~490px of
+                      viewport, so xl left this stacked with a dead right band
+                      on medium windows. Columns are fluid (minmax(0,*)) so they
+                      squeeze instead of overflowing. */}
+                  <div className="grid min-w-0 flex-1 gap-3 lg:grid-cols-[minmax(0,1fr)_28px_minmax(0,1.35fr)] lg:items-start">
                     <div className="min-w-0">
                       <Input
                         label={copy.requestPattern}
@@ -142,9 +147,9 @@ export function MappingsEditor({
                       />
                     </div>
 
-                    <div className="flex items-center justify-center pt-0 text-slate-600 xl:pt-7">
-                      <ArrowDown size={15} className="xl:hidden" aria-hidden="true" />
-                      <ArrowRight size={15} className="hidden xl:block" aria-hidden="true" />
+                    <div className="flex items-center justify-center pt-0 text-slate-600 lg:pt-7">
+                      <ArrowDown size={15} className="lg:hidden" aria-hidden="true" />
+                      <ArrowRight size={15} className="hidden lg:block" aria-hidden="true" />
                     </div>
 
                     <div className="min-w-0">
