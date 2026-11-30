@@ -672,6 +672,8 @@ export interface AiHubTranslations {
       enabled: string;
       disabled: string;
       adapterLabel: string;
+      pluginBadge: string;
+      pluginManagedHint: string;
       baseUrlLabel: string;
       addConnection: string;
       refresh: string;

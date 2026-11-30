@@ -131,7 +131,51 @@ async def migrate_legacy_credentials(session: AsyncSession) -> dict[str, Any]:
     return counters
 
 
+async def preview_legacy_credentials(session: AsyncSession) -> dict[str, int]:
+    """Count migratable rows in the three legacy sources — read-only.
+
+    Applies the same pre-filters the migrator uses (usable secret, non-empty
+    provider, enabled account) so the UI banner triggers on every source,
+    not only ``custom_providers_v1``.
+    """
+    from stitch_backend.domains.ai_proxy.service import AiProxyAccountStore
+    from stitch_backend.domains.api_keys.custom_providers import (
+        custom_provider_db_key,
+        get_custom_providers,
+    )
+    from stitch_backend.domains.api_keys.schemas import PROVIDER_DB_KEYS
+    from stitch_backend.domains.api_keys.service import ApiKeysService
+
+    accounts = await AiProxyAccountStore.get_accounts(session)
+    migratable_accounts = sum(
+        1
+        for account in accounts
+        if account.get("enabled", True)
+        and _pick_account_secret(account)[0]
+        and str(account.get("provider") or "").strip()
+    )
+
+    svc = ApiKeysService(session)
+    api_key_count = 0
+    for provider in PROVIDER_DB_KEYS:
+        api_key_count += sum(1 for k in await svc.get_keys(provider) if k.get("apiKey"))
+
+    custom_provider_count = 0
+    for custom_provider in await get_custom_providers(session):
+        keys = await svc.get_keys_by_db_key(custom_provider_db_key(custom_provider.id))
+        if any(k.get("apiKey") for k in keys):
+            custom_provider_count += 1
+
+    return {
+        "ai_proxy_accounts": migratable_accounts,
+        "api_keys": api_key_count,
+        "custom_providers": custom_provider_count,
+        "total": migratable_accounts + api_key_count + custom_provider_count,
+    }
+
+
 # ── Source 1: ai_proxy_accounts ─────────────────────────────────────────────
+
 
 async def _migrate_ai_proxy_accounts(
     session: AsyncSession,
@@ -200,6 +244,7 @@ def _pick_account_secret(account: dict[str, Any]) -> tuple[str | None, str]:
 
 # ── Source 2: ai_proxy_settings.*_api_keys ──────────────────────────────────
 
+
 async def _migrate_api_keys(
     session: AsyncSession,
     credential_service: CredentialService,
@@ -232,19 +277,20 @@ async def _migrate_api_keys(
             )
 
             await _create_credential_tracked(
-            session,
-            credential_service,
-            counters,
-            provider_endpoint_id=endpoint.id,
-            label=f"migrated from api_keys: {provider}",
-            auth_type="api_key",
-            secret=secret,
-        )
+                session,
+                credential_service,
+                counters,
+                provider_endpoint_id=endpoint.id,
+                label=f"migrated from api_keys: {provider}",
+                auth_type="api_key",
+                secret=secret,
+            )
 
     counters["sources_scanned"]["api_keys"] = scanned
 
 
 # ── Source 3: custom_providers_v1 ───────────────────────────────────────────
+
 
 async def _migrate_custom_providers(
     session: AsyncSession,
@@ -296,6 +342,7 @@ async def _migrate_custom_providers(
 
 
 # ── Shared helpers ───────────────────────────────────────────────────────────
+
 
 def _display_name_for(provider: str) -> str:
     """User-facing endpoint name for a built-in provider id."""
