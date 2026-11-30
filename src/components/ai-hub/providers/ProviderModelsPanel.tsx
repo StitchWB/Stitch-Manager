@@ -17,7 +17,7 @@ import type { ModelHealthRow, UpstreamModel } from '@/lib/backend/modules/aiGate
 import {
   listModelHealth,
   listUpstreamModelsPage,
-  probeEndpointModels,
+  refreshEndpointModels,
 } from '@/lib/backend/modules/aiGateway';
 import { useAiGatewayStore } from '@/stores/aiGateway';
 import {
@@ -456,7 +456,7 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
     setBatchBusy(true);
     setProbeProgress({ done: 0, total: selectedRows.length });
     try {
-      const result = await probeEndpointModels({
+      const result = await refreshEndpointModels({
         endpointId: targetEndpointId,
         models: selectedRows.map(model => model.upstreamModelId),
         maxTokens: 1,

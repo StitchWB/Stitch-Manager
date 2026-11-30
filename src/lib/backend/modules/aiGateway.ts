@@ -734,6 +734,17 @@ export async function probeEndpointModels(
   return safeInvoke('probe_endpoint_models', params, { noCache: true });
 }
 
+export interface RefreshEndpointModelsResult extends ProbeEndpointModelsResult {
+  persisted?: boolean;
+  statusChanges?: Array<{ model: string; from: string; to: string }>;
+}
+
+export async function refreshEndpointModels(
+  params: ProbeEndpointModelsRequest,
+): Promise<RefreshEndpointModelsResult> {
+  return safeInvoke('refresh_endpoint_models', params, { noCache: true });
+}
+
 export interface RefreshEndpointQuotaResult {
   checked: number;
   suspended: number;

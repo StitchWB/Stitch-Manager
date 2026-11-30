@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import { RoleChainBoard } from '@/components/ai-gateway/RoleChainBoard';
 import { getAiGatewayRoutingStatus } from '@/lib/backend/modules/aiGateway';
@@ -7,9 +7,17 @@ import { useAiGatewayStore } from '@/stores/aiGateway';
 
 jest.mock('@/lib/backend/modules/aiGateway', () => ({
   getAiGatewayRoutingStatus: jest.fn(),
+  upsertRoleChainEntry: jest.fn(),
+  disableRoleChainEntry: jest.fn(),
+  resetRoleChainEntryToDefault: jest.fn(),
 }));
 
 const mockedGetStatus = getAiGatewayRoutingStatus as jest.MockedFunction<typeof getAiGatewayRoutingStatus>;
+const mockedModule = jest.requireMock<{
+  upsertRoleChainEntry: jest.Mock;
+  disableRoleChainEntry: jest.Mock;
+  resetRoleChainEntryToDefault: jest.Mock;
+}>('@/lib/backend/modules/aiGateway');
 
 const statusFixture = {
   gateway: { running: true, baseUrl: 'http://127.0.0.1:25584/v1', port: 25584 },
@@ -131,6 +139,9 @@ describe('RoleChainBoard', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockedGetStatus.mockResolvedValue(statusFixture);
+    mockedModule.upsertRoleChainEntry.mockResolvedValue({});
+    mockedModule.disableRoleChainEntry.mockResolvedValue({});
+    mockedModule.resetRoleChainEntryToDefault.mockResolvedValue({});
     useAiGatewayStore.setState({
       routingStatus: statusFixture,
       loading: { ...useAiGatewayStore.getState().loading, routingStatus: false },
@@ -188,5 +199,84 @@ describe('RoleChainBoard', () => {
 
     const role = await screen.findByTestId('role-chain-role-rb/lead');
     expect(within(role).queryByTestId('supplier-integrity-warning-rb/lead')).toBeNull();
+  });
+
+  it('renders non-rb/* roles too', async () => {
+    const fixture = {
+      ...statusFixture,
+      roles: [
+        ...statusFixture.roles,
+        {
+          ...statusFixture.roles[0],
+          id: 'velly/writer',
+          displayName: 'velly/writer',
+        },
+      ],
+    };
+    mockedGetStatus.mockResolvedValue(fixture);
+    useAiGatewayStore.setState({ routingStatus: fixture });
+    render(<RoleChainBoard />);
+
+    expect(await screen.findByTestId('role-chain-role-velly/writer')).toBeTruthy();
+  });
+
+  it('disables an enabled entry and re-enables a disabled one', async () => {
+    const { unmount } = render(<RoleChainBoard />);
+    const role = await screen.findByTestId('role-chain-role-rb/lead');
+    const step1 = within(role).getByTestId('role-chain-step-0');
+
+    fireEvent.click(within(step1).getByRole('button', { name: 'Disable' }));
+    await waitFor(() => expect(mockedModule.disableRoleChainEntry).toHaveBeenCalledWith('entry-1'));
+
+    const disabledFixture = {
+      ...statusFixture,
+      roles: statusFixture.roles.map(role => ({
+        ...role,
+        steps: role.steps.map(step => ({ ...step, desiredEnabled: false })),
+      })),
+    };
+    mockedGetStatus.mockResolvedValue(disabledFixture);
+    useAiGatewayStore.setState({ routingStatus: disabledFixture });
+    unmount();
+    render(<RoleChainBoard />);
+    const role2 = await screen.findByTestId('role-chain-role-rb/lead');
+    const step2 = within(role2).getByTestId('role-chain-step-0');
+
+    fireEvent.click(within(step2).getByRole('button', { name: 'Enable' }));
+    await waitFor(() =>
+      expect(mockedModule.upsertRoleChainEntry).toHaveBeenCalledWith(
+        expect.objectContaining({
+          publicModelId: 'rb/lead',
+          upstreamModelKey: 'gemini-4-carbon',
+          endpointSelector: 'reformboss',
+          enabled: true,
+        }),
+      ),
+    );
+  });
+
+  it('offers reset-to-default only on manual steps', async () => {
+    const { unmount } = render(<RoleChainBoard />);
+    const role = await screen.findByTestId('role-chain-role-rb/lead');
+    // role_catalog-managed step has no reset button.
+    const step1 = within(role).getByTestId('role-chain-step-0');
+    expect(within(step1).queryByRole('button', { name: 'Reset' })).toBeNull();
+
+    const manualFixture = {
+      ...statusFixture,
+      roles: statusFixture.roles.map(role => ({
+        ...role,
+        steps: role.steps.map(step => ({ ...step, managedBy: 'manual' })),
+      })),
+    };
+    mockedGetStatus.mockResolvedValue(manualFixture);
+    useAiGatewayStore.setState({ routingStatus: manualFixture });
+    unmount();
+    render(<RoleChainBoard />);
+    const role2 = await screen.findByTestId('role-chain-role-rb/lead');
+    const step2 = within(role2).getByTestId('role-chain-step-0');
+
+    fireEvent.click(within(step2).getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(mockedModule.resetRoleChainEntryToDefault).toHaveBeenCalledWith('entry-1'));
   });
 });

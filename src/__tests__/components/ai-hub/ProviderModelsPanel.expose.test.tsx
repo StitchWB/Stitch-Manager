@@ -15,7 +15,7 @@ const mockCreateRouteTarget = jest.fn();
 const mockUpdateUpstreamModel = jest.fn();
 const mockUpdatePublicModel = jest.fn();
 const mockDeletePublicModel = jest.fn();
-const mockProbeEndpointModels = jest.fn();
+const mockRefreshEndpointModels = jest.fn();
 const mockListUpstreamModelsPage = jest.fn();
 const mockListModelHealth = jest.fn();
 const mockAskConfirm = jest.fn();
@@ -37,7 +37,7 @@ jest.mock('@/lib/backend/modules/aiGateway', () => {
   const actual = jest.requireActual('@/lib/backend/modules/aiGateway') as object;
   return {
     ...actual,
-    probeEndpointModels: (...args: unknown[]) => mockProbeEndpointModels(...args),
+    refreshEndpointModels: (...args: unknown[]) => mockRefreshEndpointModels(...args),
     listUpstreamModelsPage: (...args: unknown[]) => mockListUpstreamModelsPage(...args),
     listModelHealth: (...args: unknown[]) => mockListModelHealth(...args),
   };
@@ -313,7 +313,7 @@ describe('ProviderModelsPanel row toggles and batch actions', () => {
   });
 
   it('probes selected models and refetches the health registry', async () => {
-    mockProbeEndpointModels.mockResolvedValue({
+    mockRefreshEndpointModels.mockResolvedValue({
       ok: true,
       models: [{ model: model.upstreamModelId, ok: true, reason: 'ok', latencyMs: 120 }],
     });
@@ -325,7 +325,7 @@ describe('ProviderModelsPanel row toggles and batch actions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'aiHub.providersPage.batchProbe' }));
 
     await waitFor(() => {
-      expect(mockProbeEndpointModels).toHaveBeenCalledWith(
+      expect(mockRefreshEndpointModels).toHaveBeenCalledWith(
         expect.objectContaining({
           endpointId: 'ep-1',
           models: [model.upstreamModelId],

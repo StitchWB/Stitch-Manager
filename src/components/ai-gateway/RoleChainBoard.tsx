@@ -1,5 +1,5 @@
-import { useEffect } from 'react';
-import { Layers3, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { Layers3, Power, RefreshCw, RotateCcw } from 'lucide-react';
 
 import { Badge, Button, EmptyState, GlassCard, SkeletonLoader } from '@/components/ui';
 import type { BadgeProps } from '@/components/ui';
@@ -64,7 +64,15 @@ function formatDateTime(value: string | null | undefined, locale: string): strin
   }).format(date);
 }
 
-function StepCard({ step, locale }: { step: RoleChainStepStatus; locale: string }) {
+interface StepCardProps {
+  step: RoleChainStepStatus;
+  locale: string;
+  pending: boolean;
+  onToggleEnabled: (step: RoleChainStepStatus) => void;
+  onResetToDefault: (step: RoleChainStepStatus) => void;
+}
+
+function StepCard({ step, locale, pending, onToggleEnabled, onResetToDefault }: StepCardProps) {
   const missing = !step.endpointId
     ? t('aiHub.roleChains.missingEndpoint')
     : !step.upstreamRowId
@@ -181,6 +189,33 @@ function StepCard({ step, locale }: { step: RoleChainStepStatus; locale: string 
           ) : null}
         </div>
       </div>
+
+      {step.entryId ? (
+        <div className="mt-2 flex items-center gap-1.5 border-t border-white/[0.06] pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={pending}
+            onClick={() => onToggleEnabled(step)}
+            leftIcon={<Power size={11} />}
+            className="h-6 px-2 text-[10px]"
+          >
+            {step.desiredEnabled ? t('aiHub.roleChains.disable') : t('aiHub.roleChains.enable')}
+          </Button>
+          {step.managedBy === 'manual' ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => onResetToDefault(step)}
+              leftIcon={<RotateCcw size={11} />}
+              className="h-6 px-2 text-[10px]"
+            >
+              {t('aiHub.roleChains.resetToDefault')}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -190,14 +225,47 @@ export function RoleChainBoard() {
   const loading = useAiGatewayStore(state => state.loading.routingStatus);
   const error = useAiGatewayStore(state => state.errors.routingStatus);
   const fetchRoutingStatus = useAiGatewayStore(state => state.fetchRoutingStatus);
+  const upsertRoleChainEntry = useAiGatewayStore(state => state.upsertRoleChainEntry);
+  const disableRoleChainEntry = useAiGatewayStore(state => state.disableRoleChainEntry);
+  const resetRoleChainEntry = useAiGatewayStore(state => state.resetRoleChainEntry);
   const language = useAppStore(state => state.language);
   const locale = language === 'ru' ? 'ru-RU' : 'en-US';
+  const [pendingEntryId, setPendingEntryId] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchRoutingStatus();
     const timer = window.setInterval(() => void fetchRoutingStatus(), 30_000);
     return () => window.clearInterval(timer);
   }, [fetchRoutingStatus]);
+
+  const runEntryAction = (entryId: string, action: () => Promise<void>) => {
+    if (pendingEntryId) return;
+    setPendingEntryId(entryId);
+    void action().finally(() => setPendingEntryId(null));
+  };
+
+  const handleToggleEnabled = (roleId: string, step: RoleChainStepStatus) => {
+    const entryId = step.entryId;
+    if (!entryId) return;
+    runEntryAction(entryId, () =>
+      step.desiredEnabled
+        ? disableRoleChainEntry(entryId)
+        : upsertRoleChainEntry({
+            publicModelId: roleId,
+            endpointSelector: step.endpointSelector,
+            upstreamModelKey: step.upstreamModelKey,
+            family: step.family,
+            ordinal: step.ordinal,
+            enabled: true,
+          }),
+    );
+  };
+
+  const handleResetToDefault = (step: RoleChainStepStatus) => {
+    const entryId = step.entryId;
+    if (!entryId) return;
+    runEntryAction(entryId, () => resetRoleChainEntry(entryId));
+  };
 
   if (loading && !routingStatus) {
     return (
@@ -207,7 +275,7 @@ export function RoleChainBoard() {
     );
   }
 
-  const roles = (routingStatus?.roles ?? []).filter(role => role.id.startsWith('rb/'));
+  const roles = routingStatus?.roles ?? [];
 
   return (
     <GlassCard className="overflow-hidden" data-testid="role-chain-board">
@@ -321,6 +389,9 @@ export function RoleChainBoard() {
                     key={step.entryId ?? `${role.id}-${step.ordinal}-${step.upstreamModelKey}`}
                     step={step}
                     locale={locale}
+                    pending={pendingEntryId !== null && step.entryId === pendingEntryId}
+                    onToggleEnabled={s => handleToggleEnabled(role.id, s)}
+                    onResetToDefault={handleResetToDefault}
                   />
                 ))}
               </div>
