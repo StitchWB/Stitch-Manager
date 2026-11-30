@@ -13,6 +13,7 @@ import {
   Toggle,
 } from '@/components/ui';
 import { useVirtualSlice } from '@/hooks/useVirtualSlice';
+import { useUIState } from '@/hooks/useUIState';
 import { useAppStore } from '@/stores/app';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -76,10 +77,10 @@ export function ProviderKeysTable(props: ProviderKeysTableProps): JSX.Element {
   } = props;
   const language = useAppStore(state => state.language);
   const locale = language === 'ru' ? dateFnsRu : undefined;
-  const [filter, setFilter] = useState<KeyFilter>('all');
+  const [filter, setFilter] = useUIState<KeyFilter>('provider-keys-filter', 'all', 'session');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useUIState('provider-keys-query', '', 'session');
 
   useEffect(() => {
     queueMicrotask(() => {

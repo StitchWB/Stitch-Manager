@@ -136,7 +136,7 @@ export function RateLimitPoliciesEditor({
       <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] p-3">
         <div className="flex min-w-0 items-start gap-3">
           <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-400/15">
-            <Gauge size={17} />
+            <Gauge size={16} />
           </div>
           <div className="min-w-0">
             <div className="text-[10px] font-medium uppercase tracking-[0.12em] text-sky-300/70">

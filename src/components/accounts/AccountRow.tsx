@@ -217,7 +217,7 @@ export function AccountRow({
               <>
                 {data.registrationMethodLabel && <span className="text-slate-600">•</span>}
                 <Tooltip content="Зарегистрирован через ShardBrowser (engine-level spoofing)" side="top">
-                  <span className="shrink-0 rounded border border-indigo-500/30 bg-indigo-500/10 px-1 py-px text-[9px] font-semibold text-indigo-300">
+                  <span className="shrink-0 rounded border border-indigo-500/30 bg-indigo-500/10 px-1 py-px text-2xs font-semibold text-indigo-300">
                     {t('uiTexts.engineShard')}
                   </span>
                 </Tooltip>
@@ -238,13 +238,13 @@ export function AccountRow({
                   {data.visibleTags.map(tag => (
                     <span
                       key={tag}
-                      className="shrink-0 rounded bg-white/[0.06] px-1 py-px text-[9px] text-slate-400"
+                      className="shrink-0 rounded bg-white/[0.06] px-1 py-px text-2xs text-slate-400"
                     >
                       {tag}
                     </span>
                   ))}
                   {data.remainingTagsCount > 0 && (
-                    <span className="shrink-0 text-[9px] text-slate-500">
+                    <span className="shrink-0 text-2xs text-slate-500">
                       {t('accounts.tagsMore', { count: data.remainingTagsCount })}
                     </span>
                   )}
@@ -280,7 +280,7 @@ export function AccountRow({
             {data.relationHintList.slice(0, 2).map(hint => (
               <span
                 key={`${account.id}-${hint}`}
-                className="rounded border border-cyan-500/20 bg-cyan-500/10 px-1 py-0.5 text-[9px] text-cyan-200"
+                className="rounded border border-cyan-500/20 bg-cyan-500/10 px-1 py-0.5 text-2xs text-cyan-200"
               >
                 {hint}
               </span>
@@ -358,7 +358,7 @@ export function AccountRow({
                 variant="ghost"
                 className="inline-flex items-center justify-center rounded p-1 hover:bg-white/10 transition-colors"
               >
-                <Key size={13} className="text-amber-400 hover:text-amber-300" />
+                <Key size={14} className="text-amber-400 hover:text-amber-300" />
               </IconButton>
             </Tooltip>
           ) : null}
@@ -377,7 +377,7 @@ export function AccountRow({
                 variant="ghost"
                 className="inline-flex items-center justify-center rounded p-1 hover:bg-white/10 transition-colors"
               >
-                <Copy size={13} className="text-emerald-400 hover:text-emerald-300" />
+                <Copy size={14} className="text-emerald-400 hover:text-emerald-300" />
               </IconButton>
             </Tooltip>
           ) : null}

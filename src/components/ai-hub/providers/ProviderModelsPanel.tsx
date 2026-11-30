@@ -27,6 +27,7 @@ import {
   refreshEndpointModels,
 } from '@/lib/backend/modules/aiGateway';
 import { useAiGatewayStore } from '@/stores/aiGateway';
+import { useUIState } from '@/hooks/useUIState';
 import { credStatusMeta, modelAccessMeta } from './viewModel';
 import {
   askConfirm,
@@ -186,15 +187,15 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
   const updatePublicModel = useAiGatewayStore(state => state.updatePublicModel);
   const deletePublicModel = useAiGatewayStore(state => state.deletePublicModel);
 
-  const [segment, setSegment] = useState<Segment>('live');
-  const [queryInput, setQueryInput] = useState('');
-  const [query, setQuery] = useState('');
-  const [orderBy, setOrderBy] = useState<SortKey>('last_seen');
-  const [classes, setClasses] = useState<Set<ModelClass>>(() => new Set<ModelClass>(['chat', 'vision']));
-  const [vendor, setVendor] = useState('');
-  const [freeOnly, setFreeOnly] = useState(false);
-  const [publishedOnly, setPublishedOnly] = useState(false);
-  const [problemsOnly, setProblemsOnly] = useState(false);
+  const [segment, setSegment] = useUIState<Segment>('provider-models-segment', 'live', 'session');
+  const [queryInput, setQueryInput] = useUIState('provider-models-query-input', '', 'session');
+  const [query, setQuery] = useUIState('provider-models-query', '', 'session');
+  const [orderBy, setOrderBy] = useUIState<SortKey>('provider-models-order-by', 'last_seen', 'session');
+  const [classes, setClasses] = useUIState<Set<ModelClass>>('provider-models-classes', new Set<ModelClass>(['chat', 'vision']), 'session');
+  const [vendor, setVendor] = useUIState('provider-models-vendor', '', 'session');
+  const [freeOnly, setFreeOnly] = useUIState('provider-models-free-only', false, 'session');
+  const [publishedOnly, setPublishedOnly] = useUIState('provider-models-published-only', false, 'session');
+  const [problemsOnly, setProblemsOnly] = useUIState('provider-models-problems-only', false, 'session');
 
   const [rows, setRows] = useState<UpstreamModel[]>([]);
   const [total, setTotal] = useState(0);
@@ -684,9 +685,9 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
         <Button
           type="button"
           variant="outline"
-          size="xs"
+          size="sm"
           className="ml-auto shrink-0 text-xs"
-          leftIcon={<RefreshCw size={12} className={discovering ? 'animate-spin' : undefined} />}
+          leftIcon={<RefreshCw size={14} className={discovering ? 'animate-spin' : undefined} />}
           onClick={onDiscover}
           disabled={busy || discovering || batchBusy}
         >
@@ -757,13 +758,13 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
               value={modelIdInput}
               onChange={event => setModelIdInput(event.target.value)}
               placeholder={t('aiHub.providersPage.addModelPlaceholder')}
-              className="w-44"
+              className="w-44 h-7 text-xs"
             />
             <Button
               type="submit"
               variant="outline"
               size="sm"
-              className="px-2 text-xs"
+              className="px-2 h-7 text-xs"
               aria-label={t('aiHub.providersPage.addModelAction')}
               title={t('aiHub.providersPage.addModelAction')}
               leftIcon={addingModel ? <Loader2 size={12} className="animate-spin" /> : <Plus size={12} />}
@@ -908,7 +909,7 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
                         className="rounded-md p-1 text-slate-500 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
                       >
                         <ChevronRight
-                          size={13}
+                          size={14}
                           className={cn('transition-transform', expanded && 'rotate-90')}
                         />
                       </ButtonBase>

@@ -195,7 +195,7 @@ export function ModalShell({
             label="Flow name"
             value={flow.name}
             onChange={(e) => updateFlow((prev) => ({ ...prev, name: e.target.value }))}
-            className="h-9" />
+            className="h-8" />
 
           </div>
 

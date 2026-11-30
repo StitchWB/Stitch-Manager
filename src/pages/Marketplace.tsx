@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { useUIState } from '@/hooks/useUIState';
 import { AlertTriangle, Package, RefreshCw, Store, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '../components/layout/Header';
@@ -42,10 +43,10 @@ export default function Marketplace() {
   const installPlugin = useMarketplaceStore(s => s.installPlugin);
   const uninstallPlugin = useMarketplaceStore(s => s.uninstallPlugin);
 
-  const [query, setQuery] = useState('');
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [badgeFilter, setBadgeFilter] = useState<string[]>([]);
-  const [categoryFilter, setCategoryFilter] = useState<MarketplaceCategory[]>([]);
+  const [query, setQuery] = useUIState('marketplace-query', '', 'session');
+  const [selectedId, setSelectedId] = useUIState<string | null>('marketplace-selected', null, 'session');
+  const [badgeFilter, setBadgeFilter] = useUIState<string[]>('marketplace-badge-filter', [], 'session');
+  const [categoryFilter, setCategoryFilter] = useUIState<MarketplaceCategory[]>('marketplace-category-filter', [], 'session');
   const [submitOpen, setSubmitOpen] = useState(false);
 
   const [searchParams, setSearchParams] = useSearchParams();

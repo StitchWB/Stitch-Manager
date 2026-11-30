@@ -225,7 +225,7 @@ export function BrowserSection({
   return (
     <div className="grid gap-1 rounded-md bg-white/[0.02] p-2">
       <div className="flex items-center gap-2 px-0.5 pb-1">
-        <span className="text-[9px] uppercase font-medium text-slate-600 tracking-wider">
+        <span className="text-2xs uppercase font-medium text-slate-600 tracking-wider">
           {t('uiTexts.engineLabel')}
         </span>
       </div>
@@ -243,11 +243,11 @@ export function BrowserSection({
       </div>
       {browserEngine === 'cloakbrowser' && (
         <div className="px-0.5 pt-0.5 space-y-0.5">
-          <p className="text-[9px] text-slate-500">
+          <p className="text-2xs text-slate-500">
             {t('uiTexts.cloakDesc')}
           </p>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] text-slate-500 truncate">
+            <span className="text-2xs text-slate-500 truncate">
               {engines?.find(e => e.id === 'cloakbrowser')?.available
                 ? 'Бинарь установлен (resources/cloakbrowser)'
                 : 'Бинарь не найден — скачается автоматически при первом запуске'}
@@ -257,11 +257,11 @@ export function BrowserSection({
       )}
       {browserEngine === 'shardbrowser' && (
         <div className="px-0.5 pt-0.5 space-y-0.5">
-          <p className="text-[9px] text-slate-500">
+          <p className="text-2xs text-slate-500">
             {t('uiTexts.shardDesc')}
           </p>
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[9px] text-slate-500 truncate">
+            <span className="text-2xs text-slate-500 truncate">
               {shardInfo?.updating
                 ? 'Движок скачивается…'
                 : shardInfo?.engineInstalled
@@ -275,7 +275,7 @@ export function BrowserSection({
               type="button"
               disabled={disabled || shardInfo?.updating || engineBusy}
               onClick={handleUpdateEngine}
-              className="shrink-0 text-[9px] font-semibold text-indigo-300 hover:text-indigo-200 disabled:opacity-50 cursor-pointer"
+              className="shrink-0 text-2xs font-semibold text-indigo-300 hover:text-indigo-200 disabled:opacity-50 cursor-pointer"
             >
               {shardInfo?.updating ? 'Качается…' : shardInfo?.engineInstalled ? 'Обновить' : 'Скачать сейчас'}
             </ButtonBase>
@@ -418,7 +418,7 @@ export function LaunchSection({
               className="w-full" />
           </Tooltip>
           <div className="flex flex-col gap-1">
-            <span className="text-[9px] uppercase font-medium text-slate-600 tracking-wider px-0.5">{t("autoReg.engineTab.logsLabel")}</span>
+            <span className="text-2xs uppercase font-medium text-slate-600 tracking-wider px-0.5">{t("autoReg.engineTab.logsLabel")}</span>
             <Select
               value={logVerbosity}
               onChange={(event) => onLogVerbosityChange(event.target.value as LogVerbosity)}
@@ -561,7 +561,7 @@ export function LaunchSection({
                     )}
                   >
                     {opt.label}
-                    <span className={cn('text-[9px] font-normal', active ? 'text-indigo-400/80' : 'text-slate-600')}>
+                    <span className={cn('text-2xs font-normal', active ? 'text-indigo-400/80' : 'text-slate-600')}>
                       {opt.sub}
                     </span>
                   </ButtonBase>

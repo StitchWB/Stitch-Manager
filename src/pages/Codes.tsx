@@ -20,10 +20,13 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  RefreshCw,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '../components/layout/Header';
 import { useAppStore } from '../stores/app';
+import { useUIState } from '@/hooks/useUIState';
+import { useSelection } from '../hooks/useSelection';
 import { t } from '@/lib/i18n';
 import {
   listDistCodes,
@@ -37,7 +40,9 @@ import { Button } from '../components/ui/Button';
 import { ButtonBase } from '../components/ui/ButtonBase';
 import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
+import { IconButton } from '../components/ui/IconButton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
+import { Checkbox } from '../components/ui/Checkbox';
 
 type FilterValue = 'all' | 'unused';
 type TtlValue = '60' | '1440' | '10080' | '0';
@@ -121,7 +126,9 @@ export default function Codes() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [filter, setFilter] = useState<FilterValue>('all');
+  const [filter, setFilter] = useUIState<FilterValue>('codes-filter', 'all', 'session');
+  const selection = useSelection();
+  const [bulkRevoking, setBulkRevoking] = useState(false);
 
   // Issue form state
   const [showIssueForm, setShowIssueForm] = useState(false);
@@ -237,6 +244,37 @@ export default function Codes() {
     }
   };
 
+  const revocableIds = codes.filter(c => codeStatus(c) === 'unused').map(c => c.id);
+
+  const onBulkRevoke = async () => {
+    const ids = revocableIds.filter(id => selection.selectedIds.has(id));
+    if (ids.length === 0) return;
+    const confirmed = await askConfirm({
+      title: t('codes.revoke.bulkTitle'),
+      message: t('codes.revoke.bulkMessage', { count: ids.length }),
+      confirmText: t('codes.revoke.confirm'),
+      variant: 'danger',
+    });
+    if (!confirmed) return;
+    setBulkRevoking(true);
+    let failed = 0;
+    for (const id of ids) {
+      try {
+        await revokeDistCode(id);
+      } catch {
+        failed += 1;
+      }
+    }
+    setBulkRevoking(false);
+    selection.clear();
+    if (failed === 0) {
+      toast.success(t('codes.toasts.revoked'));
+    } else {
+      toast.warning(t('codes.toasts.revokedPartial', { ok: ids.length - failed, total: ids.length }));
+    }
+    await refresh();
+  };
+
   // ── Copy issued codes ────────────────────────────────────────────────────
 
   const onCopyAll = async () => {
@@ -261,7 +299,7 @@ export default function Codes() {
       />
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {/* Stats row */}
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
             <StatCard label={t('codes.stats.total')} value={stats.total} />
@@ -389,6 +427,22 @@ export default function Codes() {
             <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-white">{t('codes.title')}</h2>
               <div className="flex items-center gap-2">
+                {selection.selectedCount > 0 ? (
+                  <>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void onBulkRevoke()}
+                      disabled={bulkRevoking}
+                      leftIcon={<Ban className="w-3.5 h-3.5" />}
+                    >
+                      {t('codes.revoke.revokeSelected')} ({selection.selectedCount})
+                    </Button>
+                    <Button variant="ghost" size="sm" onClick={selection.clear}>
+                      {t('codes.revoke.clearSelection')}
+                    </Button>
+                  </>
+                ) : null}
                 <Select
                   value={filter}
                   onValueChange={v => setFilter(v as FilterValue)}
@@ -398,6 +452,14 @@ export default function Codes() {
                   ]}
                   shellClassName="w-44"
                 />
+                <IconButton
+                  tooltip={t('common.refresh')}
+                  onClick={() => void refresh()}
+                  disabled={loading}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                </IconButton>
                 {loading && <Loader2 className="w-4 h-4 text-slate-500 animate-spin" />}
               </div>
             </div>
@@ -425,6 +487,13 @@ export default function Codes() {
                 <Table className="w-full text-sm">
                   <TableHeader>
                     <TableRow className="border-b border-white/[0.06] text-left">
+                      <TableHead className="pl-5 pr-1 py-2.5 w-10">
+                        <Checkbox
+                          checked={revocableIds.length > 0 && selection.isAllSelected(revocableIds)}
+                          onChange={() => selection.toggleAll(revocableIds)}
+                          aria-label={t('codes.revoke.revokeSelected')}
+                        />
+                      </TableHead>
                       <TableHead className="px-5 py-2.5 text-xs font-medium text-slate-400 uppercase tracking-wider w-16">
                         {t('codes.columns.id')}
                       </TableHead>
@@ -466,6 +535,15 @@ export default function Codes() {
                           key={String(code.id)}
                           className="border-b border-white/[0.03] last:border-0 hover:bg-white/[0.02] transition-colors"
                         >
+                          <TableCell className="pl-5 pr-1 py-3 w-10">
+                            {canRevoke ? (
+                              <Checkbox
+                                checked={selection.isSelected(code.id)}
+                                onChange={() => selection.toggle(code.id)}
+                                aria-label={t('codes.revoke.revokeSelected')}
+                              />
+                            ) : null}
+                          </TableCell>
                           <TableCell className="px-5 py-3 text-slate-400 font-mono text-xs max-w-[140px] truncate" title={String(code.id)}>
                             {code.id}
                           </TableCell>

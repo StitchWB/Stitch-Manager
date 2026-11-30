@@ -105,6 +105,7 @@ export const ai: AiTranslations = {
         unlimited: "Unlimited",
         allModels: "all models",
         deleteRule: "Delete rule",
+        confirmDeleteRule: "Delete this quota rule?",
         saved: "Quota rule saved",
         deleted: "Quota rule deleted",
         invalidAmount: "Amount must be a whole positive number or empty",

@@ -98,11 +98,11 @@ export const AccountQuotaCell = React.memo(function AccountQuotaCell({
 
   // Text label for Fireworks status
   const getFireworksLabel = () => {
-    if (isCreditDepleted) return 'Кредиты кончились';
-    if (isLimitExceeded) return 'Лимит месяца';
-    if (isPaymentFailed) return 'Платёж провален';
-    if (isBlocked) return 'Блокировка';
-    if (limit === 0) return 'Нет квоты';
+    if (isCreditDepleted) return t('accounts.account_quota_cell.fw_credits_depleted');
+    if (isLimitExceeded) return t('accounts.account_quota_cell.fw_monthly_limit');
+    if (isPaymentFailed) return t('accounts.account_quota_cell.fw_payment_failed');
+    if (isBlocked) return t('accounts.account_quota_cell.fw_blocked');
+    if (limit === 0) return t('accounts.account_quota_cell.no_quota');
     return `~$${used.toFixed(2)}/$${limit.toFixed(2)}`;
   };
 
@@ -122,7 +122,7 @@ export const AccountQuotaCell = React.memo(function AccountQuotaCell({
           handleRefreshQuota();
         }
       } : undefined}
-      title={checkError ? `Error: ${checkError}` : canRefresh ? !hasQuota ? t('accounts.quotaNoDataTooltip') : 'Double-click to refresh quota' : undefined}>
+      title={checkError ? `Error: ${checkError}` : canRefresh ? !hasQuota ? t('accounts.quotaNoDataTooltip') : t('accounts.account_quota_cell.dblClickRefresh') : undefined}>
 
       {isBusy ?
       <div className="flex items-center gap-1.5 text-slate-400">
@@ -133,7 +133,7 @@ export const AccountQuotaCell = React.memo(function AccountQuotaCell({
       <div className="min-w-0">
           <div className="flex items-baseline gap-1">
             <span className={cn('text-xs font-bold tabular-nums shrink-0', textColor)}>{displayPercent}%</span>
-            <span className="text-[9px] text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
+            <span className="text-2xs text-slate-500 tabular-nums shrink-0 whitespace-nowrap">
               {isFireworks ? getFireworksLabel() : `${used}/${limit}`}
             </span>
           </div>

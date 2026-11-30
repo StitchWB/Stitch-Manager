@@ -249,7 +249,7 @@ export function AccountRowMenu({
           }}
         >
           {autoRefreshEnabled ? <ZapOff size={12} className="text-amber-400" /> : <Zap size={12} className="text-emerald-400" />}
-          {autoRefreshEnabled ? 'Отключить автообновление квоты' : 'Включить автообновление квоты'}
+          {autoRefreshEnabled ? t('accounts.inspector.autoRefreshQuotaOff') : t('accounts.inspector.autoRefreshQuotaOn')}
         </ButtonBase>
       ) : null}
 

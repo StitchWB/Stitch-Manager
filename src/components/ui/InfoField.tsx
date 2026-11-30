@@ -76,7 +76,7 @@ export const InfoField: React.FC<InfoFieldProps> = ({
           <Tooltip content="Copy">
             <button
               onClick={() => copy(value)}
-              className="p-1 text-slate-500 opacity-0 group-hover:opacity-100 hover:text-white hover:bg-white/10 rounded transition-all"
+              className="p-1 text-slate-500 opacity-0 group-hover:opacity-100 focus-within:opacity-100 hover:text-white hover:bg-white/10 rounded transition-all"
               aria-label={`Copy ${label}`}
             >
               <Copy size={12} />

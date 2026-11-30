@@ -123,7 +123,7 @@ function formatLogMessage(message: string): React.ReactNode {
   // Patterns to highlight
   const patterns = [
     // URLs
-    { regex: /(https?:\/\/[^\s]+)/g, className: 'text-indigo-400 font-mono text-[9px]' },
+    { regex: /(https?:\/\/[^\s]+)/g, className: 'text-indigo-400 font-mono text-2xs' },
     // Emails
     {
       regex: /([a-zA-Z0-9._+-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]+)/g,
@@ -132,14 +132,14 @@ function formatLogMessage(message: string): React.ReactNode {
     // IP addresses and ports
     {
       regex: /(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}(?::\d+)?)/g,
-      className: 'text-amber-300 font-mono text-[9px]',
+      className: 'text-amber-300 font-mono text-2xs',
     },
     // Verification codes
     { regex: /(\d{3}[-\s]?\d{3})/g, className: 'text-yellow-300 font-bold' },
     // Step indicators like [1/8]
     { regex: /(\[\d+\/\d+\])/g, className: 'text-purple-400 font-semibold' },
     // Status tags like [OK], [IMAP], etc
-    { regex: /(\[[A-Z]+\])/g, className: 'text-slate-400 font-mono text-[9px]' },
+    { regex: /(\[[A-Z]+\])/g, className: 'text-slate-400 font-mono text-2xs' },
   ];
 
   let result: React.ReactNode[] = [message];
@@ -261,11 +261,11 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
               expanded && 'rotate-90'
             )}
           />
-          <span className="text-[9px] text-slate-700 font-mono">{formatTime(log.timestamp)}</span>
+          <span className="text-2xs text-slate-700 font-mono">{formatTime(log.timestamp)}</span>
           <span className="text-[10px] text-slate-700 truncate">{cleaned.displayMessage || t('logFeed.debug')}</span>
         </div>
         {expanded && (
-          <div className="mt-1 pl-5 text-[9px] text-slate-600 break-all">{log.message}</div>
+          <div className="mt-1 pl-5 text-2xs text-slate-600 break-all">{log.message}</div>
         )}
       </div>
     );
@@ -309,13 +309,13 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
       </span>
 
       {cleaned.phaseTag && !debugMode && (
-        <span className="text-[9px] text-purple-400 font-bold shrink-0 bg-purple-500/10 px-1 rounded">
+        <span className="text-2xs text-purple-400 font-bold shrink-0 bg-purple-500/10 px-1 rounded">
           {cleaned.phaseTag}
         </span>
       )}
 
       {cleaned.sourceTag && !debugMode && (
-        <span className="text-[9px] text-slate-600 font-mono shrink-0">
+        <span className="text-2xs text-slate-600 font-mono shrink-0">
           {cleaned.sourceTag}
         </span>
       )}
@@ -327,7 +327,7 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
       <button
         type="button"
         onClick={handleCopy}
-        className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-slate-300 transition-all p-1 rounded hover:bg-white/5 shrink-0"
+        className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-slate-500 hover:text-slate-300 transition-all p-1 rounded hover:bg-white/5 shrink-0"
       >
         {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
       </button>
@@ -442,7 +442,7 @@ export function CompactLogFeed({
               )}
             >
               <Shield className={cn('w-3.5 h-3.5', effectiveShowDebug && 'animate-pulse')} />
-              <span className="text-[9px] font-bold uppercase tracking-tight">{t('logFeed.debugView')}</span>
+              <span className="text-2xs font-bold uppercase tracking-tight">{t('logFeed.debugView')}</span>
             </button>
           </Tooltip>
           {onClear && (

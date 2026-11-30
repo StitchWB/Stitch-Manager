@@ -595,7 +595,7 @@ export function PasteKeysDialog({ open, endpoint, onClose, onAdded }: PasteKeysD
               onClick={() => void handleBatchAdd()}
               disabled={selectedCount === 0 || saving || keyLimitExceeded}
             >
-              {saving ? <Loader2 size={13} className="animate-spin" /> : null}
+              {saving ? <Loader2 size={14} className="animate-spin" /> : null}
               {selectedCount === batchGroups.length
                 ? t('aiHub.pasteFirst.batchAddAll', { count: batchGroups.length })
                 : t('aiHub.pasteFirst.batchAddSelected', { count: selectedCount })}
@@ -614,12 +614,12 @@ export function PasteKeysDialog({ open, endpoint, onClose, onAdded }: PasteKeysD
               </Button>
               {authType === 'api_key' && protocolTestSupported && (
                 <Button variant="outline" size="sm" onClick={() => void handleTest()} disabled={!canTest}>
-                  {testing ? <Loader2 size={13} className="animate-spin" /> : null}
+                  {testing ? <Loader2 size={14} className="animate-spin" /> : null}
                   {t('aiHub.pasteFirst.test')}
                 </Button>
               )}
               <Button variant="primary" size="sm" onClick={() => void handleAdd()} disabled={!canSave}>
-                {saving ? <Loader2 size={13} className="animate-spin" /> : null}
+                {saving ? <Loader2 size={14} className="animate-spin" /> : null}
                 {t('aiHub.pasteFirst.saveAction')}
               </Button>
             </div>

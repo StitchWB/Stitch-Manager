@@ -273,7 +273,7 @@ function GroupsPage() {
           </Button>
         }
       />
-      <div className="flex-1 min-h-0">
+      <div className="flex-1 min-h-0 p-4 md:p-6">
         <AiGroupsPage
           createGroupOpen={createGroupOpen}
           setCreateGroupOpen={setCreateGroupOpen}

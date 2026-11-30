@@ -7,7 +7,7 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { Eye, EyeOff, Inbox, Power, Puzzle } from 'lucide-react';
 import { t } from '@/lib/i18n';
 import { appToast } from '@/lib/observability/toast';
@@ -1755,7 +1755,7 @@ class PluginUiErrorBoundary extends Component<
   render(): ReactNode {
     if (this.state.failed) {
       return (
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+        <div className="w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
           <NodeError message="Plugin UI failed to render" />
         </div>
       );
@@ -1798,7 +1798,7 @@ function DeclarativePageContent({ pluginId, schema }: DeclarativePageProps) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="w-full max-w-[1600px] space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       {schema?.title && (
         <h1 className="border-b border-white/[0.06] pb-4 text-2xl font-bold tracking-tight text-white">
           {resolveLabel(pluginId, schema.title)}
@@ -1819,6 +1819,7 @@ function DeclarativePage(props: DeclarativePageProps) {
 
 export function PluginPageHost() {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   // Subscribed cache snapshot — restart/enable mutations refetch the cache
   // before resolving, so this view converges without its own fetch effect.
   const plugins = useServicePlugins();
@@ -1880,7 +1881,7 @@ export function PluginPageHost() {
           />
         </div>
         {disabled ? (
-          <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
+          <div className="w-full max-w-[1600px] px-4 py-6 sm:px-6 lg:px-8">
             <EmptyState
               icon={Power}
               title={t('pluginUi.runtime.disabledBannerTitle')}
@@ -1912,9 +1913,15 @@ export function PluginPageHost() {
 
   return (
     <EmptyState
+      className="h-full"
       icon={Puzzle}
       title={t('pluginUi.pluginNotInstalled')}
       description={t('pluginUi.pluginNotInstalledDescription')}
+      action={
+        <Button onClick={() => navigate('/marketplace')}>
+          {t('pluginUi.openInMarketplace')}
+        </Button>
+      }
     />
   );
 }

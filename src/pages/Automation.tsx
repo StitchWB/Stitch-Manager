@@ -5,7 +5,7 @@ import { Plus, Repeat, Settings as SettingsIcon } from 'lucide-react';
 import Header from '../components/layout/Header';
 import { AutomationTopTabs, resolveAutomationTab } from '../components/automation/AutomationTopTabs';
 import type { AutomationTabId } from '../components/automation/AutomationTopTabs';
-import { Button, MetricStrip, PageHeader } from '@/components/ui';
+import { Button, MetricStrip } from '@/components/ui';
 import type { MetricSegment } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { formatTime } from '@/lib/utils';
@@ -119,14 +119,12 @@ export default function Automation() {
   const headerConfig = useMemo(() => {
     if (currentTab === 'scenarios') {
       return {
-        title: t('automation.tabs.scenarios'),
         description: t('automation.scenarios.subtitle'),
         actions: null as React.ReactNode,
       };
     }
     if (currentTab === 'replenishment') {
       return {
-        title: t('automation.tabs.replenishment'),
         description: t('automation.replenishment.subtitle'),
         actions: (
           <Button variant="secondary" onClick={() => navigate('/settings')}>
@@ -137,7 +135,6 @@ export default function Automation() {
       };
     }
     return {
-      title: t('automation.tabs.schedule'),
       description: t('automation.schedule.subtitle'),
       actions: (
         <Button variant="primary" onClick={() => navigate('/scheduler')}>
@@ -154,16 +151,13 @@ export default function Automation() {
 
       <AutomationTopTabs />
 
-      <div className="px-6 pt-4">
-        <MetricStrip segments={metricSegments} density="compact" />
+      <div className="flex items-start gap-4 px-6 pt-4">
+        <div className="min-w-0 flex-1">
+          <MetricStrip segments={metricSegments} density="compact" />
+          <p className="mt-2 text-xs text-slate-400">{headerConfig.description}</p>
+        </div>
+        {headerConfig.actions && <div className="shrink-0">{headerConfig.actions}</div>}
       </div>
-
-      <PageHeader
-        eyebrow={t('automation.title')}
-        title={headerConfig.title}
-        description={headerConfig.description}
-        actions={headerConfig.actions}
-      />
 
       <div className="flex-1 overflow-hidden">
         {currentTab === 'schedule' && <Scheduler embedded />}

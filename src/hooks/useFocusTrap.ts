@@ -32,12 +32,19 @@ export function useFocusTrap(isActive: boolean) {
       );
     };
 
-    // Focus the first focusable element
+    // Focus the most useful element first: an explicit autofocus marker,
+    // then the first text field, then the first focusable element.
     const focusableElements = getFocusableElements();
     if (focusableElements.length > 0) {
+      const preferred =
+        container.querySelector<HTMLElement>('[data-autofocus]') ??
+        container.querySelector<HTMLElement>(
+          'input:not([disabled]), textarea:not([disabled]), select:not([disabled])'
+        ) ??
+        focusableElements[0];
       // Small delay to ensure modal is rendered
       setTimeout(() => {
-        focusableElements[0]?.focus();
+        preferred?.focus();
       }, 50);
     }
 

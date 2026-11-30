@@ -51,6 +51,7 @@ import {
   LoadingSpinner,
   SegmentedControl,
   Select,
+  Toggle,
   Tooltip,
 } from '@/components/ui';
 
@@ -316,16 +317,16 @@ export default function PatcherSettingsDrawer({
                                   {ide.displayName || ide.name}
                                 </div>
                                 {ide.isPatched ? (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold uppercase">
+                                  <span className="text-2xs px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-400 font-semibold uppercase">
                                     {t('patcher.patched')}
                                   </span>
                                 ) : ide.canPatch ? (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold uppercase">
+                                  <span className="text-2xs px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-semibold uppercase">
                                     {t('patcher.canPatch')}
                                   </span>
                                 ) : null}
                                 {ide.isRunning && (
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 font-semibold uppercase">
+                                  <span className="text-2xs px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-400 font-semibold uppercase">
                                     {t('patcher.running')}
                                   </span>
                                 )}
@@ -405,17 +406,14 @@ export default function PatcherSettingsDrawer({
                           <HelpCircle className="w-3.5 h-3.5 text-slate-600 hover:text-slate-400 cursor-help transition-colors" />
                         </Tooltip>
                       </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          {/* eslint-disable-next-line no-restricted-syntax -- custom-styled switch; kit Toggle has a different visual contract */}
-                          <input
-                            type="checkbox"
+                        <Toggle
+                          label=""
                           checked={config.proxyEnabled ?? false}
-                          onChange={async (e) => {
-                            const enabled = e.target.checked;
+                          onChange={async enabled => {
                             setConfig(prev =>
                               prev ? { ...prev, proxyEnabled: enabled } : null
                             );
-                            
+
                             // Auto-start/stop proxy when toggled
                             try {
                               if (enabled) {
@@ -427,16 +425,12 @@ export default function PatcherSettingsDrawer({
                               }
                             } catch (error) {
                               toast.error(String(error));
-                              // Revert toggle on error
                               setConfig(prev =>
                                 prev ? { ...prev, proxyEnabled: !enabled } : null
                               );
                             }
                           }}
-                          className="sr-only peer"
                         />
-                        <div className="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-cyan-500/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-cyan-500"></div>
-                      </label>
                     </div>
                     
                     <div className="space-y-3">

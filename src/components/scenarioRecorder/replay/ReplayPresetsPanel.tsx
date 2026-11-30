@@ -48,7 +48,7 @@ export function ReplayPresetsPanel({
           value={presetName}
           onChange={e => setPresetName(e.target.value)}
           placeholder={t('recorder.replay.presetNamePlaceholder')}
-          className="h-9"
+          className="h-8"
         />
         <Button
           size="sm"

@@ -113,7 +113,7 @@ export function ProvidersOverview(props: ProvidersOverviewProps): JSX.Element {
                       title={t(meta.labelKey)}
                       className={cn('h-1.5 w-1.5 shrink-0 rounded-full', meta.dotClass)}
                     />
-                    <ChevronRight size={13} className="shrink-0 text-slate-600" />
+                    <ChevronRight size={14} className="shrink-0 text-slate-600" />
                   </ButtonBase>
                 );
               })}

@@ -57,7 +57,7 @@ export function VellyConnectionCard() {
 
   if (!count) {
     return (
-      <GlassCard className="mx-auto w-full max-w-[1200px] p-4">
+      <GlassCard className="w-full max-w-[1600px] p-4">
         <EmptyState
           icon={Server}
           title={isRu ? 'Модели Velly не найдены' : 'No Velly models found'}
@@ -72,7 +72,7 @@ export function VellyConnectionCard() {
   }
 
   return (
-    <GlassCard className="mx-auto w-full max-w-[1200px] space-y-3 p-4">
+    <GlassCard className="w-full max-w-[1600px] space-y-3 p-4">
       <h2 className="text-sm font-semibold text-white">Velly → AI Gateway</h2>
       <p className="text-xs text-slate-400">
         {isRu

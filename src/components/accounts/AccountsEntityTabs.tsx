@@ -20,6 +20,7 @@ export function AccountsEntityTabs({
   return (
     <div className="flex items-center gap-1 min-w-0 shrink-0">
       <TabButton
+        size="sm"
         active={value === 'accounts'}
         onClick={() => onChange('accounts')}
         icon={<Users size={14} />}
@@ -32,6 +33,7 @@ export function AccountsEntityTabs({
         }
       />
       <TabButton
+        size="sm"
         active={value === 'profiles'}
         onClick={() => onChange('profiles')}
         icon={<LayoutGrid size={14} />}

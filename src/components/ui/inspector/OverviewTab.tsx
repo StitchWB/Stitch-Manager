@@ -68,28 +68,28 @@ export function OverviewTab({
         <div className="grid grid-cols-2 divide-x divide-y divide-white/[0.04]">
           <div className="p-2.5 flex items-center gap-2">
             <div className="w-7 h-7 rounded-md bg-indigo-500/10 border border-indigo-500/15 flex items-center justify-center shrink-0">
-              <Activity size={13} className="text-indigo-300" />
+              <Activity size={14} className="text-indigo-300" />
             </div>
             <div className="min-w-0">
-              <p className="text-[9px] text-slate-500 uppercase tracking-wide">{t('accounts.activations')}</p>
+              <p className="text-2xs text-slate-500 uppercase tracking-wide">{t('accounts.activations')}</p>
               <p className="text-sm font-semibold text-white tabular-nums">{account.useCount || 0}</p>
             </div>
           </div>
           <div className="p-2.5 flex items-center gap-2">
             <div className="w-7 h-7 rounded-md bg-sky-500/10 border border-sky-500/15 flex items-center justify-center shrink-0">
-              <LogIn size={13} className="text-sky-300" />
+              <LogIn size={14} className="text-sky-300" />
             </div>
             <div className="min-w-0">
-              <p className="text-[9px] text-slate-500 uppercase tracking-wide">{t('accounts.logins')}</p>
+              <p className="text-2xs text-slate-500 uppercase tracking-wide">{t('accounts.logins')}</p>
               <p className="text-sm font-semibold text-white tabular-nums">{account.loginCount || 0}</p>
             </div>
           </div>
           <div className="p-2.5 flex items-center gap-2">
             <div className="w-7 h-7 rounded-md bg-emerald-500/10 border border-emerald-500/15 flex items-center justify-center shrink-0">
-              <Gauge size={13} className="text-emerald-300" />
+              <Gauge size={14} className="text-emerald-300" />
             </div>
             <div className="min-w-0">
-              <p className="text-[9px] text-slate-500 uppercase tracking-wide">{t('accounts.successRate')}</p>
+              <p className="text-2xs text-slate-500 uppercase tracking-wide">{t('accounts.successRate')}</p>
               <p className={cn(
                 'text-sm font-semibold tabular-nums',
                 account.successRate == null && 'text-slate-500',
@@ -107,10 +107,10 @@ export function OverviewTab({
               'w-7 h-7 rounded-md flex items-center justify-center shrink-0 border',
               account.errorCount > 0 ? 'bg-red-500/10 border-red-500/15' : 'bg-white/[0.04] border-white/[0.06]',
             )}>
-              <AlertTriangle size={13} className={account.errorCount > 0 ? 'text-red-300' : 'text-slate-500'} />
+              <AlertTriangle size={14} className={account.errorCount > 0 ? 'text-red-300' : 'text-slate-500'} />
             </div>
             <div className="min-w-0">
-              <p className="text-[9px] text-slate-500 uppercase tracking-wide">{t('accounts.errorsLabel')}</p>
+              <p className="text-2xs text-slate-500 uppercase tracking-wide">{t('accounts.errorsLabel')}</p>
               {account.errorCount > 0 ? (
                 <div className="flex items-center gap-1">
                   <p className="text-sm font-semibold text-red-400 tabular-nums">{account.errorCount}</p>

@@ -154,7 +154,7 @@ export default function AiOverview() {
       />
 
       <div className="flex-1 overflow-y-auto p-4 md:p-6">
-        <div className="mx-auto max-w-7xl space-y-6">
+        <div className="w-full max-w-[1600px] space-y-6">
           {groups.map(group => (
             <section key={group.title}>
               <div className="mb-3">
@@ -168,7 +168,7 @@ export default function AiOverview() {
                     <GlassCard key={action.title} className="group p-4 transition-colors hover:border-white/15">
                       <div className="flex items-start gap-3">
                         <div className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', action.tone)}>
-                          <Icon size={17} />
+                          <Icon size={16} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <h3 className="text-sm font-medium text-slate-100">{action.title}</h3>

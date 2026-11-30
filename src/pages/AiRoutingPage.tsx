@@ -120,7 +120,7 @@ export default function AiRoutingPage() {
       />
 
       <div className="shrink-0 border-b border-white/[0.06] px-4 md:px-6">
-        <div data-testid="routing-tab-strip" className="mx-auto flex w-full max-w-[1500px] items-center gap-1 overflow-x-auto py-2">
+        <div data-testid="routing-tab-strip" className="flex w-full max-w-[1600px] items-center gap-1 overflow-x-auto py-2">
           {ROUTING_TABS.map(tabId => {
             const active = routingTab === tabId;
             return (
@@ -144,7 +144,7 @@ export default function AiRoutingPage() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         <div className="flex-1 space-y-3 overflow-auto p-3 md:p-4">
-          <div className="mx-auto flex w-full max-w-[1500px] flex-col gap-3">
+          <div className="flex w-full max-w-[1600px] flex-col gap-3">
             {routingTab === 'board' && <RoleChainBoard />}
             {routingTab === 'board' && (
               <RoutingGraphBoard

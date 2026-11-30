@@ -11,6 +11,7 @@ export const ownership: OwnershipTranslations = {
     filterShared: "Shared",
     filterGroup: "Grouped",
     shareGroup: "Share with group…",
+    shareOwnerOnly: "Only the owner can share this key",
     shareGroupTitle: "Account groups",
     bulkToGroup: "To group",
     groupTooltip: "Groups: {groups}",

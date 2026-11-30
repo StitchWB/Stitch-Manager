@@ -266,7 +266,7 @@ export default function Settings() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
-        <div className="w-14 md:w-64 border-r border-white/5 bg-vsc-panel/50 flex flex-col p-2 md:p-4 gap-1 overflow-y-auto">
+        <div className="w-14 md:w-56 border-r border-white/5 bg-vsc-panel/50 flex flex-col p-2 md:p-4 gap-1 overflow-y-auto">
           {categories.map(cat => (
             <TabButton
               key={cat.id}
@@ -282,7 +282,7 @@ export default function Settings() {
         </div>
 
         {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-8 relative">
+        <div className="flex-1 overflow-y-auto p-4 md:p-6 relative">
           {/* Transition wrapper */}
           <div
             className={`transition-all duration-150 ease-out ${isTransitioning ? 'opacity-0 translate-y-2' : 'opacity-100 translate-y-0'
@@ -293,27 +293,29 @@ export default function Settings() {
         </div>
       </div>
 
-      {/* Footer / Status Bar (optional, for save status) */}
-      <div className="px-6 py-3 border-t border-white/5 bg-vsc-panel flex justify-end items-center gap-4">
-        {isSaving && (
-          <span className="text-xs text-slate-400 flex items-center gap-1.5 animate-pulse">
-            <LoadingSpinner size="xs" color="muted" />
-            {t('common.saving')}
-          </span>
-        )}
-        {saveStatus === 'success' && !isSaving && (
-          <span className="text-xs text-emerald-400 flex items-center gap-1.5 animate-in fade-in slide-in-from-bottom-2">
-            <CheckCircle className="w-3.5 h-3.5" />
-            {t('settings.settingsSaved')}
-          </span>
-        )}
-        {saveStatus === 'error' && (
-          <span className="text-xs text-red-400 flex items-center gap-1.5">
-            <AlertCircle className="w-3.5 h-3.5" />
-            {errorMessage || t('settings.failedToSave')}
-          </span>
-        )}
-      </div>
+      {/* Footer / Status Bar (only while a save status is shown) */}
+      {(isSaving || saveStatus !== 'idle') && (
+        <div className="px-6 py-3 border-t border-white/5 bg-vsc-panel flex justify-end items-center gap-4">
+          {isSaving && (
+            <span className="text-xs text-slate-400 flex items-center gap-1.5 animate-pulse">
+              <LoadingSpinner size="xs" color="muted" />
+              {t('common.saving')}
+            </span>
+          )}
+          {saveStatus === 'success' && !isSaving && (
+            <span className="text-xs text-emerald-400 flex items-center gap-1.5 animate-in fade-in slide-in-from-bottom-2">
+              <CheckCircle className="w-3.5 h-3.5" />
+              {t('settings.settingsSaved')}
+            </span>
+          )}
+          {saveStatus === 'error' && (
+            <span className="text-xs text-red-400 flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5" />
+              {errorMessage || t('settings.failedToSave')}
+            </span>
+          )}
+        </div>
+      )}
     </div>
   );
 }

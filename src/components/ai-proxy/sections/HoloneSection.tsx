@@ -439,7 +439,7 @@ export function HoloneSection() {
                         </TableCell>
                         <TableCell className="px-0 py-1 pr-2 text-slate-300 font-mono whitespace-nowrap">{f.rule_id}</TableCell>
                         <TableCell className="px-0 py-1 pr-2 whitespace-nowrap">
-                          <span className={cn('text-[9px] uppercase tracking-wider font-medium', SEVERITY_TEXT_COLORS[f.severity])}>
+                          <span className={cn('text-2xs uppercase tracking-wider font-medium', SEVERITY_TEXT_COLORS[f.severity])}>
                             {f.severity}
                           </span>
                         </TableCell>

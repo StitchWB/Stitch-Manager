@@ -191,7 +191,7 @@ export function SyncPreviewPanel({
           {warnings.length ? (
             <div className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3">
               <h3 className="flex items-center gap-2 text-xs font-semibold text-amber-300">
-                <AlertTriangle size={13} />
+                <AlertTriangle size={14} />
                 {t('modelSync.preview.warnings')}
               </h3>
               <ul className="mt-2 space-y-1 text-xs text-amber-200/90">

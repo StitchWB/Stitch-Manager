@@ -171,7 +171,7 @@ export function TotpBadge({
             {formatCode(code)}
           </span>
           <TotpTimer period={period} size={20} strokeWidth={2} showText={false} />
-          <Copy size={13} className="opacity-60" />
+          <Copy size={14} className="opacity-60" />
         </ButtonBase>
       </Tooltip>
     );

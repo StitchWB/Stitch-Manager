@@ -221,7 +221,7 @@ export default function PluginAccessPanel() {
   return (
     <>
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {/* Access by role matrix */}
           <div className="rounded-xl border border-white/[0.06] bg-black/40 backdrop-blur-sm overflow-hidden">
             <div className="px-5 py-3 border-b border-white/[0.06] flex items-center justify-between">

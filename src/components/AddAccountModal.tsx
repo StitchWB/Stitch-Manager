@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import type { ProviderName } from '../types/ui';
 import { useAppStore } from '../stores/app';
 import { t } from '../lib/i18n';
@@ -29,7 +29,6 @@ export default function AddAccountModal({ isOpen, onClose, onSubmit }: AddAccoun
   const isWebSession = getProvider(provider)?.webSession === true;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const emailInputRef = useRef<HTMLInputElement>(null);
 
   // Force re-render when language changes
   void language; // Force re-render on language change
@@ -124,7 +123,6 @@ export default function AddAccountModal({ isOpen, onClose, onSubmit }: AddAccoun
 
         {/* Email Input */}
         <Input
-          ref={emailInputRef}
           label={t('accounts.email')}
           id="email-input"
           type="email"

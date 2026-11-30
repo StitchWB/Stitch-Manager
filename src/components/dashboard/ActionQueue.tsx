@@ -31,9 +31,9 @@ const SEVERITY_ACTION_CLASSES: Record<ActionItem['severity'], string> = {
 
 function SeverityIcon({ severity }: { severity: ActionItem['severity'] }) {
   const className = cn('shrink-0', SEVERITY_ICON_CLASSES[severity]);
-  if (severity === 'danger') return <OctagonAlert size={13} className={className} aria-hidden="true" />;
-  if (severity === 'warn') return <AlertTriangle size={13} className={className} aria-hidden="true" />;
-  return <Info size={13} className={className} aria-hidden="true" />;
+  if (severity === 'danger') return <OctagonAlert size={14} className={className} aria-hidden="true" />;
+  if (severity === 'warn') return <AlertTriangle size={14} className={className} aria-hidden="true" />;
+  return <Info size={14} className={className} aria-hidden="true" />;
 }
 
 export function ActionQueue({ items }: ActionQueueProps) {

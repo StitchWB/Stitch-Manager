@@ -26,7 +26,7 @@ export function AccountRowQuickActions({
     <div
       className={cn(
         'flex items-center gap-0.5',
-        'opacity-0 group-hover/row:opacity-100 transition-opacity duration-150'
+        'opacity-0 transition-opacity group-hover/row:opacity-100 group-focus-within/row:opacity-100 duration-150'
       )}
       onClick={(e) => e.stopPropagation()}
     >

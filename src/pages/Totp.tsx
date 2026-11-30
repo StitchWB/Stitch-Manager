@@ -42,6 +42,7 @@ import { TotpBadge } from '../components/totp/TotpBadge';
 import { ShareToGroupPicker } from '@/components/ai-groups/ShareToGroupPicker';
 import { isOtpauthUri, parseOtpauthUri } from '@/lib/otpauth';
 import { cn } from '../lib/utils';
+import { useUIState } from '@/hooks/useUIState';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { Select } from '@/components/ui/Select';
 
@@ -109,11 +110,11 @@ export default function Totp() {
 
   const [armedDeleteId, setArmedDeleteId] = useState<string | null>(null);
 
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<'newest' | 'alpha'>('newest');
-  const [grouped, setGrouped] = useState(true);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [ownershipFilter, setOwnershipFilter] = useState<'all' | 'mine' | 'shared'>('all');
+  const [query, setQuery] = useUIState('totp-query', '', 'session');
+  const [sort, setSort] = useUIState<'newest' | 'alpha'>('totp-sort', 'newest', 'persist');
+  const [grouped, setGrouped] = useUIState('totp-grouped', true, 'persist');
+  const [collapsed, setCollapsed] = useUIState<Record<string, boolean>>('totp-collapsed', {}, 'persist');
+  const [ownershipFilter, setOwnershipFilter] = useUIState<'all' | 'mine' | 'shared'>('totp-ownership-filter', 'all', 'persist');
 
   // Share-to-group picker state
   const [shareKey, setShareKey] = useState<TotpKey | null>(null);
@@ -511,7 +512,7 @@ export default function Totp() {
                   onClick={() => toggleGroup(g.issuer)}
                   className="flex w-full items-center gap-1.5 px-1 pt-3 pb-1 text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors"
                 >
-                  {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+                  {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
                   <span className="truncate">{g.issuer ?? t('totp.noIssuer')}</span>
                   <span className="font-normal text-slate-600">{g.keys.length}</span>
                 </ButtonBase>
@@ -693,6 +694,7 @@ function TotpKeyRow({
                 icon: <Share2 size={14} />,
                 onSelect: () => onShare?.(),
                 disabled: !totpKey.mine,
+                disabledReason: totpKey.mine ? undefined : t('ownership.shareOwnerOnly'),
               },
             ]}
           />

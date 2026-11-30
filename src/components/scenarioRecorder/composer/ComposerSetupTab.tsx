@@ -57,7 +57,7 @@ export function ComposerSetupTab({
             }
           }))
           }
-          className="h-9" />
+          className="h-8" />
 
       </FormGrid>
 
@@ -80,7 +80,7 @@ export function ComposerSetupTab({
                 }
               }))
               }
-              className="h-9" />
+              className="h-8" />
 
               <Input
               label="Default config JSON"
@@ -94,7 +94,7 @@ export function ComposerSetupTab({
                 }
               }))
               }
-              className="h-9" />
+              className="h-8" />
 
             </FormGrid>
 
@@ -114,7 +114,7 @@ export function ComposerSetupTab({
                 }
               }))
               }
-              className="h-9" />
+              className="h-8" />
 
               <Input
               label="Default credential password"
@@ -131,7 +131,7 @@ export function ComposerSetupTab({
                 }
               }))
               }
-              className="h-9" />
+              className="h-8" />
 
             </FormGrid>
           </div> :
@@ -155,14 +155,14 @@ export function ComposerSetupTab({
               label="Input key"
               value={key}
               onChange={(e) => updateInputDefault(key, e.target.value, value)}
-              className="h-9" />
+              className="h-8" />
 
                 <div className="flex items-end gap-2">
                   <Input
                 label="Default value"
                 value={value}
                 onChange={(e) => updateInputDefault(key, key, e.target.value)}
-                className="h-9" />
+                className="h-8" />
 
                   <Button size="xs" variant="danger" onClick={() => removeInputDefault(key)}>{t("recorder.composer_setup_tab.remove")}
 

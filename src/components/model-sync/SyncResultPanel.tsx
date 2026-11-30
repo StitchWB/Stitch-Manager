@@ -32,7 +32,7 @@ export function SyncResultPanel({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${result.ok ? 'bg-emerald-500/10 text-emerald-300' : 'bg-red-500/10 text-red-300'}`}>
-            <CheckCircle2 size={17} />
+            <CheckCircle2 size={16} />
           </div>
           <div>
             <h2 className="text-sm font-semibold text-slate-100">{t('modelSync.result.title')}</h2>

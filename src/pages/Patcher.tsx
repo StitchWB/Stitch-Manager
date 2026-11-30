@@ -245,7 +245,7 @@ export default function PatcherV2() {
       />
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1600px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {/* Error Alert */}
           {error && (
             <div className="bg-red-500/10 border border-red-500/20 rounded-lg p-3 flex items-center gap-3">
@@ -313,7 +313,13 @@ export default function PatcherV2() {
 
           {/* IDE Tabs and Content */}
           {detectedIDEs.length > 0 && (
-            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
+            <div
+              className={
+                currentIDE?.type === 'kiro'
+                  ? 'grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_400px]'
+                  : 'grid grid-cols-1 gap-6'
+              }
+            >
               <section className="glass-card overflow-hidden relative">
                 {/* Loading Overlay for Rescan */}
                   {scanning && (

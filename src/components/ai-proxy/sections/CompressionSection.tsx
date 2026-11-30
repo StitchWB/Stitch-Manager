@@ -169,7 +169,7 @@ export function CompressionSection() {
               <div className="text-lg font-bold text-indigo-400">
                 {stats?.tokens_saved?.toLocaleString() ?? 0}
               </div>
-              <div className="text-[9px] text-slate-500 uppercase tracking-wide">
+              <div className="text-2xs text-slate-500 uppercase tracking-wide">
                 {t('aiHub.compression.tokensSaved')}
               </div>
             </div>
@@ -177,7 +177,7 @@ export function CompressionSection() {
               <div className="text-lg font-bold text-emerald-400">
                 {stats?.avg_savings_pct != null ? `${stats.avg_savings_pct.toFixed(1)}%` : '0%'}
               </div>
-              <div className="text-[9px] text-slate-500 uppercase tracking-wide">
+              <div className="text-2xs text-slate-500 uppercase tracking-wide">
                 {t('aiHub.compression.avgSavings')}
               </div>
             </div>
@@ -201,7 +201,7 @@ export function CompressionSection() {
                   <span className="text-xs font-medium text-white">
                     {t('aiHub.compression.rtkFilters')}
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 uppercase tracking-wide">
+                  <span className="text-2xs px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 uppercase tracking-wide">
                     {t('aiHub.compression.badgeStdout')}
                   </span>
                 </div>
@@ -209,7 +209,7 @@ export function CompressionSection() {
                   {['pytest', 'vitest', 'jest', 'eslint', 'mypy', 'ruff', 'cargo test', 'npm test'].map(cmd => (
                     <span
                       key={cmd}
-                      className="text-[9px] px-1.5 py-0.5 rounded bg-white/5 text-slate-400 font-mono"
+                      className="text-2xs px-1.5 py-0.5 rounded bg-white/5 text-slate-400 font-mono"
                     >
                       {cmd}
                     </span>
@@ -237,7 +237,7 @@ export function CompressionSection() {
                   <span className="text-xs font-medium text-white">
                     {t('aiHub.compression.caveman')}
                   </span>
-                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 uppercase tracking-wide">
+                  <span className="text-2xs px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 uppercase tracking-wide">
                     {t('aiHub.compression.badgeTokens')}
                   </span>
                 </div>

@@ -9,6 +9,7 @@ export interface OwnershipTranslations {
     filterShared: string;
     filterGroup: string;
     shareGroup: string;
+    shareOwnerOnly: string;
     shareGroupTitle: string;
     bulkToGroup: string;
     groupTooltip: string;

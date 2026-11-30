@@ -57,10 +57,15 @@ export interface CodesTranslations {
       title: string;
       message: string;
       confirm: string;
+      bulkTitle: string;
+      bulkMessage: string;
+      revokeSelected: string;
+      clearSelection: string;
     };
     toasts: {
       issued: string;
       revoked: string;
+      revokedPartial: string;
       issueFailed: string;
       loadFailed: string;
       errorUnknown: string;

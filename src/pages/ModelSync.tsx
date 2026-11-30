@@ -343,7 +343,7 @@ export default function ModelSync() {
             {t('modelSync.loading')}
           </div>
         ) : (
-          <div className="mx-auto max-w-7xl space-y-6">
+          <div className="w-full max-w-[1600px] space-y-6">
             {loadError ? (
               <div className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-200">
                 <span className="font-semibold">{t('modelSync.loadError')}: </span>

@@ -234,18 +234,18 @@ const ImapTestInline = memo(
   }) => (
     <span className="flex items-center gap-1.5">
       {saveStatus === 'saved' && (
-        <span className="text-[9px] font-bold uppercase text-emerald-500 tracking-widest">
+        <span className="text-2xs font-bold uppercase text-emerald-500 tracking-widest">
           {t('autoReg.saved')}
         </span>
       )}
       {testStatus === 'success' && (
-        <span className="flex items-center gap-1 text-[9px] font-bold text-emerald-400 uppercase tracking-wider">
+        <span className="flex items-center gap-1 text-2xs font-bold text-emerald-400 uppercase tracking-wider">
           <CheckCircle size={11} /> {t('identity.imapOk')}
         </span>
       )}
       {testStatus === 'error' && (
         <Tooltip content={testError || 'Connection failed'}>
-          <span className="flex items-center gap-1 text-[9px] font-bold text-red-400 uppercase tracking-wider cursor-help">
+          <span className="flex items-center gap-1 text-2xs font-bold text-red-400 uppercase tracking-wider cursor-help">
             <XCircle size={11} /> {t('common.error')}
           </span>
         </Tooltip>
@@ -520,7 +520,7 @@ export function IdentitySystemCard({
                       type="button"
                       onClick={() => insertShortcode(code)}
                       disabled={disabled}
-                      className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-500 hover:text-slate-300 border border-white/5 transition-colors"
+                      className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-500 hover:text-slate-300 border border-white/5 transition-colors"
                     >
                       {code}
                     </button>
@@ -590,7 +590,7 @@ export function IdentitySystemCard({
                       type="button"
                       onClick={() => insertShortcode(code)}
                       disabled={disabled}
-                      className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-500 hover:text-slate-300 border border-white/5 transition-colors"
+                      className="text-2xs font-mono px-1.5 py-0.5 rounded bg-white/5 text-slate-500 hover:text-slate-300 border border-white/5 transition-colors"
                     >
                       {code}
                     </button>

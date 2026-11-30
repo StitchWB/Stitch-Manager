@@ -23,6 +23,7 @@ import type {
 } from '@/lib/backend/modules/aiGateway';
 import { PublicModelForm } from '@/components/ai-gateway/PublicModelForm';
 import { useAiProvidersController } from './hooks/useAiProvidersController';
+import { useUIState } from '@/hooks/useUIState';
 import { useLocalChatToken } from '../hooks/useLocalChatToken';
 import { useAiHubCopy } from './hooks/useAiHubCopy';
 import { ProxyStatusBar } from '@/components/ai-proxy/sections/ProxyStatusBar';
@@ -85,9 +86,9 @@ export default function AiProvidersPage() {
   const createUpstreamModel = useAiGatewayStore(state => state.createUpstreamModel);
   const migrateLegacyData = useAiGatewayStore(state => state.migrateLegacyData);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
-  const [tab, setTab] = useState<DetailTab>('keys');
+  const [selectedId, setSelectedId] = useUIState<string | null>('ai-providers-selected', null, 'session');
+  const [search, setSearch] = useUIState('ai-providers-search', '', 'session');
+  const [tab, setTab] = useUIState<DetailTab>('ai-providers-tab', 'keys', 'session');
   const [keyBusy, setKeyBusy] = useState(false);
   const [keyTestResults, setKeyTestResults] = useState<Record<string, CredentialProbeResult>>({});
   const [refreshingProvider, setRefreshingProvider] = useState(false);
@@ -509,13 +510,15 @@ export default function AiProvidersPage() {
         />
       </div>
 
-      <div className="shrink-0 px-4 pt-2 md:px-6">
-        <LegacyMigrationBanner
-          visible={!loading.endpoints && endpoints.length === 0 && legacyCount > 0}
-          busy={migrating}
-          onMigrate={() => void handleMigrate()}
-        />
-      </div>
+      {!loading.endpoints && endpoints.length === 0 && legacyCount > 0 && (
+        <div className="shrink-0 px-4 pt-2 md:px-6">
+          <LegacyMigrationBanner
+            visible
+            busy={migrating}
+            onMigrate={() => void handleMigrate()}
+          />
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 gap-4 p-4 md:p-6">
         {endpoints.length === 0 && !loading.endpoints ? (

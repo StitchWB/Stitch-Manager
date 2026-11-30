@@ -171,7 +171,7 @@ export function MailSidebarAccounts({
         value={searchInput}
         onChange={event => setSearchInput(event.target.value)}
         placeholder={t('mail.accountSearchPlaceholder')}
-        leftIcon={<Search size={13} />}
+        leftIcon={<Search size={14} />}
         containerClassName="mb-2"
         aria-label={t('mail.accountSearchPlaceholder')}
       />
@@ -227,7 +227,7 @@ export function MailSidebarAccounts({
               />
               <span className="text-[11px] truncate flex-1">{account.email}</span>
               {!hasMailbox ? (
-                <span className="text-[9px] text-amber-400/80 shrink-0 uppercase tracking-wider">
+                <span className="text-2xs text-amber-400/80 shrink-0 uppercase tracking-wider">
                   ?
                 </span>
               ) : (

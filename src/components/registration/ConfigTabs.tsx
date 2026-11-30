@@ -37,7 +37,7 @@ export function ConfigTabs({ activeTab, onTabChange, disabled }: ConfigTabsProps
             icon={tab.icon}
             label={tab.label}
             disabled={disabled}
-            className="flex-1 !px-0.5 !py-1.5 !gap-1 text-[9px] font-bold tracking-tight"
+            className="flex-1 !px-0.5 !py-1.5 !gap-1 text-2xs font-bold tracking-tight"
           />
         ))}
       </div>

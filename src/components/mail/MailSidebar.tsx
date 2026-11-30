@@ -407,7 +407,7 @@ export function MailSidebar({
                             <OverflowMenu
                               size="sm"
                               triggerLabel={t('common.more')}
-                              className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"
+                              className="opacity-60 hover:opacity-100 focus-within:opacity-100 transition-opacity"
                               items={[
                                 {
                                   id: 'copyEmail',

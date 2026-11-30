@@ -26,7 +26,7 @@ export function ReplayControls({
       <>
         <Button
           size="sm"
-          className="h-9"
+          className="h-8"
           variant="secondary"
           onClick={onRefresh}
           disabled={refreshDisabled}
@@ -36,7 +36,7 @@ export function ReplayControls({
         </Button>
         <Button
           size="sm"
-          className="h-9"
+          className="h-8"
           variant="secondary"
           onClick={() => onReplay()}
           leftIcon={<PlayCircle size={16} />}>
@@ -46,7 +46,7 @@ export function ReplayControls({
         {onComposeFlow ?
         <Button
           size="sm"
-          className="h-9"
+          className="h-8"
           variant="secondary"
           onClick={onComposeFlow}
           leftIcon={<GitBranch size={16} />}>{t("recorder.profile_scenarios_panel.flow_composer")}
@@ -56,7 +56,7 @@ export function ReplayControls({
         null}
         <Button
           size="sm"
-          className="h-9 px-4"
+          className="h-8 px-4"
           variant="primary"
           onClick={onRecord}
           leftIcon={<PlusCircle size={16} />}>

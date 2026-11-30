@@ -464,7 +464,7 @@ export default function Mail() {
       />
 
       <div className="flex-1 min-h-0 overflow-y-auto xl:overflow-hidden px-4 pb-4 md:px-6 md:pb-6">
-        <div className="max-w-[1720px] mx-auto h-full pt-4 flex flex-col gap-3">
+        <div className="max-w-[1600px] h-full pt-4 flex flex-col gap-3">
           {runtime.error ? (
             <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 flex items-center justify-between gap-3">
               <p className="text-xs text-red-200">{runtime.error}</p>

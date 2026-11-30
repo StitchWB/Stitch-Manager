@@ -65,6 +65,7 @@ export interface CommonTranslations {
     status: string;
     statuses: {
       active: string;
+      banned: string;
       inactive: string;
       error: string;
       warning: string;

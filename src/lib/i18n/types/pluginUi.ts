@@ -8,6 +8,7 @@ export interface PluginUiTranslations {
     confirmToggle: string;
     pluginNotInstalled: string;
     pluginNotInstalledDescription: string;
+    openInMarketplace: string;
     noData: string;
     truncatedRows: string;
     emptyHint: string;

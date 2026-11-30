@@ -112,7 +112,7 @@ export function PublicModelForm({ model, prefill, open, onClose, onCreated }: Pu
   const footer = (
     <div className="flex justify-end gap-3">
       <Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
-      <Button disabled={loading || (!model && !id.trim())} onClick={handleSubmit}>
+      <Button type="submit" form="public-model-form" disabled={loading || (!model && !id.trim())}>
         {loading ? t('aiGateway.cred.saving') : model ? t('aiGateway.cred.update') : t('aiGateway.cred.create')}
       </Button>
     </div>
@@ -120,7 +120,15 @@ export function PublicModelForm({ model, prefill, open, onClose, onCreated }: Pu
 
   return (
     <Modal isOpen={open} onClose={onClose} title={model ? t('aiGateway.form.editPublicModelTitle') : t('aiGateway.form.addPublicModelTitle')} size="md" footer={footer}>
-      <div className="space-y-4">
+      <form
+        id="public-model-form"
+        noValidate
+        className="space-y-4"
+        onSubmit={e => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+      >
         <div>
           <label className="text-sm font-medium">{t('aiGateway.form.modelName')}</label>
           <Input
@@ -239,7 +247,7 @@ export function PublicModelForm({ model, prefill, open, onClose, onCreated }: Pu
             aria-expanded={showAdvanced}
             className="flex items-center gap-1 rounded-md px-1 py-0.5 text-xs font-medium text-slate-400 transition-colors hover:text-slate-200"
           >
-            {showAdvanced ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+            {showAdvanced ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
             {t('aiGateway.form.advanced')}
           </ButtonBase>
           {showAdvanced && (
@@ -257,7 +265,7 @@ export function PublicModelForm({ model, prefill, open, onClose, onCreated }: Pu
         </div>
 
         {error && <div className="text-sm text-red-400">{error}</div>}
-      </div>
+      </form>
     </Modal>
   );
 }

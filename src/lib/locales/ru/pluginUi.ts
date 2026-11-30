@@ -10,6 +10,7 @@ export const pluginUi: PluginUiTranslations = {
     confirmToggle: "Переключить этот параметр?",
     pluginNotInstalled: "Плагин не установлен",
     pluginNotInstalledDescription: "Плагин не установлен или недоступен.",
+    openInMarketplace: "Открыть в Marketplace",
     noData: "Нет данных",
     truncatedRows: "Показано {shown} из {total} строк",
     emptyHint: "Данные появятся здесь, когда станут доступны.",

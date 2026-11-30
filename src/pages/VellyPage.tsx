@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { safeInvoke } from '@/lib/backend/core/invoke';
 import { hasFetched } from '@/lib/backend/modules/servicePlugins';
 import { useServicePlugins } from '@/hooks/useServicePlugins';
+import { useUIState } from '@/hooks/useUIState';
 import { t } from '@/lib/i18n';
 import { useChatStore } from '@/stores/chat';
 
@@ -25,10 +26,10 @@ const invoke = <T,>(command: string, params: Record<string, unknown> = {}) => sa
 export default function VellyPage() {
   const navigate = useNavigate();
   const plugins = useServicePlugins();
-  const [tab, setTab] = useState<Tab>('models');
+  const [tab, setTab] = useUIState<Tab>('velly-tab', 'models', 'session');
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [connection, setConnection] = useState<Connection>();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useUIState('velly-query', '', 'session');
   const [allModels, setAllModels] = useState(false);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -94,19 +95,24 @@ export default function VellyPage() {
         </div>
         <div className="flex items-center gap-2">
           <Button variant="ghost" size="sm" disabled={!!busy} leftIcon={<RefreshCw size={14} />} onClick={() => { void run('refresh_catalog'); }}>Обновить</Button>
-          <Button variant={snapshot?.running ? 'secondary' : 'primary'} size="sm" disabled={!!busy || !snapshot} leftIcon={snapshot?.running ? <Square size={12} /> : <Play size={13} />} onClick={() => { void run(snapshot?.running ? 'stop_bridge' : 'start_bridge', { profile: form.profile, node: form.node }); }}>{snapshot?.running ? 'Остановить' : 'Подключить'}</Button>
+          <Button variant={snapshot?.running ? 'secondary' : 'primary'} size="sm" disabled={!!busy || !snapshot} leftIcon={snapshot?.running ? <Square size={12} /> : <Play size={14} />} onClick={() => { void run(snapshot?.running ? 'stop_bridge' : 'start_bridge', { profile: form.profile, node: form.node }); }}>{snapshot?.running ? 'Остановить' : 'Подключить'}</Button>
         </div>
       </header>
       <nav aria-label="Разделы Velly" className="flex shrink-0 gap-5 border-b border-white/[0.06] px-4">
         {tabs.map(([id, label]) => <ButtonBase key={id} role="tab" aria-selected={tab === id} onClick={() => { setTab(id); setNotice(''); setExportPath(''); }} className={`border-b-2 py-3 text-xs font-medium transition-colors ${tab === id ? 'border-indigo-400 text-indigo-200' : 'border-transparent text-slate-400 hover:text-white'}`}>{label}</ButtonBase>)}
       </nav>
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
-        <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4">
+        <div className="w-full min-w-0 max-w-[1600px] space-y-4">
           {pluginMissing ? (
             <EmptyState
               icon={Plug}
               title={t('pluginUi.pluginNotInstalled')}
               description={t('pluginUi.pluginNotInstalledDescription')}
+              action={
+                <Button onClick={() => navigate('/marketplace')}>
+                  {t('pluginUi.openInMarketplace')}
+                </Button>
+              }
             />
           ) : (<>
           {(error || loadError || snapshot?.catalogError) && <div role="alert" className="break-words rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-xs text-red-300">{error || loadError || snapshot?.catalogError}</div>}
@@ -124,7 +130,7 @@ export default function VellyPage() {
                 <div className="min-w-0"><div className="flex items-center gap-2"><span className="truncate text-xs font-medium text-slate-200" title={model.id}>{model.name}</span>{model.historicallyVerified && <Check size={12} className="shrink-0 text-emerald-400" aria-label="Инструменты проверены ранее" />}</div>{model.error && <p className="mt-1 truncate text-[11px] text-red-300" title={model.error}>{model.error}</p>}</div>
                 <span className="w-24 text-right text-[11px] tabular-nums text-slate-400">{model.context?.toLocaleString('ru-RU') || '—'}</span>
                 <div className="flex w-28 justify-end gap-1">
-                  <Button variant="ghost" size="icon" title="Копировать ID" aria-label={`Копировать ID ${model.name}`} onClick={() => { void copy(model.id); }}><Copy size={13} /></Button>
+                  <Button variant="ghost" size="icon" title="Копировать ID" aria-label={`Копировать ID ${model.name}`} onClick={() => { void copy(model.id); }}><Copy size={14} /></Button>
                   <Button variant="ghost" size="icon" title="Открыть в чате" aria-label={`В чат: ${model.name}`} onClick={() => { useChatStore.getState().setSessionModel(`velly/${model.id}`); navigate('/ai/chat'); }}><ArrowUpRight size={15} /></Button>
                   {!model.historicallyVerified && <Button variant="ghost" size="icon" disabled={!!busy} title="Проверить (расходует квоту)" aria-label={`Проверить ${model.name}`} onClick={() => { void probe(model); }}><Play size={12} /></Button>}
                 </div>
@@ -137,8 +143,8 @@ export default function VellyPage() {
             <section className="space-y-3 rounded-xl border border-white/[0.07] p-4"><h2 className="text-sm font-medium text-white">Параметры моста</h2><Input label="Профиль Velly" value={form.profile} onChange={e => setForm({ ...form, profile: e.target.value })} /><Input label="Node.js" value={form.node} onChange={e => setForm({ ...form, node: e.target.value })} /><p className="text-[11px] text-slate-500">Изменения применяются при следующем подключении моста.</p></section>
           </div>}
           {tab === 'tokens' && <div className="space-y-3">
-            <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><KeyRound size={19} className="mt-0.5 shrink-0 text-indigo-300" /><div className="min-w-0 flex-1"><h2 className="text-sm font-medium text-white">Токен API</h2><p className="mt-1 text-xs text-slate-400">Для запросов к моделям. Читается из auth.bin.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.accessTokenPresent ? 'Найден в профиле Velly' : 'Не найден в профиле Velly'}</p><Button className="mt-3" size="sm" disabled={!!busy || !connection?.accessTokenPresent} leftIcon={<Download size={13} />} onClick={() => { void run('export_secrets', { includeDeviceKey: false }); }}>Сохранить токен в файл</Button></div></div></section>
-            <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><Shield size={19} className="mt-0.5 shrink-0 text-slate-400" /><div><h2 className="text-sm font-medium text-white">Ключ устройства</h2><p className="mt-1 text-xs text-slate-400">Привязка компьютера. Для запросов моделей не нужен.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.deviceKeyPresent ? 'Найден в secret-device-key.bin' : 'Не найден в профиле Velly'}</p></div></div></section>
+            <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><KeyRound size={16} className="mt-0.5 shrink-0 text-indigo-300" /><div className="min-w-0 flex-1"><h2 className="text-sm font-medium text-white">Токен API</h2><p className="mt-1 text-xs text-slate-400">Для запросов к моделям. Читается из auth.bin.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.accessTokenPresent ? 'Найден в профиле Velly' : 'Не найден в профиле Velly'}</p><Button className="mt-3" size="sm" disabled={!!busy || !connection?.accessTokenPresent} leftIcon={<Download size={14} />} onClick={() => { void run('export_secrets', { includeDeviceKey: false }); }}>Сохранить токен в файл</Button></div></div></section>
+            <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><Shield size={16} className="mt-0.5 shrink-0 text-slate-400" /><div><h2 className="text-sm font-medium text-white">Ключ устройства</h2><p className="mt-1 text-xs text-slate-400">Привязка компьютера. Для запросов моделей не нужен.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.deviceKeyPresent ? 'Найден в secret-device-key.bin' : 'Не найден в профиле Velly'}</p></div></div></section>
           </div>}
           </>)}
         </div>

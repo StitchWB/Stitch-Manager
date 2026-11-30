@@ -99,6 +99,7 @@ jest.mock('@/components/ui', () => ({
     <div {...rest}><span>{title}</span></div>
   ),
   SkeletonLoader: () => <div data-testid="skeleton" />,
+  askConfirm: jest.fn(async () => true),
   ProgressBar: ({ value, max, variant, ...rest }: any) => (
     <div
       data-testid="progress-bar"

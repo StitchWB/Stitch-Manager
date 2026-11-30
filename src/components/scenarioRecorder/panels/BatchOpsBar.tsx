@@ -19,7 +19,7 @@ export function BatchOpsBar({ loading, refreshDisabled, onRefresh }: BatchOpsBar
 
       <Button
         size="sm"
-        className="h-9"
+        className="h-8"
         variant="secondary"
         onClick={onRefresh}
         disabled={refreshDisabled}

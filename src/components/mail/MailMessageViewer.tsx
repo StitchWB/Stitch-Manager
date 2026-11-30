@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, FileText, ImageOff, Images, MailOpen, MailSearch, Trash2, X } from 'lucide-react';
-import { Badge, EmptyState, IconButton, LoadingSpinner, SegmentedControl } from '@/components/ui';
+import { Badge, EmptyState, IconButton, LoadingSpinner, SegmentedControl, askConfirm } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { formatDateTime } from '@/lib/utils';
 import type { EmailMessage, ProviderCapabilities } from '@/lib/backend/modules/emailInbox';
@@ -60,7 +60,7 @@ export function MailMessageViewer({
   }, [viewMode, message?.html]);
 
   return (
-    <section className="bg-white/[0.03] border border-white/[0.08] rounded-xl flex flex-col h-full min-h-[420px] overflow-hidden">
+    <section className="bg-white/[0.03] border border-white/[0.08] rounded-xl flex flex-col h-full xl:min-h-[420px] overflow-hidden">
       {!message && busy ? (
         <div className="flex items-center justify-center h-full">
           <LoadingSpinner size="lg" />
@@ -128,7 +128,15 @@ export function MailMessageViewer({
                     title={t('mail.deleteAction')}
                     disabled={busy}
                     onClick={() => {
-                      void onDelete(message.id);
+                      void askConfirm({
+                        title: t('mail.confirmDeleteTitle'),
+                        message: t('mail.confirmDeleteBody'),
+                        confirmText: t('mail.deleteAction'),
+                        cancelText: t('common.cancel'),
+                        variant: 'danger',
+                      }).then(ok => {
+                        if (ok) void onDelete(message.id);
+                      });
                     }}
                     className="p-1.5 rounded text-slate-400 hover:text-red-300 hover:bg-red-500/10 disabled:opacity-50 transition-colors"
                   >

@@ -118,6 +118,9 @@ export function GroupPoolTab({ groupId }: GroupPoolTabProps) {
     setPickedEndpoint(null);
   }, []);
 
+  // Skip the picker step entirely when there is only one endpoint.
+  const effectivePickedEndpoint = pickedEndpoint ?? (endpoints.length === 1 ? endpoints[0] : null);
+
   const handleAddKeySuccess = useCallback(() => {
     void fetchPool(groupId);
     appToast.success(t('ai.groups.pool.added'), 'ai-groups');
@@ -248,7 +251,7 @@ export function GroupPoolTab({ groupId }: GroupPoolTabProps) {
 
       {/* ── Add-key modal: endpoint picker → CredentialForm ─────────────────── */}
       <Modal
-        isOpen={addKeyOpen && !pickedEndpoint}
+        isOpen={addKeyOpen && !effectivePickedEndpoint}
         onClose={closeAddKey}
         title={t('ai.groups.pool.addKey')}
         size="sm"
@@ -286,9 +289,9 @@ export function GroupPoolTab({ groupId }: GroupPoolTabProps) {
       </Modal>
 
       {/* CredentialForm (its own Modal) — rendered once an endpoint is picked */}
-      {pickedEndpoint && addKeyOpen && (
+      {effectivePickedEndpoint && addKeyOpen && (
         <CredentialForm
-          endpoint={pickedEndpoint}
+          endpoint={effectivePickedEndpoint}
           open={addKeyOpen}
           onClose={closeAddKey}
           onSuccess={handleAddKeySuccess}
