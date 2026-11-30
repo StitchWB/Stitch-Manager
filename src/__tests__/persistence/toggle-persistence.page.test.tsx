@@ -51,10 +51,8 @@ jest.mock('../../lib/backend/modules/aiProxy', () => {
     getAiProxyAccounts: jest.fn(async () => []),
     getAvailableModelsSafe: jest.fn(async () => []),
     getProviderCapabilities: jest.fn(async () => []),
-    getProviderModelMappings: jest.fn(async () => []),
     getRequestHistory: jest.fn(async () => []),
     testProviderConnection: jest.fn(async () => ({ success: true })),
-    setProviderModelMappings: jest.fn(async () => undefined),
     fetchAllQuotas: jest.fn(async () => []),
     fetchAllQuotasSafe: jest.fn(async () => []),
     fetchOpenAiAccountQuotas: jest.fn(async () => []),
@@ -80,8 +78,6 @@ jest.mock('../../lib/backend/modules/aiGateway', () => ({
   createUpstreamModel: jest.fn(),
   updateUpstreamModel: jest.fn(),
   deleteUpstreamModel: jest.fn(),
-  upsertCredentialModelAccess: jest.fn(),
-  deleteCredentialModelAccess: jest.fn(),
   createPublicModel: jest.fn(),
   updatePublicModel: jest.fn(),
   deletePublicModel: jest.fn(),
@@ -162,7 +158,6 @@ describe('AiProvidersPage toggle persistence', () => {
       credentials: [],
       upstreamModels: [],
       publicModels: [],
-      routeTargets: [],
     });
     gw.listProviderEndpoints.mockResolvedValue([endpointOpenAi] as never);
     gw.listCredentials.mockResolvedValue([credentialActive] as never);

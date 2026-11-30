@@ -33,7 +33,7 @@ export default function AiMonitorPage() {
     availableModels,
     historySummary,
     recentFailovers,
-    filteredAccounts,
+    accounts,
     accountReadiness,
     proxyBusy,
     refreshProxyInfo,
@@ -137,7 +137,7 @@ export default function AiMonitorPage() {
               availableModels={availableModels}
               historySummary={historySummary}
               recentFailovers={recentFailovers}
-              hasAccounts={filteredAccounts.length > 0}
+              hasAccounts={accounts.length > 0}
               accountReadiness={accountReadiness}
               onOpenAnalytics={() => navigate('/ai/monitor?tab=analytics')}
               onOpenDebugChat={() => setShowDebugDrawer(true)}

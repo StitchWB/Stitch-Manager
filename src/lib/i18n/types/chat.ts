@@ -6,6 +6,10 @@ export interface ChatTranslations {
     assistant: string;
     attachImages: string;
     availableModels: string;
+    blockedNoModels: string;
+    blockedNoProviders: string;
+    blockedProxyNotRunning: string;
+    blockedQuotaOnly: string;
     chat_input: {
       press_enter_to_send_shiftenter_for_new_line: string;
     }
@@ -22,8 +26,12 @@ export interface ChatTranslations {
     emptyStateTitle: string;
     emptyTitle: string;
     error: string;
+    errorLoadSetup: string;
+    errorProxyNoModels: string;
+    errorStartProxy: string;
     forceRouting: string;
     forced: string;
+    ideClientsHint: string;
     inspectorTitle: string;
     inspectorToggle: string;
     latest: string;

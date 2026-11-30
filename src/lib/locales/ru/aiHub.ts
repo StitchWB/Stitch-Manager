@@ -13,37 +13,7 @@ export const aiHub: AiHubTranslations = {
     statusValue: "Статус: {status}",
     errorValue: "Ошибка: {msg}",
     selectLog: "Выберите запись лога, чтобы увидеть детали",
-    loadingKeys: "Загрузка ключей...",
-    apiKeysTitle: "API-ключи",
-    keysConfigured: "Настроено ключей: {count}",
-    addKey: "Добавить ключ",
-    bulkAdd: "Массовое добавление",
-    addKeyTitle: "Добавить ключ в {provider}",
-    saveKeysFailed: "Не удалось сохранить API-ключи",
-    keyValid: "Ключ валиден",
-    keyInvalid: "Ключ невалиден",
-    testFailed: "Ошибка теста",
-    keyHealth: "Здоровье ключей:",
-    healthHealthy: "здоровых: {count}",
-    healthFlaky: "нестабильных: {count}",
-    healthBroken: "сломанных: {count}",
-    healthExpired: "истёкших: {count}",
-    healthUnknown: "неизвестных: {count}",
-    noData: "Пока нет данных",
-    customProviders: "Кастомные провайдеры",
-    customProvidersDesc: "Добавьте любого OpenAI-совместимого провайдера с кастомным base URL",
-    healthToggle: "Здоровье",
-    healthToggleTip: "Автообновление здоровья ключей каждые 30 сек",
-    smartPasteFromPost: "Smart Paste из поста",
-    addProvider: "Добавить провайдера",
-    noCustom: "Пока нет кастомных провайдеров",
-    customEmpty: "Используйте {smart}, чтобы добавить из поста, или {add} вручную",
-    providerCreatedWithKeys: "Провайдер \"{name}\" создан с ключами: {count}",
     failedGeneric: "Ошибка: {msg}",
-    clipboardNoUrlKeys: "Не удалось найти URL или ключи в буфере обмена",
-    existingProviderFound: "Найден существующий провайдер: {name}",
-    providerCreateFailed: "Не удалось создать провайдера",
-    providerCreated: "Создан провайдер: {name}",
     fmTitle: "FreeModel Bridge",
     fmDesc: "Доступ к моделям Claude через FreeModel. Укажите API-ключ, чтобы включить FM-* модели в прокси.",
     apiKeyLabel: "API Key",
@@ -54,53 +24,7 @@ export const aiHub: AiHubTranslations = {
     fmStatusStopped: "Мост остановлен",
     fmStatusError: "Ошибка моста: {error}",
     fmBridgeNotRunning: "Сначала запустите мост",
-    account_modal: {
-      account_name: "Имя аккаунта",
-      account_type: "Тип аккаунта",
-      accountType: {
-        enterprise: "Enterprise",
-        free: "Free",
-        pro: "Pro",
-        team: "Team"
-      },
-      account_will_be_available_for_routing: "Аккаунт будет доступен для маршрутизации",
-      add_title: "Добавить аккаунт",
-      api_key: "API-ключ",
-      authMethod: {
-        api_key: "API-ключ",
-        oauth: "OAuth-токен",
-        session: "Токен сессии"
-      },
-      authenticate_via_browser_recommended: "Рекомендуется авторизоваться через браузер",
-      authentication_method: "Способ авторизации",
-      cancel: "Отмена",
-      create: "Создать",
-      created_success: "Аккаунт создан",
-      credential_required: "Укажите учётные данные",
-      edit_title: "Редактировать аккаунт",
-      enable_account: "Включить аккаунт",
-      login_with_oauth: "Войти через OAuth",
-      name_placeholder: "Мой аккаунт OpenAI",
-      name_required: "Укажите имя аккаунта",
-      oauth_completed: "OAuth завершён! Токен будет сохранён автоматически.",
-      oauth_token: "OAuth-токен",
-      oauth_token_placeholder: "Введите OAuth-токен",
-      optional_placeholder: "Необязательно",
-      positive_integer_error: "{label} должно быть положительным целым числом",
-      provider: "Провайдер",
-      save_failed: "Не удалось сохранить аккаунт: {error}",
-      saving: "Сохранение...",
-      session_token: "Токен сессии",
-      session_token_placeholder: "Введите токен сессии",
-      soft_daily_request_quota: "Мягкий дневной лимит запросов",
-      soft_daily_token_quota: "Мягкий дневной лимит токенов",
-      update: "Обновить",
-      updated_success: "Аккаунт обновлён",
-      use_oauth_login: "Войти через OAuth"
-    },
     actions: {
-      addAccount: "Добавить аккаунт",
-      addMapping: "Добавить правило",
       cancel: "Отмена",
       close: "Закрыть",
       configureIde: "Настроить IDE/CLI",
@@ -108,7 +32,6 @@ export const aiHub: AiHubTranslations = {
       download: "Скачать",
       generate: "Сгенерировать",
       generating: "Генерация…",
-      import: "Импорт",
       importAllFromScan: "Импортировать всё из скана",
       importJson: "Импорт JSON",
       importing: "Импорт…",
@@ -119,7 +42,6 @@ export const aiHub: AiHubTranslations = {
       refresh: "Обновить",
       reset: "Сброс",
       runMigration: "Debug: миграция",
-      save: "Сохранить",
       saveSettings: "Сохранить настройки",
       saving: "Сохранение...",
       scanAuthFiles: "Сканировать auth файлы",
@@ -127,27 +49,6 @@ export const aiHub: AiHubTranslations = {
       startProxy: "Запустить legacy proxy",
       stopProxy: "Остановить legacy proxy",
       working: "Выполняется..."
-    },
-    ai_proxy_account_drawer: {
-      advanced: "Расширенное",
-      connected: "Подключено",
-      connection_error: "Ошибка соединения",
-      cooldown: "Остывание",
-      disabled: "Отключено",
-      edit: "Изменить",
-      id: "ID",
-      left: "Осталось",
-      loading: "Загрузка",
-      no_quota_fetched_yet: "Квота ещё не загружена",
-      no_requests_yet: "Запросов пока нет",
-      primary: "Основной",
-      quota: "Квота",
-      recent_requests: "Недавние запросы",
-      refresh: "Обновить",
-      refresh_error: "Ошибка обновления",
-      resets: "Сброс",
-      test: "Проверить",
-      weekly: "За неделю"
     },
     analytics: {
       durationMs: "{count}мс",
@@ -168,7 +69,6 @@ export const aiHub: AiHubTranslations = {
     },
     holone: {
       activeRules: "Активных правил",
-      block: "Блокировка",
       blockMode: "Блокировка",
       blockModeDescription: "Активно блокировать угрозы высокой серьёзности и удалять вредоносные tool calls. Рекомендуется для продакшена.",
       enabled: "Включено",
@@ -176,7 +76,6 @@ export const aiHub: AiHubTranslations = {
       findings: "Обнаружения",
       findingsLastHour: "Находок (последний час)",
       highSeverityBlocked: "Высокая серьёзность (заблокировано)",
-      monitor: "Мониторинг",
       monitorMode: "Мониторинг",
       monitorModeDescription: "Логировать всю подозрительную активность, но пропускать запросы. Используйте для тестирования и наблюдения.",
       noFindings: "Инциденты безопасности не обнаружены",
@@ -186,8 +85,6 @@ export const aiHub: AiHubTranslations = {
       protectionTitle: "Защита ИИ",
       recentFindings: "Последние обнаружения",
       rule: "Правило",
-      save: "Сохранить",
-      saveChanges: "Сохранить изменения",
       severity: "Серьёзность",
       soundDescription: "Воспроизводить звук при обнаружении угроз высокой серьёзности",
       soundEnabled: "Звуковые оповещения",
@@ -198,7 +95,6 @@ export const aiHub: AiHubTranslations = {
         configSaved: "Настройки HoloNe сохранены",
         configSaveFailed: "Не удалось сохранить настройки HoloNe",
       },
-      unsavedChanges: "Есть несохранённые изменения",
       volume: "Громкость",
     },
     compression: {
@@ -213,7 +109,6 @@ export const aiHub: AiHubTranslations = {
       enabled: "Включено",
       inputCompression: "Сжатие входных данных",
       inputCompressionEnabled: "Вход включён",
-      level: "Уровень",
       levelFull: "Полный",
       levelLite: "Лёгкий",
       levelUltra: "Ультра",
@@ -234,11 +129,6 @@ export const aiHub: AiHubTranslations = {
       },
     },
     apiKeys: {
-      errors: {
-        addFailed: "Не удалось добавить ключ: {msg}",
-        apiKeyRequired: "API ключ обязателен",
-        loadFailed: "Не удалось загрузить API ключи: {msg}"
-      },
       fireworks: {
         account: "Аккаунт",
         checkKey: "Проверить ключ",
@@ -261,31 +151,9 @@ export const aiHub: AiHubTranslations = {
         tier: "Тариф",
         totalSpent: "Потрачено за месяц"
       },
-      metrics: {
-        configuredKeys: "Ключи в настройках",
-        linkedAccounts: "Связанные аккаунты"
-      },
-      modals: {
-        fields: {
-          apiKeyLabel: "API ключ",
-          baseUrlLabel: "Base URL (необязательно)",
-          modelPrefixLabel: "Префикс моделей (необязательно)",
-        }
-      },
       sections: {
         checkerTitle: "Проверка ключа",
       },
-      toasts: {
-        keyAdded: "Ключ {provider} добавлен",
-        keyCopied: "Ключ скопирован в буфер обмена",
-        keyDeleted: "Ключ {provider} удалён"
-      }
-    },
-    authMechanism: {
-      api_key: "API-ключ",
-      oauth: "OAuth",
-      web: "Веб-сессия",
-      local: "Локально"
     },
     authScan: {
       failed: "Ошибка сканирования: {msg}",
@@ -307,8 +175,6 @@ export const aiHub: AiHubTranslations = {
         prepareFromScan: "Подготовить import payload из {count} найденных credential(ов)? Перед импортом можно будет проверить данные."
       },
       errors: {
-        connectionTestFailed: "Тест соединения не прошёл: {msg}",
-        deleteAccountFailed: "Не удалось удалить аккаунт: {msg}",
         downloadFailed: "Не удалось скачать файл",
         exportFailed: "Ошибка экспорта: {msg}",
         importFailed: "Ошибка импорта: {msg}",
@@ -317,7 +183,6 @@ export const aiHub: AiHubTranslations = {
         loadAccountsFailed: "Не удалось загрузить аккаунты: {msg}",
         migrationFailed: "Миграция завершилась с ошибкой: {msg}",
         noScanResultsToImport: "Нет результатов сканирования для импорта",
-        updateAccountFailed: "Не удалось обновить аккаунт: {msg}"
       },
       importValidation: {
         invalidJson: "Некорректный JSON. Проверьте синтаксис.",
@@ -326,10 +191,6 @@ export const aiHub: AiHubTranslations = {
         payloadVersionRequired: "Payload должен содержать числовое поле version."
       },
       toasts: {
-        accountDeleted: "Аккаунт успешно удалён",
-        accountDisabled: "Аккаунт отключён",
-        accountEnabled: "Аккаунт включён",
-        connectionOk: "Соединение с {provider} успешно",
         downloadStarted: "Скачивание началось",
         exportGenerated: "Экспорт сформирован",
         importedAccounts: "Импортировано аккаунтов: {count}",
@@ -356,7 +217,6 @@ export const aiHub: AiHubTranslations = {
       modelsUnavailable: "Пока нет доступных моделей.",
       noAuthFiles: "Auth файлы не найдены.",
       noExportPayload: "Сгенерируйте экспорт, чтобы увидеть данные.",
-      noMappings: "Правила не настроены"
     },
     groups: {
       plugins: "Плагины",
@@ -367,11 +227,6 @@ export const aiHub: AiHubTranslations = {
     integrations: {
       baseUrl: "Base URL",
       apiKey: "API ключ",
-    },
-    labels: {
-      moreProviders: "Ещё {count}",
-      providers: "Провайдеры",
-      providersHint: "Счётчики — число аккаунтов."
     },
     modals: {
       csvNoSecrets: "CSV экспорт никогда не включает секреты.",
@@ -388,25 +243,12 @@ export const aiHub: AiHubTranslations = {
       importWarningDescription: "Этот payload содержит секреты (токены/ключи). При импорте они будут сохранены локально.",
       importWarningTitle: "Внимание",
       includeSecrets: "Включить секреты",
-      mappingPatternPlaceholder: "^gpt-",
-      mappingTargetPlaceholder: "id целевой модели",
-      mappingsTitle: "Сопоставления моделей провайдеров",
       noExpiry: "без срока",
       scanReportLabel: "Отчёт скана",
       scanResultsTitle: "Результаты сканирования",
       transferExportTitle: "Экспорт аккаунтов AI Proxy",
       transferFooter: "Экспорт по умолчанию скрывает секреты. «Включить секреты» экспортирует токены в открытом виде.",
       transferImportTitle: "Импорт аккаунтов AI Proxy"
-    },
-    o_auth_modal: {
-      click_the_button_below_to_open_the_authorization_p: "Нажмите кнопку ниже, чтобы открыть страницу авторизации",
-      device_code_authorization: "Авторизация по коду устройства",
-      enter_the_user_code_shown_above: "Введите показанный выше user code",
-      enter_this_code_on_the_verification_page: "Введите этот код на странице верификации",
-      open_the_verification_page_using_the_button_below: "Откройте страницу верификации кнопкой ниже",
-      return_here_authorization_completes_automatically: "Вернитесь сюда — авторизация завершится автоматически",
-      sign_in_with_your_aws_builder_id: "Войдите через AWS Builder ID",
-      waiting_for_authorization: "Ожидание авторизации"
     },
     oauthWizard: {
       authUrlLabel: "URL авторизации",
@@ -434,7 +276,6 @@ export const aiHub: AiHubTranslations = {
       legacyProxyLabel: "Legacy proxy",
       legacyBaseUrl: "Legacy base URL",
       legacyClientApiKey: "Legacy-ключ клиента",
-      legacyOnly: "legacy-путь совместимости",
       errors: {
         emptyManagementKey: "Ключ управления не может быть пустым",
         invalidPort: "Порт должен быть целым числом от 1024 до 65535",
@@ -470,7 +311,6 @@ export const aiHub: AiHubTranslations = {
       cooldown: "В cooldown",
       enabled: "Включено",
       ready: "Готово",
-      weeklyLimit: "Упёрлись в недельный лимит",
       weeklyLimitShort: "Недельный лимит"
     },
     rotation: {
@@ -508,10 +348,6 @@ export const aiHub: AiHubTranslations = {
         title: "Приоритет провайдеров",
         description: "Перетащите провайдеров чтобы установить порядок их использования"
       },
-      hint: {
-        text: "Ротация и приоритеты включены",
-        action: "Настроить"
-      }
     },
     topology: {
       keys: "ключей",
@@ -532,28 +368,13 @@ export const aiHub: AiHubTranslations = {
       exponentialBackoffLabel: "Экспоненциальная задержка",
       exponentialBackoffHint: "Удваивать длительность охлаждения при каждом сбое"
     },
-    validateAll: {
-      title: "Проверить все ключи",
-      description: "Запускает проверку всех ключей всех провайдеров. Результаты появляются по мере завершения тестов.",
-      running: "Проверка идёт…",
-      done: "Проверка завершена",
-      summary: "Проверено ключей: {count}",
-      startFailed: "Не удалось запустить проверку: {msg}"
-    },
     pasteFirst: {
-      title: "Вставить ключи",
       addConnectionTitle: "Добавить подключение",
       addKeysTitle: "Добавить ключи",
       hint: "Вставьте один или несколько API-ключей, по одному на строку",
       keysLabel: "API-ключи",
       providerLabel: "Провайдер",
-      providerAuto: "Автоопределение",
-      baseUrlLabel: "Base URL",
-      baseUrlToggle: "Свой base URL",
-      newNameLabel: "Название провайдера",
-      newProviderHint: "Провайдер не распознан — укажите название и base URL, чтобы создать его",
       test: "Проверить",
-      add: "Добавить",
       saveAction: "Сохранить",
       savedToast: "Подключение сохранено",
       authLabel: "Аутентификация",
@@ -575,23 +396,18 @@ export const aiHub: AiHubTranslations = {
       statusOk: "Валиден",
       statusInvalid: "Невалиден",
       statusError: "Ошибка",
-      noBaseUrl: "Нужен base URL",
       addedToast: "Добавлено ключей: {count}",
       addedToastUnverified: "Добавлено ключей: {count} — пока не проверены",
       addFailed: "Не удалось добавить: {msg}",
       nothingToAdd: "Нет ключей для добавления",
       accountGroupLabel: "Группа аккаунта",
       accountGroupPlaceholder: "Название аккаунта (ключи делят дневную квоту)",
-      pasteKey: "Вставить ключ",
       emptyHint: "Вставьте API-ключ, чтобы добавить аккаунт",
       fromClipboard: "Вставить из буфера обмена",
       clipboardFailed: "Не удалось прочитать буфер обмена",
       providerPresetLabel: "Провайдер",
       providerPresetOther: "Свой провайдер",
       modelsHint: "Модели не запрашиваются при сохранении — список можно получить во вкладке «Модели».",
-      modelsFound: "Найдено моделей: {count}",
-      modelsLater: "Модели обновятся автоматически",
-    verifyLater: "Проверка соединения не удалась — статус ключей обновит фоновая проверка",
       batchTitle: "Найдено несколько провайдеров",
       batchAddAll: "Добавить все ({count})",
       batchAddSelected: "Добавить выбранные ({count})",
@@ -608,29 +424,13 @@ export const aiHub: AiHubTranslations = {
       mismatchNewAction: "Добавить как новый провайдер",
       batchUrlLabel: "адрес для {label}",
       batchUrlPlaceholder: "https://api.example.com/v1",
-      batchNoUrl: "Укажи адрес для: {labels}",
-      batchUrlMissing: "Не добавлено групп без адреса: {count}",
-      mechanismHint: {
-        oauth: "Вставка принимает только API-ключи — OAuth-аккаунты добавляются через «Добавить аккаунт» с входом в браузере.",
-        web: "Вставка принимает только API-ключи — веб-аккаунты добавляются через сессию в браузере.",
-        local: "Вставка принимает только API-ключи — FreeModel работает из локального плагина и не требует ключей."
-      }
-    },
-    keysOverview: {
-      title: "Аккаунты и ключи",
-      accounts: "Аккаунты",
-      keys: "Ключи",
-      empty: "Пока нет аккаунтов и ключей"
     },
     providersPage: {
       searchProviders: "Поиск провайдера…",
       rosterEmpty: "Пока нет провайдеров",
       rosterEmptyHint: "Добавьте провайдера или вставьте ключи — он появится в списке.",
-      addProvider: "Провайдер",
-      pasteKeys: "Вставить ключи",
       importOpencode: "Импорт из OpenCode",
       importPackage: "Импорт пакета",
-      addManually: "Добавить вручную",
       keysShort: "ключей",
       modelsShort: "моделей",
       failingShort: "битых",
@@ -649,7 +449,6 @@ export const aiHub: AiHubTranslations = {
         models: "Моделей",
         needsAttention: "Требует внимания",
         allHealthy: "Все ключи в норме",
-        open: "Открыть",
         actions: "Быстрые действия"
       },
       roster: {
@@ -665,14 +464,11 @@ export const aiHub: AiHubTranslations = {
         modelsChip: "моделей"
       },
       keysSearchPlaceholder: "Поиск ключей…",
-      noSelection: "Выберите провайдера",
-      noSelectionHint: "Слева — список провайдеров. Выберите, чтобы увидеть ключи и модели.",
       tabKeys: "Ключи",
       tabModels: "Модели",
       tabSettings: "Настройки",
       toolsTitle: "Инструменты провайдера",
       enabled: "Включён",
-      disabled: "Выключен",
       adapterLabel: "Протокол",
       pluginBadge: "плагин",
       pluginManagedHint: "Управляется плагином {plugin} — настройки меняются в самом плагине.",
@@ -707,7 +503,6 @@ export const aiHub: AiHubTranslations = {
       colGroup: "Группа",
       colQuota: "Квота",
       colStatus: "Статус",
-      colModels: "Модели",
       colLastUsed: "Последний успех",
       quotaResetTooltip: "Сброс квоты",
       modelsEmpty: "Модели не найдены",
@@ -787,7 +582,6 @@ export const aiHub: AiHubTranslations = {
       quotaMinutes: "мин",
       batchProbeSuccess: "Проверено: доступно {ok} из {total}",
       batchProbeFailed: "Ошибка проверки моделей",
-      endpointSettings: "Настройки провайдера",
       nameLabel: "Название",
       saveLabel: "Сохранить",
       savedLabel: "Сохранено",
@@ -818,9 +612,6 @@ export const aiHub: AiHubTranslations = {
       degraded: "Деградация",
       disabled: "Выключен"
     },
-    search: {
-      placeholder: "Провайдер, аккаунт или модель…"
-    },
     sections: {
       monitor: {
         subtitle: "Покрытие аккаунтов, здоровье прокси и сигналы запросов.",
@@ -839,26 +630,15 @@ holone: {
       },
     },
     table: {
-      delete: "Удалить",
-      edit: "Редактировать",
       emptyValue: "—",
-      requestsLine: "{requests} запросов · {tokens} токенов",
-      status: "Статус",
-      testConnection: "Проверить соединение",
     },
     tabs: {
       board: "Маршрутизация",
-      compression: "Сжатие",
       models: "Модели",
       proxy: "Legacy proxy",
-      rotation: "Ротация",
-      holone: "HoloNe Security",
-      tools: "Инструменты",
       chat: "Чат",
       connections: "Подключения",
       monitor: "Мониторинг",
-      notebooklm: "NotebookLM",
-      opencode: "OpenCode",
       overview: "Обзор",
       providers: "Провайдеры",
       routing: "Маршрутизация",
@@ -870,7 +650,6 @@ holone: {
       title: "Цепочки ролей",
       subtitle: "Желаемый порядок фолбэков вместе с живым состоянием gateway. Шаг становится активным только после положительной проверки exact model; ручные переопределения показаны явно и не затираются молча.",
       refresh: "Обновить",
-      loading: "Загрузка цепочек ролей…",
       emptyTitle: "Цепочки ролей пока не созданы",
       emptyDescription: "Каталог ролей ещё не материализовал публичные модели на этой установке.",
       gatewayTitle: "AI gateway",
@@ -943,7 +722,6 @@ holone: {
     },
     warnings: {
       copySensitiveConfirm: "Скопировать {label} в буфер? Это чувствительные данные и они могут быть видны другим приложениям.",
-      serverOffline: "Сервер оффлайн — данные могут быть устаревшими"
     },
     failover: {
       badge: "фолбэк · попыток: {count}",

@@ -7,15 +7,11 @@
 
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import {
-  createAiProxyAccount,
   getAvailableModels,
   getProviderCapabilities,
-  getProviderModelMappings,
   scanAuthFiles,
-  setProviderModelMappings,
   testProviderConnection,
 } from '../../../../lib/backend/modules/aiProxy';
-import type { AiProxyAccount } from '../../../../types/generated';
 
 const originalFetch = globalThis.fetch;
 
@@ -36,40 +32,6 @@ describe('lib/Backend/modules/aiProxy', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('createAiProxyAccount invokes create_ai_proxy_account with account.apiKey present', async () => {
-    mockFetchOk(123);
-
-    const apiKey = 'sk-test-123';
-    const account: AiProxyAccount = {
-      id: null,
-      provider: 'openai',
-      name: 'From Key',
-      oauthToken: null,
-      apiKey,
-      sessionToken: null,
-      enabled: true,
-      accountType: 'free',
-      requestsToday: 0,
-      requestsTotal: 0,
-      tokensUsed: 0,
-      lastUsedAt: null,
-      createdAt: 0,
-      updatedAt: 0,
-    };
-
-    await expect(createAiProxyAccount(account)).resolves.toBe(123);
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      '/api/create_ai_proxy_account',
-      expect.objectContaining({
-        method: 'POST',
-      }),
-    );
-    // Verify body contains the apiKey
-    const callArgs = (globalThis.fetch as jest.Mock).mock.calls[0];
-    const body = JSON.parse((callArgs[1] as { body: string }).body);
-    expect(body.account.apiKey).toBe(apiKey);
-  });
-
   it('getAvailableModels invokes get_available_models with no args', async () => {
     mockFetchOk([]);
 
@@ -87,27 +49,6 @@ describe('lib/Backend/modules/aiProxy', () => {
     expect(globalThis.fetch).toHaveBeenCalledWith(
       '/api/get_provider_capabilities',
       expect.objectContaining({ body: JSON.stringify({}) }),
-    );
-  });
-
-  it('getProviderModelMappings invokes get_provider_model_mappings with no args', async () => {
-    mockFetchOk([]);
-
-    await expect(getProviderModelMappings()).resolves.toEqual([]);
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      '/api/get_provider_model_mappings',
-      expect.objectContaining({ body: JSON.stringify({}) }),
-    );
-  });
-
-  it('setProviderModelMappings invokes set_provider_model_mappings with { mappings }', async () => {
-    const mappings = [{ modelPattern: '^gpt-', provider: 'openai', modelId: 'gpt-4-turbo' }];
-    mockFetchOk(undefined);
-
-    await expect(setProviderModelMappings(mappings)).resolves.toBeUndefined();
-    expect(globalThis.fetch).toHaveBeenCalledWith(
-      '/api/set_provider_model_mappings',
-      expect.objectContaining({ body: JSON.stringify({ mappings }) }),
     );
   });
 

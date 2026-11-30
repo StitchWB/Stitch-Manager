@@ -2,12 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { appToast } from '@/lib/observability/toast';
 import {
   getAiProxyAccounts,
-  deleteAiProxyAccount,
-  updateAiProxyAccount,
   debugRunAiProxyMigration,
   getAvailableModelsSafe,
   getProviderCapabilities,
-  testProviderConnection,
   getRequestHistory,
   type RequestTrace,
   startAiProxy,
@@ -24,7 +21,7 @@ import {
 } from '@/lib/backend/modules/aiProxy';
 import type { AiProxyAccount, AuthFile, ProxySettings } from '../../types/generated';
 import { isPublicModelFallback } from '../requestFallbackClassification';
-import type { ConnectionStateMap, HistorySummary } from '../../components/ai-proxy/sections/types';
+import type { HistorySummary } from '../../components/ai-proxy/sections/types';
 import { useAiProxyStore, refreshProxyStatus, startProxyStatusPolling, stopProxyStatusPolling } from '../../stores/aiProxy';
 import { startCatalogEvents, stopCatalogEvents } from '../../stores/aiGateway';
 import { t } from '../../lib/i18n';
@@ -46,9 +43,6 @@ export function useAiProvidersController(page?: AiHubPage) {
   const setKiroAccountQuotas = useAiProxyStore(state => state.setKiroAccountQuotas);
   const openAiAccountQuotasMap = useAiProxyStore(state => state.openAiAccountQuotas);
   const [accounts, setAccounts] = useState<AiProxyAccount[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [providerFilter, setProviderFilter] = useState('all');
   const [availableModels, setAvailableModels] = useState<Array<{ id: string; provider: string }>>(
     []
   );
@@ -61,7 +55,6 @@ export function useAiProvidersController(page?: AiHubPage) {
   const [proxyError, setProxyError] = useState<string | null>(null);
   const [authScan, setAuthScan] = useState<AuthFile[] | null>(null);
   const [authScanLoading, setAuthScanLoading] = useState(false);
-  const [connectionState, setConnectionState] = useState<ConnectionStateMap>({});
   const [historySummary, setHistorySummary] = useState<HistorySummary>({ total: 0, errors: 0, failovers: 0 });
   const [recentFailovers, setRecentFailovers] = useState<RequestTrace[]>([]);
   const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('json');
@@ -73,7 +66,6 @@ export function useAiProvidersController(page?: AiHubPage) {
 
   const fetchAccounts = useCallback(async () => {
     try {
-      setLoading(true);
       const data = await getAiProxyAccounts();
       setAccounts(data);
     } catch (e) {
@@ -82,8 +74,6 @@ export function useAiProvidersController(page?: AiHubPage) {
           msg: e instanceof Error ? e.message : String(e),
         })
       );
-    } finally {
-      setLoading(false);
     }
   }, []);
 
@@ -272,43 +262,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     }
   }, [importPayload]);
 
-  const modelsByProvider = useMemo(() => {
-    const map = new Map<string, Set<string>>();
-    for (const model of availableModels) {
-      const bucket = map.get(model.provider);
-      if (bucket) bucket.add(model.id.toLowerCase());
-      else map.set(model.provider, new Set([model.id.toLowerCase()]));
-    }
-    return map;
-  }, [availableModels]);
-
-  const filteredAccounts = useMemo(() => {
-    let filtered = [...accounts];
-    if (providerFilter !== 'all') filtered = filtered.filter(a => a.provider === providerFilter);
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      filtered = filtered.filter(a => {
-        if (a.name.toLowerCase().includes(q) || a.provider.toLowerCase().includes(q)) return true;
-        const models = modelsByProvider.get(a.provider);
-        if (!models) return false;
-        for (const id of models) {
-          if (id.includes(q)) return true;
-        }
-        return false;
-      });
-    }
-    return filtered;
-  }, [accounts, providerFilter, searchQuery, modelsByProvider]);
-
-  const providerCounts = useMemo(() => {
-    const counts: Record<string, number> = { all: 0 };
-    accounts.forEach(acc => {
-      counts.all++;
-      counts[acc.provider] = (counts[acc.provider] || 0) + 1;
-    });
-    return counts;
-  }, [accounts]);
-
   const accountReadiness = useMemo(() => {
     const enabled = accounts.filter(a => a.enabled);
     const totalEnabled = enabled.length;
@@ -370,52 +323,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     });
   }, [exportFormat, exportIncludeSecrets]);
 
-  const handleDelete = useCallback(
-    async (id: number) => {
-      try {
-        await deleteAiProxyAccount(id);
-        appToast.success(t('aiHub.controller.toasts.accountDeleted'));
-        await fetchAccounts();
-      } catch (e) {
-        appToast.error(
-          t('aiHub.controller.errors.deleteAccountFailed', {
-            msg: e instanceof Error ? e.message : String(e),
-          })
-        );
-      }
-    },
-    [fetchAccounts]
-  );
-
-  const handleToggleEnabled = useCallback(
-    async (account: AiProxyAccount) => {
-      try {
-        const updated = { ...account, enabled: !account.enabled };
-        // Never write back masked secrets — backend masks
-        // instance-shared/foreign values as first4+"****"+last4; sending
-        // the mask would corrupt the stored secret.
-        if (updated.apiKey && updated.apiKey.includes('****')) updated.apiKey = null;
-        if (updated.oauthToken && updated.oauthToken.includes('****')) updated.oauthToken = null;
-        if (updated.sessionToken && updated.sessionToken.includes('****')) updated.sessionToken = null;
-        if (updated.oauthRefreshToken && updated.oauthRefreshToken.includes('****')) updated.oauthRefreshToken = null;
-        await updateAiProxyAccount(updated);
-        appToast.success(
-          updated.enabled
-            ? t('aiHub.controller.toasts.accountEnabled')
-            : t('aiHub.controller.toasts.accountDisabled')
-        );
-        await fetchAccounts();
-      } catch (e) {
-        appToast.error(
-          t('aiHub.controller.errors.updateAccountFailed', {
-            msg: e instanceof Error ? e.message : String(e),
-          })
-        );
-      }
-    },
-    [fetchAccounts]
-  );
-
   const handleDebugMigration = useCallback(async () => {
     try {
       appToast.info(t('aiHub.controller.toasts.migrationRunning'));
@@ -430,31 +337,6 @@ export function useAiProvidersController(page?: AiHubPage) {
       );
     }
   }, [fetchAccounts]);
-
-  const handleTestConnection = useCallback(async (account: AiProxyAccount) => {
-    if (!account.id) return;
-    setConnectionState(prev => ({ ...prev, [account.id as number]: { status: 'loading' } }));
-    try {
-      const result = await testProviderConnection(account.provider);
-      setConnectionState(prev => ({
-        ...prev,
-        [account.id as number]: {
-          status: result.success ? 'ok' : 'error',
-          message: result.message,
-        },
-      }));
-      if (result.success)
-        appToast.success(t('aiHub.controller.toasts.connectionOk', { provider: account.provider }));
-      else appToast.error(result.message);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setConnectionState(prev => ({
-        ...prev,
-        [account.id as number]: { status: 'error', message: msg },
-      }));
-      appToast.error(t('aiHub.controller.errors.connectionTestFailed', { msg }));
-    }
-  }, []);
 
   const downloadText = useCallback((fileName: string, text: string, mime: string) => {
     try {
@@ -640,7 +522,9 @@ export function useAiProvidersController(page?: AiHubPage) {
   useEffect(() => {
     queueMicrotask(() => {
       const fetchAll = page === undefined;
-      void fetchAccounts();
+      if (page === 'routing' || page === 'monitor') {
+        void fetchAccounts();
+      }
       if (fetchAll || page === 'providers' || page === 'monitor') {
         void fetchProviderQuotas();
       }
@@ -663,12 +547,6 @@ export function useAiProvidersController(page?: AiHubPage) {
 
   return {
     accounts,
-    loading,
-    setAccounts,
-    searchQuery,
-    setSearchQuery,
-    providerFilter,
-    setProviderFilter,
     availableModels,
     providerCapabilities,
     proxyStatus,
@@ -680,7 +558,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     proxyError,
     authScan,
     authScanLoading,
-    connectionState,
     historySummary,
     recentFailovers,
     exportFormat,
@@ -693,8 +570,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     setImportPayload,
     importLoading,
     importValidation,
-    filteredAccounts,
-    providerCounts,
     accountReadiness,
     baseUrl,
     isProxyDraftDirty,
@@ -705,10 +580,7 @@ export function useAiProvidersController(page?: AiHubPage) {
     handleResetProxyDraft,
     handleStartStopProxy,
     scanAuthFiles,
-    handleDelete,
-    handleToggleEnabled,
     handleDebugMigration,
-    handleTestConnection,
     downloadText,
     buildExportFileName,
     handleGenerateExport,

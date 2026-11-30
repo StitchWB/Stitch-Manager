@@ -233,15 +233,13 @@ export default function Chat() {
       setAiProxyModels([...roleModels, ...legacyCatalogModels]);
 
       if (availableModels.length === 0 && (proxyStatus?.running ?? false) && hasAnyConfiguredKey) {
-        setSetupError(
-          'Proxy is running but returned no models yet. Check provider accounts or restart AI Proxy.'
-        );
+        setSetupError(t('chat.errorProxyNoModels'));
       }
       setRequestLogs(history);
       setDailyStats(stats);
       setCostEstimate(cost);
     } catch (err) {
-      setSetupError(err instanceof Error ? err.message : 'Failed to load provider setup');
+      setSetupError(err instanceof Error ? err.message : t('chat.errorLoadSetup'));
       if (!background) {
         setAiProxyModels([]);
         setRequestLogs([]);
@@ -258,13 +256,13 @@ export default function Chat() {
   const hasModels = modelList.length > 0;
 
   const setupBlockReason = !usesBackendRoute && !proxyRunning
-    ? 'AI Proxy is not running. Start it in Settings to enable debug chat.'
+    ? t('chat.blockedProxyNotRunning')
     : !usesBackendRoute && proxyMode === 'quota-only'
-      ? 'AI Proxy is in quota-only mode. Switch to Full mode to use debug chat.'
+      ? t('chat.blockedQuotaOnly')
       : !hasProviderSetup
-        ? 'Set up providers or API keys in AI Proxy to enable debug chat.'
+        ? t('chat.blockedNoProviders')
         : !hasModels
-          ? 'No models available from the current AI Proxy setup.'
+          ? t('chat.blockedNoModels')
           : null;
 
   const handleStartProxy = useCallback(async () => {
@@ -273,7 +271,7 @@ export default function Chat() {
       await startAiProxy();
       await fetchSetup();
     } catch (err) {
-      setSetupError(err instanceof Error ? err.message : 'Failed to start AI Proxy');
+      setSetupError(err instanceof Error ? err.message : t('chat.errorStartProxy'));
     }
   }, [fetchSetup]);
 
@@ -610,7 +608,7 @@ export default function Chat() {
                         {apiUrl}
                       </div>
                       <p className="text-2xs text-vsc-text-muted mt-1">
-                        {'IDE/CLI clients should use the AI Proxy settings pages for setup.'}
+                        {t('chat.ideClientsHint')}
                       </p>
                     </div>
                     <div>

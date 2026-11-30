@@ -47,12 +47,6 @@ export interface ProviderCapability {
   configured: boolean;
 }
 
-export interface ProviderModelMapping {
-  modelPattern: string;
-  provider: string;
-  modelId?: string | null;
-}
-
 export interface ProviderConnectionTestResult {
   success: boolean;
   provider: string;
@@ -211,13 +205,6 @@ export async function getAiProxyAccounts(): Promise<AiProxyAccount[]> {
 }
 
 /**
- * Create AI proxy account
- */
-export async function createAiProxyAccount(account: AiProxyAccount): Promise<number> {
-  return safeInvoke<number>('create_ai_proxy_account', { account });
-}
-
-/**
  * Update AI proxy account
  */
 export async function updateAiProxyAccount(account: AiProxyAccount): Promise<void> {
@@ -300,20 +287,6 @@ export async function getEnabledModels(): Promise<string[]> {
 export async function setEnabledModels(models: string[]): Promise<string[]> {
   await safeInvoke<void>('set_enabled_models', { models });
   return getEnabledModels();
-}
-
-/**
- * Get provider-model mappings
- */
-export async function getProviderModelMappings(): Promise<ProviderModelMapping[]> {
-  return safeInvoke<ProviderModelMapping[]>('get_provider_model_mappings');
-}
-
-/**
- * Set provider-model mappings
- */
-export async function setProviderModelMappings(mappings: ProviderModelMapping[]): Promise<void> {
-  return safeInvoke<void>('set_provider_model_mappings', { mappings });
 }
 
 /**

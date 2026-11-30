@@ -19,10 +19,8 @@ jest.mock('../../lib/backend/modules/aiProxy', () => {
     getAiProxyAccounts: jest.fn(),
     getAvailableModelsSafe: jest.fn(),
     getProviderCapabilities: jest.fn(),
-    getProviderModelMappings: jest.fn(),
     getRequestHistory: jest.fn(),
     testProviderConnection: jest.fn(),
-    setProviderModelMappings: jest.fn(),
     fetchAllQuotas: jest.fn(async () => []),
     fetchAllQuotasSafe: jest.fn(async () => []),
     fetchOpenAiAccountQuotas: jest.fn(async () => []),
@@ -133,9 +131,6 @@ describe('AiRoutingPage', () => {
         totalApiKeys: 1,
         configured: true,
       },
-    ] as any);
-    proxy.getProviderModelMappings.mockResolvedValue([
-      { modelPattern: '^gpt-', provider: 'openai', modelId: 'gpt-4-turbo' },
     ] as any);
     proxy.getRequestHistory.mockResolvedValue([] as any);
     proxy.testProviderConnection.mockResolvedValue({

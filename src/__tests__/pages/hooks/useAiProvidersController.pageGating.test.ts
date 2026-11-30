@@ -55,8 +55,6 @@ const aiProxyFns = {
   debugRunAiProxyMigration: jest.fn(async () => ''),
   getAvailableModelsSafe: jest.fn(async () => []),
   getProviderCapabilities: jest.fn(async () => []),
-  getProviderModelMappings: jest.fn(async () => []),
-  setProviderModelMappings: jest.fn(async () => undefined),
   testProviderConnection: jest.fn(async () => ({ success: true, provider: '', message: 'ok' })),
   getRequestHistory: jest.fn(async () => []),
   startAiProxy: jest.fn(async () => null),
@@ -79,15 +77,14 @@ beforeEach(() => {
 });
 
 describe('useAiProvidersController page fetch gating', () => {
-  it('providers page fetches accounts, quotas and proxy info only', async () => {
+  it('providers page fetches quotas and proxy info only', async () => {
     renderHook(() => useAiProvidersController('providers'));
 
     await waitFor(() => {
-      expect(aiProxyFns.getAiProxyAccounts).toHaveBeenCalled();
+      expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
     });
     expect(aiProxyFns.fetchAllQuotasSafe).toHaveBeenCalled();
-    expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
-    expect(aiProxyFns.getProviderModelMappings).not.toHaveBeenCalled();
+    expect(aiProxyFns.getAiProxyAccounts).not.toHaveBeenCalled();
     expect(aiProxyFns.getAvailableModelsSafe).not.toHaveBeenCalled();
     expect(aiProxyFns.getProviderCapabilities).not.toHaveBeenCalled();
     expect(aiProxyFns.getRequestHistory).not.toHaveBeenCalled();
@@ -119,14 +116,14 @@ describe('useAiProvidersController page fetch gating', () => {
     expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
   });
 
-  it('without a page argument fetches everything (legacy callers)', async () => {
+  it('without a page argument fetches everything except legacy accounts', async () => {
     renderHook(() => useAiProvidersController());
 
     await waitFor(() => {
       expect(aiProxyFns.getRequestHistory).toHaveBeenCalled();
     });
-    expect(aiProxyFns.getAiProxyAccounts).toHaveBeenCalled();
     expect(aiProxyFns.fetchAllQuotasSafe).toHaveBeenCalled();
     expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
+    expect(aiProxyFns.getAiProxyAccounts).not.toHaveBeenCalled();
   });
 });
