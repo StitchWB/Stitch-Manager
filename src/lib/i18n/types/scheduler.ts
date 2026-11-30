@@ -61,6 +61,9 @@ export interface SchedulerTranslations {
     nextRunLabel: string;
     nextRunValueLabel: string;
     noExecutionHistory: string;
+    execSuccess: string;
+    execFailed: string;
+    execRunning: string;
     noExecutionHistoryDesc: string;
     noInputKeysDetected: string;
     noNextRun: string;

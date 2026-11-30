@@ -218,7 +218,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
             </StatusBadge>
           </div>
 
-          <div className="grid min-[720px]:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.65fr)]">
+          <div className="grid xl:grid-cols-[minmax(0,1.35fr)_minmax(260px,0.65fr)]">
             <section className="min-w-0 p-4">
               <div className="mb-3 flex items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-300 ring-1 ring-inset ring-indigo-400/15">
@@ -290,7 +290,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
               </div>
             </section>
 
-            <section className="border-t border-white/[0.06] bg-white/[0.015] p-4 min-[720px]:border-l min-[720px]:border-t-0">
+            <section className="border-t border-white/[0.06] bg-white/[0.015] p-4 xl:border-l xl:border-t-0">
               <div className="mb-3 flex items-center gap-2.5">
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300 ring-1 ring-inset ring-emerald-400/15">
                   <FileJson size={16} />
@@ -298,7 +298,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
                 <h3 className="text-xs font-semibold text-white">{copy.transferTitle}</h3>
               </div>
               <p className="text-[11px] leading-4 text-slate-500">{copy.transferDescription}</p>
-              <div className="mt-4 grid grid-cols-2 gap-2 min-[720px]:grid-cols-1">
+              <div className="mt-4 grid grid-cols-2 gap-2 xl:grid-cols-1">
                 <Button
                   variant="secondary"
                   size="sm"

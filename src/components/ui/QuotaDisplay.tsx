@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { cn } from '../../lib/utils';
+import { cn, getDateLocale } from '../../lib/utils';
 import { t } from '../../lib/i18n';
 
 interface QuotaDisplayProps {
@@ -12,7 +12,7 @@ interface QuotaDisplayProps {
 
 const formatValue = (val: number, compact = true) => {
   if (val < 0) return '∞';
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(getDateLocale(), {
     notation: compact ? 'compact' : 'standard',
     maximumFractionDigits: 1,
   }).format(val);

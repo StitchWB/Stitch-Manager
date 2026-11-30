@@ -271,8 +271,8 @@ export default function AiAnalytics() {
         ) : (
           <TwoColumnLayout
             gap="md"
-            breakpoint="lg"
-            sideWidth="w-full lg:w-[340px]"
+            breakpoint="xl"
+            sideWidth="w-full xl:w-[340px]"
             main={
               <GlassCard className="p-4 md:p-6 flex flex-col gap-3">
                 <div className="flex items-center justify-between gap-3">

@@ -1,10 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
+import { toast } from 'sonner';
 import { X, Trash2, RefreshCw, Bug } from 'lucide-react';
 import { aiProxy } from '@/lib/backend';
 import type { ProxyDebugLog } from '@/lib/backend/modules/aiProxy';
-import { Button, Checkbox, LoadingSpinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui';
+import { Button, Checkbox, LoadingSpinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, askConfirm } from '@/components/ui';
 import { ButtonBase } from '@/components/ui/ButtonBase';
+import { useOverlayChrome } from '@/hooks/useOverlayChrome';
 import { t } from '@/lib/i18n';
 
 interface ProxyDebugDrawerProps {
@@ -17,6 +19,7 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
   const [loading, setLoading] = useState(false);
   const [selectedLog, setSelectedLog] = useState<ProxyDebugLog | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
+  const drawerRef = useOverlayChrome(isOpen, onClose);
 
   const fetchLogs = useCallback(async () => {
     if (!isOpen) return;
@@ -44,12 +47,20 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
   }, [autoRefresh, isOpen, fetchLogs]);
 
   const handleClear = async () => {
+    const ok = await askConfirm({
+      title: t('aiHub.debugClearConfirmTitle'),
+      message: t('aiHub.debugClearConfirmBody'),
+      confirmText: t('aiHub.debugClearConfirm'),
+      cancelText: t('common.cancel'),
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await aiProxy.clearProxyDebugLogs(0); // clear all
       setLogs([]);
       setSelectedLog(null);
     } catch (err) {
-      console.error('Failed to clear logs:', err);
+      toast.error(err instanceof Error ? err.message : t('aiHub.debugClearFailed'));
     }
   };
 
@@ -61,7 +72,12 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
       <div className="absolute inset-0 bg-black/50" onClick={onClose} />
 
       {/* Drawer */}
-      <div className="relative w-full max-w-3xl bg-vsc-panel-solid border-l border-white/10 flex flex-col h-full shadow-2xl">
+      <div
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        className="relative w-full max-w-3xl bg-vsc-panel-solid border-l border-white/10 flex flex-col h-full shadow-2xl"
+      >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2">
@@ -123,6 +139,13 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
                       selectedLog?.id === log.id ? 'bg-amber-500/10' : 'hover:bg-white/5'
                     }`}
                     onClick={() => setSelectedLog(log)}
+                    tabIndex={0}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedLog(log);
+                      }
+                    }}
                   >
                     <TableCell className="px-3 py-2">
                       <span className={
@@ -175,12 +198,12 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
                       <span className="text-slate-300 font-mono">{selectedLog.path}</span>
                     </div>
                     {selectedLog.requestHeaders && (
-                      <pre className="text-slate-500 text-[10px] overflow-auto max-h-32 whitespace-pre-wrap">
+                      <pre className="text-slate-500 text-[10px] overflow-auto max-h-32 whitespace-pre-wrap break-all">
                         {selectedLog.requestHeaders}
                       </pre>
                     )}
                     {selectedLog.requestBody && (
-                      <pre className="text-slate-300 text-[10px] overflow-auto max-h-48 whitespace-pre-wrap bg-black/20 rounded p-2">
+                      <pre className="text-slate-300 text-[10px] overflow-auto max-h-48 whitespace-pre-wrap break-all bg-black/20 rounded p-2">
                         {selectedLog.requestBody}
                       </pre>
                     )}
@@ -202,12 +225,12 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
                       <span className="text-red-400">{t('aiHub.errorValue', { msg: selectedLog.errorMessage })}</span>
                     ) : null}
                     {selectedLog.responseHeaders && (
-                      <pre className="text-slate-500 text-[10px] overflow-auto max-h-32 whitespace-pre-wrap">
+                      <pre className="text-slate-500 text-[10px] overflow-auto max-h-32 whitespace-pre-wrap break-all">
                         {selectedLog.responseHeaders}
                       </pre>
                     )}
                     {selectedLog.responseBody && (
-                      <pre className="text-slate-300 text-[10px] overflow-auto max-h-64 whitespace-pre-wrap bg-black/20 rounded p-2">
+                      <pre className="text-slate-300 text-[10px] overflow-auto max-h-64 whitespace-pre-wrap break-all bg-black/20 rounded p-2">
                         {selectedLog.responseBody}
                       </pre>
                     )}

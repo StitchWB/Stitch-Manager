@@ -262,7 +262,7 @@ export function UserPluginGrants({ userId, username, role }: UserPluginGrantsPro
                 <div key={p.id} className="flex items-center gap-3 px-4 py-2 hover:bg-white/[0.02] transition-colors">
                   <div className="flex-1 min-w-0">
                     <span className="text-sm text-slate-200 truncate">{p.name}</span>
-                    <span className="ml-2 text-[10px] text-slate-500 font-mono">{p.id}</span>
+                    <span className="ml-2 text-[10px] text-slate-500 font-mono truncate" title={p.id}>{p.id}</span>
                   </div>
                   <Badge variant={isOverride ? (isRevokeOverride ? 'danger' : 'info') : 'outline'} size="sm">
                     {isOverride ? (isRevokeOverride ? t('admin.plugins.sourceOverrideRevoke') : t('admin.plugins.sourceOverride')) : t('admin.plugins.sourceRole')}
@@ -292,7 +292,7 @@ export function UserPluginGrants({ userId, username, role }: UserPluginGrantsPro
                 <div key={p.id} className="flex items-center gap-3 px-4 py-2 hover:bg-white/[0.02] transition-colors">
                   <div className="flex-1 min-w-0">
                     <span className="text-sm text-slate-200 truncate">{p.name}</span>
-                    <span className="ml-2 text-[10px] text-slate-500 font-mono">{p.id}</span>
+                    <span className="ml-2 text-[10px] text-slate-500 font-mono truncate" title={p.id}>{p.id}</span>
                   </div>
                   {isRevokeOverride && (
                     <Badge variant="danger" size="sm">{t('admin.plugins.sourceOverrideRevoke')}</Badge>

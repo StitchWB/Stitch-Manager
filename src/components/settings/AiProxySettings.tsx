@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";import { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 
 import { useAiProxyStore } from '../../stores/aiProxy';
 import { safeInvoke } from '../../lib/backend/core/invoke';
@@ -288,7 +289,7 @@ export function AiProxySettings() {
                 const newStatus = await safeInvoke<ProxyStatus>('stop_kiro_proxy');
                 setStatus(newStatus);
               } catch (error) {
-                console.error('Failed to stop proxy:', error);
+                toast.error(error instanceof Error ? error.message : t('common.error'));
               }
             }
           }}>

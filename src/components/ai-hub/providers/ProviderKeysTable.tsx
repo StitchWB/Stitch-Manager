@@ -392,6 +392,13 @@ export function ProviderKeysTable(props: ProviderKeysTableProps): JSX.Element {
               );
             })}
           </div>
+          {/* Filtered-out-everything view: header over an empty body would
+              otherwise read as a broken table, not an empty filter result. */}
+          {visibleCredentials.length === 0 && credentials.length > 0 && (
+            <div className="px-4 py-8 text-center text-sm text-slate-500">
+              {t('aiHub.providersPage.keysNoMatch')}
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -449,7 +449,7 @@ onClick={() =>
           </div>
           {startOutput !== '' && (
             <pre
-              className="max-h-24 overflow-auto whitespace-pre-wrap rounded bg-black/20 px-2 py-1 font-mono text-2xs text-red-200"
+              className="max-h-24 overflow-auto whitespace-pre-wrap break-all rounded bg-black/20 px-2 py-1 font-mono text-2xs text-red-200"
               data-testid="devbox-prompt-start-output"
             >
               {startOutput}

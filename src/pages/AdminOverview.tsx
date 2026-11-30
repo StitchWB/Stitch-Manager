@@ -198,8 +198,8 @@ export default function AdminOverview() {
                 <TableBody>
                   {groups.map(g => (
                     <TableRow key={g.id}>
-                      <TableCell className="font-medium text-white">{g.name}</TableCell>
-                      <TableCell>{g.owner_username || '—'}</TableCell>
+                      <TableCell className="font-medium text-white max-w-[220px] truncate" title={g.name}>{g.name}</TableCell>
+                      <TableCell className="max-w-[160px] truncate">{g.owner_username || '—'}</TableCell>
                       <TableCell>{g.member_count}</TableCell>
                       <TableCell>{g.share_count}</TableCell>
                     </TableRow>
@@ -229,8 +229,8 @@ export default function AdminOverview() {
                 <TableBody>
                   {members.map(m => (
                     <TableRow key={`${m.channel_id}:${m.user_id}`}>
-                      <TableCell className="font-mono">{m.channel_id}</TableCell>
-                      <TableCell>{m.user_id}</TableCell>
+                      <TableCell className="font-mono max-w-[180px] truncate" title={String(m.channel_id)}>{m.channel_id}</TableCell>
+                      <TableCell className="max-w-[140px] truncate">{m.user_id}</TableCell>
                       <TableCell><Badge variant="indigo" size="sm">{m.granted_role}</Badge></TableCell>
                       <TableCell>{m.invited_by_tg_id ?? '—'}</TableCell>
                       <TableCell>{formatDate(m.created_at)}</TableCell>
@@ -267,8 +267,8 @@ export default function AdminOverview() {
                       <TableCell>{e.adminUserId}</TableCell>
                       <TableCell>{e.action}</TableCell>
                       <TableCell><Badge variant="slate" size="sm">{e.scope}</Badge></TableCell>
-                      <TableCell>{e.target}</TableCell>
-                      <TableCell className="font-mono">{e.pluginId}</TableCell>
+                      <TableCell className="max-w-[200px] truncate" title={e.target}>{e.target}</TableCell>
+                      <TableCell className="font-mono max-w-[160px] truncate" title={e.pluginId}>{e.pluginId}</TableCell>
                       <TableCell>
                         <Badge variant={e.granted ? 'success' : 'danger'} size="sm">
                           {e.granted ? t('admin.overview.grantedYes') : t('admin.overview.grantedNo')}

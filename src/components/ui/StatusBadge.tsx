@@ -1,5 +1,6 @@
 import { cn } from '../../lib/utils';
 import { STATUS_COLORS } from '../../constants/colors';
+import { t } from '../../lib/i18n';
 
 export type BadgeVariant = 'success' | 'error' | 'warning' | 'info' | 'default' | 'neutral';
 type StatusType = 'active' | 'inactive' | 'error' | 'warning' | 'success' | 'pending' | 'info' | 'idle';
@@ -112,17 +113,7 @@ export function StatusBadge(props: StatusBadgeProps) {
           />
         )}
         {children ?? (
-          <span className="capitalize uppercase">{
-            status === 'active' ? 'активен' :
-            status === 'inactive' ? 'неактивен' :
-            status === 'error' ? 'ошибка' :
-            status === 'warning' ? 'предупреждение' :
-            status === 'success' ? 'успешно' :
-            status === 'pending' ? 'в ожидании' :
-            status === 'info' ? 'инфо' :
-            status === 'idle' ? 'idle' :
-            status
-          }</span>
+          <span className="capitalize uppercase">{t(`common.statuses.${status}`)}</span>
         )}
       </span>
     );

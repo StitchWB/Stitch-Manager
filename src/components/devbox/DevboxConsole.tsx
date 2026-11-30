@@ -806,7 +806,7 @@ visibleSources.map(s => ({
                   return (
                     <Fragment key={row.id}>
                       <TableRow>
-                        <TableCell className="font-mono text-2xs">{row.cmd}</TableCell>
+                        <TableCell className="font-mono text-2xs max-w-[220px] truncate" title={row.cmd}>{row.cmd}</TableCell>
                         <TableCell
                           className={cn(
                             row.status === 'failed' && 'text-red-300',
@@ -841,7 +841,7 @@ visibleSources.map(s => ({
                       {expanded && hasPayload && (
                         <TableRow>
                           <TableCell colSpan={6}>
-                            <pre className="max-h-48 overflow-auto rounded-lg border border-white/5 bg-black/40 p-2 font-mono text-2xs text-slate-300 whitespace-pre-wrap">
+                            <pre className="max-h-48 overflow-auto rounded-lg border border-white/5 bg-black/40 p-2 font-mono text-2xs text-slate-300 whitespace-pre-wrap break-all">
                               {JSON.stringify(row.payload, null, 2)}
                             </pre>
                           </TableCell>

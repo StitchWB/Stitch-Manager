@@ -45,11 +45,11 @@ export function IdentityGraphActiveIdentityCard<TLink extends ActiveIdentityLink
   return (
     <div className="rounded-xl border border-white/10 bg-vsc-sidebar/80 p-4 space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <div>
-          <div className="text-sm font-semibold text-white">
+        <div className="min-w-0">
+          <div className="text-sm font-semibold text-white truncate" title={resolveIdentityName(activeIdentity)}>
             {resolveIdentityName(activeIdentity)}
           </div>
-          <div className="text-[11px] text-slate-500">{activeIdentity.id}</div>
+          <div className="text-[11px] text-slate-500 truncate" title={activeIdentity.id}>{activeIdentity.id}</div>
         </div>
         <Button
           size="xs"
@@ -143,7 +143,7 @@ export function IdentityGraphActiveIdentityCard<TLink extends ActiveIdentityLink
             <Badge
               size="sm"
               variant="outline"
-              className="text-[10px] px-2 py-0.5 text-slate-300">
+              className="max-w-[180px] truncate text-[10px] px-2 py-0.5 text-slate-300">
               
                     {edge.label}
                   </Badge> :

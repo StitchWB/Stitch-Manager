@@ -150,6 +150,7 @@ export const accounts: AccountsTranslations = {
     deleteProfile: "Удалить профиль",
     email: "Email",
     entityAccounts: "Аккаунты",
+    entityAccountsShort: "Акк.",
     entityBrowserProfiles: "В‑профили",
     entityProfiles: "Профили",
     errorsLabel: "Ошибки",

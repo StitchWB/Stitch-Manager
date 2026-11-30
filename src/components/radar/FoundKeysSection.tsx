@@ -164,7 +164,7 @@ export function FoundKeysSection() {
                 {items.map(k => (
                   <TableRow key={k.id} className="border-t border-white/[0.04] border-b-0 hover:bg-transparent">
                     <TableCell className="py-1.5 pr-2 pl-0 text-2xs text-slate-300">{k.provider}</TableCell>
-                    <TableCell className="py-1.5 pr-2 pl-0 font-mono text-2xs text-slate-400">
+                    <TableCell className="py-1.5 pr-2 pl-0 font-mono text-2xs text-slate-400 max-w-[200px] truncate" title={k.key_masked}>
                       {k.key_masked}
                     </TableCell>
                     <TableCell className="py-1.5 pr-2 pl-0 text-2xs text-slate-500">{k.status}</TableCell>

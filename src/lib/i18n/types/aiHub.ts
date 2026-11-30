@@ -11,6 +11,10 @@ export interface AiHubTranslations {
     statusValue: string;
     errorValue: string;
     selectLog: string;
+    debugClearConfirmTitle: string;
+    debugClearConfirmBody: string;
+    debugClearConfirm: string;
+    debugClearFailed: string;
     loadingKeys: string;
     apiKeysTitle: string;
     keysConfigured: string;
@@ -698,6 +702,7 @@ export interface AiHubTranslations {
       filterProblems: string;
       keysEmpty: string;
       keysEmptyHint: string;
+      keysNoMatch: string;
       selectAll: string;
       selectedCount: string;
       test: string;

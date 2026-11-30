@@ -359,8 +359,8 @@ export const CommandCenter = ({
 
   return (
     <div
-      style={{ width }}
-      className="min-w-[320px] max-w-[700px] overflow-hidden shrink-0 flex flex-col h-full border-b md:border-b-0 md:border-r border-white/5"
+      style={{ width: `min(${width}px, 100%)` }}
+      className="min-w-[min(320px,100%)] overflow-hidden shrink-0 flex flex-col h-full border-b md:border-b-0 md:border-r border-white/5"
     >
       {/* Provider Selector; save status floats over its empty corner — zero layout shift */}
       <div className="relative">

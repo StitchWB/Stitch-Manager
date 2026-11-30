@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";import { useState, useCallback, useRef, useEffect, KeyboardEvent } from 'react';
+import { toast } from 'sonner';
 import { Send, Square, Paperclip, X } from 'lucide-react';
 import { Tooltip } from '@/components/ui/Tooltip';
 
@@ -101,22 +102,27 @@ export function ChatInput({
       });
 
       const nextAttachments: PendingAttachment[] = [];
-      for (const file of imageFiles) {
-        const dataUrl = await readAsDataUrl(file);
-        const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
-        nextAttachments.push({
-          id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
-          name: file.name,
-          previewDataUrl: dataUrl,
-          block: {
-            type: 'image',
-            source: {
-              sourceType: 'base64',
-              mediaType: file.type || null,
-              data: base64Data
+      try {
+        for (const file of imageFiles) {
+          const dataUrl = await readAsDataUrl(file);
+          const base64Data = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+          nextAttachments.push({
+            id: `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`,
+            name: file.name,
+            previewDataUrl: dataUrl,
+            block: {
+              type: 'image',
+              source: {
+                sourceType: 'base64',
+                mediaType: file.type || null,
+                data: base64Data
+              }
             }
-          }
-        });
+          });
+        }
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('common.error'));
+        return;
       }
 
       if (nextAttachments.length > 0) {

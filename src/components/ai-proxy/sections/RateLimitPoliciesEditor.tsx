@@ -218,7 +218,7 @@ export function RateLimitPoliciesEditor({
               return (
                 <div
                   key={`${policy.provider}-${index}`}
-                  className="grid gap-1.5 rounded-lg border border-white/[0.07] bg-vsc-bg/45 p-2 min-[860px]:grid-cols-[225px_minmax(0,1fr)_minmax(0,1fr)] min-[860px]:items-end"
+                  className="grid gap-1.5 rounded-lg border border-white/[0.07] bg-vsc-bg/45 p-2 xl:grid-cols-[225px_minmax(0,1fr)_minmax(0,1fr)] xl:items-end"
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <ProviderLogo provider={policy.provider} size={20} colored />

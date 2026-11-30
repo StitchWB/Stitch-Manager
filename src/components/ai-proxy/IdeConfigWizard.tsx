@@ -13,6 +13,7 @@ import {
   type AuthImportResult,
 } from '../../lib/backend/modules/aiProxy';
 import { useLocalChatToken } from '../../hooks/useLocalChatToken';
+import { useOverlayChrome } from '../../hooks/useOverlayChrome';
 import { proxyKeysList } from '../../lib/backend/modules/aiGateway';
 import { fetchProxyStatusNow } from '../../stores/aiProxy';
 import {
@@ -367,6 +368,7 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
     setCopyStatus(null);
     onClose();
   };
+  const wizardRef = useOverlayChrome(isOpen, handleClose);
 
   const copyManualSetup = async () => {
     try {
@@ -403,8 +405,14 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
   const canProceed = selectedIdes.size > 0;
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-modal">
-        <div className="bg-vsc-panel-solid border border-vsc-border rounded-lg w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-modal" onClick={handleClose}>
+        <div
+          ref={wizardRef}
+          role="dialog"
+          aria-modal="true"
+          onClick={e => e.stopPropagation()}
+          className="bg-vsc-panel-solid border border-vsc-border rounded-lg w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl"
+        >
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-vsc-border">
           <h2 className="text-lg font-semibold text-vsc-text">{t('aiHub.wizard.title')}</h2>

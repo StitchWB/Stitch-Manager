@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfileSettingsModal } from '@/hooks/useProfileSettingsModal';
+import { useOverlayChrome } from '@/hooks/useOverlayChrome';
 import {
   ProfileMainTab,
   ProfileProxyTab,
@@ -72,6 +73,10 @@ export function ProfileSettingsModal({
     setCloseArmed(true);
   };
 
+  // Escape is already owned by useProfileSettingsModal (its requestClose knows
+  // about unsaved-changes confirmation); this supplies scroll-lock + focus trap.
+  const asideRef = useOverlayChrome<HTMLElement>(isOpen, requestClose, { closeOnEscape: false });
+
   if (!isOpen) return null;
 
   return createPortal(
@@ -79,7 +84,12 @@ export function ProfileSettingsModal({
       <div className="fixed inset-0 z-modal">
         <div aria-label="Close profile settings backdrop" className="absolute inset-0 bg-black/70" onClick={requestClose} role="presentation" />
 
-        <aside className="absolute right-0 top-0 h-full w-full max-w-[560px] border-l border-white/10 bg-vsc-panel-solid shadow-2xl flex flex-col">
+        <aside
+          ref={asideRef}
+          role="dialog"
+          aria-modal="true"
+          className="absolute right-0 top-0 h-full w-full max-w-[560px] border-l border-white/10 bg-vsc-panel-solid shadow-2xl flex flex-col"
+        >
           <header className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-xs text-slate-400">{t('accounts.profileAlias') || 'Profile'}</div>

@@ -1,11 +1,12 @@
-import { useRef, useEffect } from 'react';
-import { MessageSquare } from 'lucide-react';
+import { useRef, useEffect, useState, useCallback } from 'react';
+import { ArrowDown, MessageSquare } from 'lucide-react';
 import { ChatMessage } from './ChatMessage';
 
 
 import { t } from '@/lib/i18n';
 import type { ChatMessage as ChatMessageType } from '../../stores/chat';
 import { EmptyState, LoadingSpinner } from '@/components/ui';
+import { ButtonBase } from '@/components/ui/ButtonBase';
 
 interface ChatHistoryProps {
   messages: ChatMessageType[];
@@ -30,13 +31,29 @@ export function ChatHistory({
 }: ChatHistoryProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const [autoScroll, setAutoScroll] = useState(true);
+  const [showScrollBtn, setShowScrollBtn] = useState(false);
 
-  // Auto-scroll to bottom when messages change
+  // Auto-scroll only while the user is parked at the bottom — otherwise a
+  // streaming reply would yank the view away from what they're reading.
   useEffect(() => {
-    if (bottomRef.current) {
+    if (autoScroll && bottomRef.current) {
       bottomRef.current.scrollIntoView({ behavior: 'smooth' });
     }
-  }, [messages]);
+  }, [messages, autoScroll]);
+
+  const handleScroll = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const isAtBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 100;
+    setAutoScroll(isAtBottom);
+    setShowScrollBtn(!isAtBottom && messages.length > 5);
+  }, [messages.length]);
+
+  const scrollToBottom = () => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    setAutoScroll(true);
+  };
 
   if (messages.length === 0) {
     return (
@@ -62,8 +79,10 @@ export function ChatHistory({
   }
 
   return (
+    <div className="relative flex-1 min-h-0 flex flex-col">
     <div
       ref={containerRef}
+      onScroll={handleScroll}
       className="flex-1 overflow-y-auto"
     >
       <div className="max-w-4xl mx-auto">
@@ -95,6 +114,16 @@ export function ChatHistory({
         )}
         <div ref={bottomRef} />
       </div>
+    </div>
+    {showScrollBtn && (
+      <ButtonBase
+        onClick={scrollToBottom}
+        className="absolute bottom-3 right-3 p-2 rounded-full text-slate-300 hover:text-white transition-colors bg-vsc-panel-solid border border-white/15 shadow-lg"
+        aria-label={t('common.scrollToBottom')}
+      >
+        <ArrowDown className="w-4 h-4" />
+      </ButtonBase>
+    )}
     </div>
   );
 }

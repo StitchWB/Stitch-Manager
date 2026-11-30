@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react';
-import { t } from '@/lib/i18n';
+import { t, getLocale } from '@/lib/i18n';
 import { useSearchParams } from 'react-router-dom';
 import {
   Plus,
@@ -36,6 +36,7 @@ import {
   validateTaskFormState,
 } from './Scheduler/components/SchedulerTaskForm';
 import { formatDistanceToNow } from 'date-fns';
+import { ru as dateFnsRu } from 'date-fns/locale';
 import type { SchedulerTemplate } from '../lib/backend/modules/scheduler';
 import { formatDateTime } from '@/lib/utils';
 import { Button, ConfirmActionButton, EmptyState, GlassCard, IconButton, Modal, ProgressBar, StatCard, StatusBadge, Toggle } from '@/components/ui';
@@ -329,7 +330,10 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
       return t('scheduler.pending');
     }
 
-    return formatDistanceToNow(date, { addSuffix: true });
+    return formatDistanceToNow(date, {
+      addSuffix: true,
+      locale: getLocale() === 'ru' ? dateFnsRu : undefined,
+    });
   };
 
   const openCreateTaskModal = (
@@ -745,6 +749,7 @@ label={t('scheduler.successRateLabel')}
                               {t('scheduler.lastRunLabel')}:{' '}
                               {formatDistanceToNow(new Date(task.lastRun * 1000), {
                                 addSuffix: true,
+                                locale: getLocale() === 'ru' ? dateFnsRu : undefined,
                               })}
                             </span>
                           </div>

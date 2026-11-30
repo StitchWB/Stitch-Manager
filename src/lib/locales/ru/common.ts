@@ -65,6 +65,17 @@ export const common: CommonTranslations = {
     star: "★",
     start: "Запустить",
     status: "Статус",
+    statuses: {
+      active: "Активен",
+      inactive: "Неактивен",
+      error: "Ошибка",
+      warning: "Предупреждение",
+      success: "Успешно",
+      pending: "В ожидании",
+      info: "Инфо",
+      idle: "Простой"
+    },
+    secondsUnit: "сек",
     stop: "Остановить",
     success: "Успешно",
     versionPrefix: "Версия",

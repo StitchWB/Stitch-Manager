@@ -1,4 +1,5 @@
 import { Download, Trash2, Globe } from 'lucide-react';
+import { toast } from 'sonner';
 import { t } from '@/lib/i18n';
 import { usePatcherStore } from '@/stores/patcher';
 import { cn } from '@/lib/utils';
@@ -64,7 +65,7 @@ export default function PatchActionsBar({
         await startKiroProxy();
       }
     } catch (err) {
-      console.error('Failed to toggle proxy:', err);
+      toast.error(err instanceof Error ? err.message : t('common.error'));
     }
   };
 

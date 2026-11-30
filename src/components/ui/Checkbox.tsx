@@ -29,12 +29,12 @@ export function Checkbox({ className, label, description, ...props }: CheckboxPr
       {(label || description) && (
         <div className="flex flex-col">
           {label && (
-            <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors">
+            <span className="text-sm font-medium text-slate-200 group-hover:text-white transition-colors break-words">
               {label}
             </span>
           )}
           {description && (
-            <span className="text-[10px] text-slate-500 leading-tight mt-0.5">{description}</span>
+            <span className="text-[10px] text-slate-500 leading-tight mt-0.5 break-words">{description}</span>
           )}
         </div>
       )}

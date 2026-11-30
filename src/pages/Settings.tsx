@@ -15,6 +15,7 @@ import {
 import { toast } from 'sonner';
 import { useAppStore } from '../stores/app';
 import { useUIState } from '../hooks/useUIState';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { getSettings } from '@/lib/backend';
 import { SettingsData } from '../types/generated';
 import Header from '../components/layout/Header';
@@ -101,6 +102,9 @@ export default function Settings() {
     'appearance',
     'persist'
   );
+  // Below md the category rail collapses to icons — a fixed w-64 sidebar
+  // leaves almost no room for the actual settings forms.
+  const isMdUp = useMediaQuery('(min-width: 768px)');
   // Fallback: if a stale category id is stored (e.g. legacy 'general'/'connectivity'),
   // map it to the first valid category.
   useEffect(() => {
@@ -262,15 +266,17 @@ export default function Settings() {
 
       <div className="flex flex-1 overflow-hidden">
         {/* Sidebar */}
-        <div className="w-64 border-r border-white/5 bg-vsc-panel/50 flex flex-col p-4 gap-1 overflow-y-auto">
+        <div className="w-14 md:w-64 border-r border-white/5 bg-vsc-panel/50 flex flex-col p-2 md:p-4 gap-1 overflow-y-auto">
           {categories.map(cat => (
             <TabButton
               key={cat.id}
               active={activeCategory === cat.id}
               onClick={() => handleCategoryChange(cat.id)}
               icon={cat.icon}
-              label={t(cat.labelKey)}
-              className="justify-start px-4 py-3"
+              label={isMdUp ? t(cat.labelKey) : ''}
+              title={t(cat.labelKey)}
+              aria-label={t(cat.labelKey)}
+              className="justify-center md:justify-start px-2 md:px-4 py-3"
             />
           ))}
         </div>

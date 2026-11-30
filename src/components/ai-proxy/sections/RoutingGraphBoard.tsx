@@ -325,9 +325,11 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
         </div>
       </div>
 
-      {/* Graph — zigzag 2×3 */}
+      {/* Graph — zigzag 2×3. Rows are ~680px of fixed-width nodes; scroll
+          horizontally instead of clipping the rightmost node inside the
+          GlassCard's overflow-hidden. */}
       <div
-        className="relative p-5"
+        className="relative p-5 overflow-x-auto"
         style={{
           background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #0f172a 100%)',
         }}
@@ -342,7 +344,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
         />
 
         {/* Row 1: sources → rules → caveman */}
-        <div className="relative flex items-center justify-center gap-0">
+        <div className="relative flex w-max min-w-full items-center justify-center gap-0">
           <NodeCard data={nodes[0]} stageNumber={1} />
           <HConnector active={running} fromColor={colors[0]} toColor={colors[1]} />
           <NodeCard data={nodes[1]} stageNumber={2} />
@@ -356,7 +358,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
         </div>
 
         {/* Row 2: proxy → holone → response */}
-        <div className="relative flex items-center justify-center gap-0">
+        <div className="relative flex w-max min-w-full items-center justify-center gap-0">
           <NodeCard data={nodes[3]} stageNumber={4} />
           <HConnector active={running} fromColor={colors[3]} toColor={colors[4]} />
           <NodeCard data={nodes[4]} stageNumber={5} />

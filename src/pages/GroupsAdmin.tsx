@@ -261,8 +261,8 @@ export default function GroupsAdmin() {
                     const level = levels[g.id];
                     return (
                       <TableRow key={g.id}>
-                        <TableCell className="font-medium text-white">{g.name}</TableCell>
-                        <TableCell>{g.owner_username || '—'}</TableCell>
+                        <TableCell className="font-medium text-white max-w-[220px] truncate" title={g.name}>{g.name}</TableCell>
+                        <TableCell className="max-w-[160px] truncate">{g.owner_username || '—'}</TableCell>
                         <TableCell>{g.member_count}</TableCell>
                         <TableCell>{g.share_count}</TableCell>
                         <TableCell>
