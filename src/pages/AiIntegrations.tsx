@@ -73,8 +73,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
   }, []);
 
   const {
-    baseUrl: detectedBaseUrl,
-    proxyStatus,
     authScan,
     authScanLoading,
     importPayload,
@@ -113,10 +111,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
       localTokenLabel: 'Локальный gateway-ключ',
       installKeyHint:
         'Не вставляйте этот локальный ключ в конфиги opencode/omp вручную: кнопка Model Sync создаёт отдельные install-ключи, которые можно отозвать без смены локального токена.',
-      legacyTitle: 'Legacy AI Proxy',
-      legacyDescription:
-        'Совместимость для старых клиентов. Новые подключения должны использовать AI Gateway выше.',
-      legacyRunning: 'Legacy proxy работает',
       proxySettings: 'Настройки Gateway',
       testInChat: 'Проверить в чате',
       transferTitle: 'Перенос аккаунтов',
@@ -142,10 +136,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
       localTokenLabel: 'Local gateway key',
       installKeyHint:
         'Do not paste this local key into opencode/omp configs manually: Model Sync creates separate install keys that can be revoked without rotating the local token.',
-      legacyTitle: 'Legacy AI Proxy',
-      legacyDescription:
-        'Compatibility endpoint for older clients. New connections should use the AI Gateway above.',
-      legacyRunning: 'Legacy proxy is running',
       proxySettings: 'Gateway settings',
       testInChat: 'Test in Chat',
       transferTitle: 'Move accounts',
@@ -193,8 +183,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
     },
     [copy.copied, copy.copyFailed, copy.sensitiveConfirm]
   );
-
-  const legacyRunning = Boolean(proxyStatus?.running);
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-void-base">
@@ -319,37 +307,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
             </section>
           </div>
 
-          {legacyRunning ? (
-            <section className="border-t border-white/[0.06] px-4 py-3">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-semibold text-white">{copy.legacyTitle}</h3>
-                  <p className="mt-0.5 text-[11px] text-slate-500">{copy.legacyDescription}</p>
-                </div>
-                <StatusBadge status="active" size="sm" withDot>
-                  {copy.legacyRunning}
-                </StatusBadge>
-              </div>
-              <Input
-                label={t('aiHub.integrations.baseUrl')}
-                value={detectedBaseUrl}
-                readOnly
-                className="font-mono text-xs"
-                rightElement={
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() =>
-                      void handleCopy(copy.legacyTitle, detectedBaseUrl, false)
-                    }
-                    leftIcon={<Copy size={13} />}
-                  >
-                    {t('common.copy')}
-                  </Button>
-                }
-              />
-            </section>
-          ) : null}
         </GlassCard>
         <VellyConnectionCard />
       </div>

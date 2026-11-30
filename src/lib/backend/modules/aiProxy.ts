@@ -80,45 +80,6 @@ export interface OpenAiAccountQuota {
   error: string | null;
 }
 
-export interface ProviderAuthFlowStartRequest {
-  provider: string;
-  runId?: string;
-  alias?: string;
-  inboxProvider?: string;
-}
-
-export interface ProviderAuthFlowStartResponse {
-  sessionId: string;
-  provider: string;
-  authUrl: string;
-  state: string;
-  callbackUrl: string | null;
-  expiresAt: number | null;
-  flowType: 'device_code' | 'auth_code' | null;
-  userCode: string | null;
-  verificationUri: string | null;
-}
-
-export interface ProviderAuthFlowStatusRequest {
-  sessionId: string;
-}
-
-export interface ProviderAuthFlowStatusResponse {
-  sessionId: string;
-  provider: string;
-  phase:
-  | 'pending'
-  | 'awaiting_user'
-  | 'callback_received'
-  | 'token_ready'
-  | 'failed'
-  | 'expired'
-  | 'cancelled';
-  state: string;
-  error: string | null;
-  updatedAt: number;
-}
-
 export interface ProxyDebugLog {
   id?: number | null;
   method: string;
@@ -131,14 +92,6 @@ export interface ProxyDebugLog {
   durationMs?: number | null;
   errorMessage?: string | null;
   createdAt: number;
-}
-
-export interface ProviderAuthFlowCancelRequest {
-  state: string;
-}
-
-export interface ProviderAuthFlowCancelResponse {
-  ok: boolean;
 }
 
 export interface AuthImportEntry {
@@ -229,24 +182,6 @@ export async function updateAiProxyAccount(account: AiProxyAccount): Promise<voi
  */
 export async function deleteAiProxyAccount(id: number): Promise<void> {
   return safeInvoke<void>('delete_ai_proxy_account', { id });
-}
-
-/**
- * Contract v1: start provider auth flow with state-bound session.
- */
-export async function providerAuthFlowStart(
-  request: ProviderAuthFlowStartRequest
-): Promise<ProviderAuthFlowStartResponse> {
-  return safeInvoke<ProviderAuthFlowStartResponse>('provider_auth_flow_start', { request });
-}
-
-/**
- * Contract v1: poll provider auth flow status by session.
- */
-export async function providerAuthFlowStatus(
-  request: ProviderAuthFlowStatusRequest
-): Promise<ProviderAuthFlowStatusResponse> {
-  return safeInvoke<ProviderAuthFlowStatusResponse>('provider_auth_flow_status', { request });
 }
 
 /**

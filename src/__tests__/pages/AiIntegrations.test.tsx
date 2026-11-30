@@ -80,7 +80,7 @@ describe('AiIntegrations gateway connection card', () => {
     });
   });
 
-  it('shows the working AI Gateway endpoint and hides legacy proxy when stopped', async () => {
+  it('shows the working AI Gateway endpoint and no legacy proxy card', async () => {
     controller.mockReturnValue(controllerFixture(false));
     renderPage();
 
@@ -91,12 +91,12 @@ describe('AiIntegrations gateway connection card', () => {
     expect(screen.getByText(/Model Sync creates separate install keys/)).toBeTruthy();
   });
 
-  it('labels the legacy proxy separately only when it is actually running', async () => {
+  it('never shows a legacy proxy card even when the kiro proxy reports running', async () => {
     controller.mockReturnValue(controllerFixture(true));
     renderPage();
 
     expect(await screen.findByDisplayValue('http://127.0.0.1:25584/v1')).toBeTruthy();
-    expect(screen.getByText('Legacy AI Proxy')).toBeTruthy();
-    expect(screen.getByDisplayValue('http://127.0.0.1:5580')).toBeTruthy();
+    expect(screen.queryByText('Legacy AI Proxy')).toBeNull();
+    expect(screen.queryByDisplayValue('http://127.0.0.1:5580')).toBeNull();
   });
 });

@@ -177,7 +177,7 @@ describe('Chat provider-setup gate', () => {
     expect(await screen.findByRole('button', { name: 'Velly · Sonnet • AI Proxy' })).toBeTruthy();
   });
 
-  it('auto-selects a backend-routed model instead of a disabled legacy-proxy model', async () => {
+  it('auto-selects the first catalog model when no model is chosen', async () => {
     gateway.listCredentials.mockResolvedValue([gatewayCredential] as any);
     (fetchProxyStatusNow as jest.Mock).mockResolvedValue({ running: false });
     proxy.getAvailableModelsSafe.mockResolvedValue([
@@ -188,11 +188,11 @@ describe('Chat provider-setup gate', () => {
 
     renderChat();
 
-    expect(await screen.findByRole('button', { name: 'Velly · Sonnet • AI Proxy' })).toBeTruthy();
-    expect(useChatStore.getState().activeSession()?.model).toBe('velly/test/sonnet');
+    expect(await screen.findByRole('button', { name: 'gpt-4-turbo • AI Proxy' })).toBeTruthy();
+    expect(useChatStore.getState().activeSession()?.model).toBe('gpt-4-turbo');
   });
 
-  it('does not override an explicitly selected legacy-proxy model', async () => {
+  it('does not override an explicitly selected model', async () => {
     gateway.listCredentials.mockResolvedValue([gatewayCredential] as any);
     (fetchProxyStatusNow as jest.Mock).mockResolvedValue({ running: false });
     proxy.getAvailableModelsSafe.mockResolvedValue([
@@ -207,7 +207,7 @@ describe('Chat provider-setup gate', () => {
     expect(useChatStore.getState().activeSession()?.model).toBe('gpt-4-turbo');
   });
 
-  it('does not block Velly on the legacy proxy being stopped', async () => {
+  it('renders the Velly endpoint without proxy-state gating', async () => {
     gateway.listCredentials.mockResolvedValue([gatewayCredential] as any);
     (fetchProxyStatusNow as jest.Mock).mockResolvedValue({ running: false });
     proxy.getAvailableModelsSafe.mockResolvedValue([

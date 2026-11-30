@@ -5,7 +5,6 @@ import {
   MessageSquare,
   Trash2,
   Settings2,
-  AlertCircle,
   RefreshCw,
   ChevronDown,
   Plus,
@@ -22,12 +21,11 @@ import { useAppStore } from '../stores/app';
 import type { ContentBlock, ModelInfo } from '../types/generated';
 import { t } from '../lib/i18n';
 import { formatTime } from '../lib/utils';
-import { isBackendRoutedChatModel, isVellyChatModel, isZaiChatModel, resolveChatCompletionsUrl, resolveWebBridgeProvider, selectPreferredChatModel } from './chatRouting';
+import { isVellyChatModel, isZaiChatModel, resolveChatCompletionsUrl, resolveWebBridgeProvider, selectPreferredChatModel } from './chatRouting';
 
 import {
   getAvailableModelsSafe as getAiProxyAvailableModels,
   getProxySettings,
-  startAiProxy,
   getProviderCapabilities,
   getRequestHistorySafe,
   type RequestTrace,
@@ -35,7 +33,6 @@ import {
   getCostEstimateSafe,
   getLocalChatToken,
 } from '@/lib/backend/modules/aiProxy';
-import { fetchProxyStatusNow } from '@/stores/aiProxy';
 import { listCredentials, listPublicModels } from '@/lib/backend/modules/aiGateway';
 import { Button, ButtonBase, Checkbox, EmptyState, Input, LoadingSpinner, Select, StatusBadge, Textarea, Tooltip } from '@/components/ui';
 
@@ -90,9 +87,7 @@ export default function Chat() {
   const [showSettings, setShowSettings] = useState(false);
   const [setupLoading, setSetupLoading] = useState(false);
   const [setupError, setSetupError] = useState<string | null>(null);
-  const [proxyRunning, setProxyRunning] = useState(false);
   const [proxyMode, setProxyMode] = useState('full');
-  const [proxyPort, setProxyPort] = useState(25583);
   const [setup, setSetup] = useState<SetupSnapshot>({
     gatewayCredentials: 0,
     freemodelKey: false,
@@ -134,10 +129,7 @@ export default function Chat() {
   const activeRouteModel = modelList.find(m => m.id === model);
   const selectedModelUsesZaiRoute = isZaiChatModel(activeRouteModel);
   const selectedModelUsesVellyRoute = isVellyChatModel(activeRouteModel);
-  const usesBackendRoute = isBackendRoutedChatModel(activeRouteModel);
-  const legacyProxyUsable = proxyRunning && proxyMode !== 'quota-only';
-  const routeConnected = usesBackendRoute || legacyProxyUsable;
-  const chatApiUrl = resolveChatCompletionsUrl(activeRouteModel, proxyPort);
+  const chatApiUrl = resolveChatCompletionsUrl(activeRouteModel);
   const chatProvider = selectedModelUsesZaiRoute
     ? 'zai'
     : resolveWebBridgeProvider(activeRouteModel);
@@ -169,10 +161,7 @@ export default function Chat() {
     setSetupError(null);
 
     try {
-      const [proxyStatus, proxySettings] = await Promise.all([
-        fetchProxyStatusNow(),
-        getProxySettings(),
-      ]);
+      const proxySettings = await getProxySettings();
 
       const [credentials, capabilities, publicModels] = await Promise.all([
         listCredentials(),
@@ -191,9 +180,7 @@ export default function Chat() {
       const hasAnyConfiguredKey =
         credentials.length > 0 || !!proxySettings.freemodelApiKey;
 
-      setProxyRunning(proxyStatus?.running ?? false);
       setProxyMode(proxySettings.appMode);
-      setProxyPort(proxySettings.proxyPort);
 
       const enabledProviderAccounts = capabilities.reduce(
         (acc, item) => acc + item.enabledAccounts,
@@ -232,10 +219,8 @@ export default function Chat() {
       // gateway-native route exists.
       setAiProxyModels([...roleModels, ...legacyCatalogModels]);
 
-      if (availableModels.length === 0 && (proxyStatus?.running ?? false) && hasAnyConfiguredKey) {
-        setSetupError(
-          'Proxy is running but returned no models yet. Check provider accounts or restart AI Proxy.'
-        );
+      if (availableModels.length === 0 && hasAnyConfiguredKey) {
+        setSetupError('No models available yet. Check provider accounts.');
       }
       setRequestLogs(history);
       setDailyStats(stats);
@@ -257,25 +242,11 @@ export default function Chat() {
   const hasProviderSetup = setup.enabledProviderAccounts > 0 || setup.gatewayCredentials > 0 || setup.freemodelKey;
   const hasModels = modelList.length > 0;
 
-  const setupBlockReason = !usesBackendRoute && !proxyRunning
-    ? 'AI Proxy is not running. Start it in Settings to enable debug chat.'
-    : !usesBackendRoute && proxyMode === 'quota-only'
-      ? 'AI Proxy is in quota-only mode. Switch to Full mode to use debug chat.'
-      : !hasProviderSetup
-        ? 'Set up providers or API keys in AI Proxy to enable debug chat.'
-        : !hasModels
-          ? 'No models available from the current AI Proxy setup.'
-          : null;
-
-  const handleStartProxy = useCallback(async () => {
-    try {
-      setSetupError(null);
-      await startAiProxy();
-      await fetchSetup();
-    } catch (err) {
-      setSetupError(err instanceof Error ? err.message : 'Failed to start AI Proxy');
-    }
-  }, [fetchSetup]);
+  const setupBlockReason = !hasProviderSetup
+    ? 'Set up providers or API keys in AI Proxy to enable debug chat.'
+    : !hasModels
+      ? 'No models available from the current AI Proxy setup.'
+      : null;
 
   // Fetch AI Proxy setup on mount
   useEffect(() => {
@@ -297,20 +268,14 @@ export default function Chat() {
     const currentModel = modelList.find(m => m.id === model);
     const modelExists = Boolean(currentModel);
     const needsDefault = !model || model === 'auto' || !modelExists;
-    const activeSession = sessions.find(s => s.id === activeSessionId);
-    const currentIsUnusableLegacy =
-      modelExists &&
-      !isBackendRoutedChatModel(currentModel) &&
-      !legacyProxyUsable &&
-      activeSession?.modelPinned !== true;
 
-    if ((needsDefault || currentIsUnusableLegacy) && modelList.length > 0) {
-      const preferredModel = selectPreferredChatModel(modelList, legacyProxyUsable);
+    if (needsDefault && modelList.length > 0) {
+      const preferredModel = selectPreferredChatModel(modelList);
       if (preferredModel && preferredModel !== model) {
         setSessionModel(preferredModel, { pinned: false });
       }
     }
-  }, [model, modelList, legacyProxyUsable, sessions, activeSessionId, setSessionModel]);
+  }, [model, modelList, setSessionModel]);
 
   const handleClearChat = useCallback(() => {
     if (messages.length > 0) {
@@ -442,12 +407,6 @@ export default function Chat() {
                   <h3 className="text-sm font-medium text-vsc-text">
                     {t('uiTexts.debugTitle')}
                   </h3>
-                  {!routeConnected && (
-                    <span className="text-xs text-vsc-yellow flex items-center gap-1">
-                      <AlertCircle size={12} />
-                      {'AI Proxy not running (debug chat disabled)'}
-                    </span>
-                  )}
                 </div>
                 <p className="text-2xs text-vsc-text-muted mb-3">
                   {t('uiTexts.debugDesc')}
@@ -597,8 +556,7 @@ export default function Chat() {
                 </div>
 
                 {/* AI Proxy info */}
-                {routeConnected && (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                       <div className="block text-xs font-medium text-vsc-text-muted mb-1.5">
                         {t('chat.apiUrl') || 'AI Proxy Endpoint (Debug)'}
@@ -649,19 +607,13 @@ export default function Chat() {
                         {costEstimate != null && <div>{t('chat.setupEstimatedCost', { cost: costEstimate.toFixed(4) })}</div>}
                       </div>
                     </div>
-                  </div>
-                )}
+                </div>
 
                 {setupBlockReason && (
                   <div className="mt-3 rounded-lg border border-vsc-yellow/40 bg-vsc-yellow/10 p-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="text-xs text-vsc-yellow">{setupBlockReason}</div>
                       <div className="flex items-center gap-2">
-                        {!routeConnected && (
-                          <Button variant="secondary" size="xs" onClick={handleStartProxy}>
-                            {t('chat.startProxy')}
-                          </Button>
-                        )}
                         <>
                           <Button variant="secondary" size="xs" onClick={() => navigate('/ai/routing')}>
                             {t('chat.proxySettings')}
@@ -850,12 +802,12 @@ export default function Chat() {
             <div className="px-4 py-2 border-b border-white/5">
               <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <StatusBadge
-                  status={routeConnected ? 'active' : 'error'}
+                  status="active"
                   withDot
-                  withPulse={routeConnected}
+                  withPulse
                   size="sm"
                 >
-                  {routeConnected ? t('chat.statusConnected') : t('chat.statusDisconnected')}
+                  {t('chat.statusConnected')}
                 </StatusBadge>
                 <span className="text-xs text-vsc-text-muted">{t('chat.model') || 'Model'}:</span>
                 <div className="relative" ref={modelDropdownAnchorRef}>

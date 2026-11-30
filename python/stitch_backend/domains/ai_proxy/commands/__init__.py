@@ -1,7 +1,7 @@
 """AI Proxy command handlers — 35 commands.
 
 Covers account CRUD, export/import, model management, IDE config,
-quotas, auth flows, analytics, and utility operations.
+quotas, analytics, and utility operations.
 """
 
 from stitch_backend.domains.ai_proxy.commands.accounts import (
@@ -23,11 +23,6 @@ from stitch_backend.domains.ai_proxy.commands.analytics import (
 from stitch_backend.domains.ai_proxy.commands.auth_files import (
     cmd_auto_import_ai_proxy_auth_files,
     cmd_scan_auth_files,
-)
-from stitch_backend.domains.ai_proxy.commands.auth_flow import (
-    cmd_provider_auth_flow_cancel,
-    cmd_provider_auth_flow_start,
-    cmd_provider_auth_flow_status,
 )
 from stitch_backend.domains.ai_proxy.commands.discovery import (
     build_inference_providers,
@@ -101,9 +96,6 @@ __all__ = [
     "cmd_model_sync_restore",
     "cmd_model_sync_status",
     "cmd_open_url_in_browser",
-    "cmd_provider_auth_flow_cancel",
-    "cmd_provider_auth_flow_start",
-    "cmd_provider_auth_flow_status",
     "cmd_restore_ai_proxy_ide_config",
     "cmd_scan_auth_files",
     "cmd_set_enabled_models",

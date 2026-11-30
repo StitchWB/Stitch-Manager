@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { useChatStore, type ChatMessage, type ChatSession } from '../stores/chat';
 import type { ContentBlock } from '../types/generated';
 import { detailToMessage } from '../lib/errorText';
+import { API_BASE_URL } from '../lib/backend/core/invoke';
 
 interface UseChatOptions {
   apiUrl?: string;
@@ -22,9 +23,9 @@ interface UseChatReturn {
   stopGeneration: () => void;
 }
 
-// AI Proxy default port - Chat.tsx overrides this with dynamic port from settings.
-// Unified Gateway: all models route through this endpoint.
-const DEFAULT_API_URL = 'http://localhost:25583/v1/chat/completions';
+// Native AI Gateway embedded in the backend — Chat.tsx always passes its
+// resolved URL; this default is only a fallback for direct hook consumers.
+const DEFAULT_API_URL = `${API_BASE_URL}/v1/chat/completions`;
 
 /** Stable empty array to avoid creating a new [] on every selector call. */
 const EMPTY_MESSAGES: ChatMessage[] = [];
@@ -109,7 +110,7 @@ export function useChat(options: UseChatOptions = {}): UseChatReturn {
       // Create abort controller for this request
       abortControllerRef.current = new AbortController();
 
-      // All models route through the unified gateway on port 25583.
+      // All models route through the embedded gateway.
       // The gateway inspects the model field and forwards to the correct upstream.
       const effectiveApiUrl = apiUrl;
       const effectiveApiKey = apiKey;
