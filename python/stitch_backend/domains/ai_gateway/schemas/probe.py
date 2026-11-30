@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from stitch_backend.domains.ai_gateway.schemas.endpoints import (
+    validate_public_base_url,
+)
+
 
 class ProbeEndpointRequest(BaseModel):
     """Request body for ``probe_endpoint``."""
@@ -15,12 +19,11 @@ class ProbeEndpointRequest(BaseModel):
     model: str | None = None
     prompt: str | None = None
     image_url: str | None = Field(None, alias="imageUrl")
-    timeout_seconds: float = Field(20.0, alias="timeoutSeconds", gt=0)
+    timeout_seconds: float = Field(20.0, alias="timeoutSeconds", gt=0, le=120)
 
     @field_validator("base_url")
     @classmethod
-    def _normalize_base_url(cls, v: str) -> str:
-        v = v.strip().rstrip("/")
-        if not v.startswith(("http://", "https://")):
-            raise ValueError("baseUrl must start with http:// or https://")
-        return v
+    def _validate_base_url(cls, v: str) -> str:
+        # Same SSRF guard as endpoint creation — a probe is still an
+        # outbound request to a caller-controlled URL.
+        return validate_public_base_url(v)

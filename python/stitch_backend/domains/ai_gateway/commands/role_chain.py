@@ -32,7 +32,7 @@ async def cmd_list_role_chain_entries(
     return [RoleChainEntryResponse.from_orm_model(row) for row in rows]
 
 
-@command("upsert_role_chain_entry", request=UpsertRoleChainEntryRequest)
+@command("upsert_role_chain_entry", request=UpsertRoleChainEntryRequest, admin_only=True)
 async def cmd_upsert_role_chain_entry(
     db: AsyncSession,
     req: UpsertRoleChainEntryRequest,
@@ -53,7 +53,7 @@ async def cmd_upsert_role_chain_entry(
     return RoleChainEntryResponse.from_orm_model(row)
 
 
-@command("disable_role_chain_entry", request=RoleChainEntryIdRequest)
+@command("disable_role_chain_entry", request=RoleChainEntryIdRequest, admin_only=True)
 async def cmd_disable_role_chain_entry(
     db: AsyncSession,
     req: RoleChainEntryIdRequest,
@@ -67,7 +67,7 @@ async def cmd_disable_role_chain_entry(
     return RoleChainEntryResponse.from_orm_model(row)
 
 
-@command("reset_role_chain_entry_to_default", request=RoleChainEntryIdRequest)
+@command("reset_role_chain_entry_to_default", request=RoleChainEntryIdRequest, admin_only=True)
 async def cmd_reset_role_chain_entry_to_default(
     db: AsyncSession,
     req: RoleChainEntryIdRequest,

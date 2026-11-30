@@ -10,7 +10,10 @@ Centralizes:
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
 
 from pydantic import ValidationError
 
@@ -19,6 +22,8 @@ from stitch_backend.core.command_registry import (
 )
 from stitch_backend.core.command_registry import (
     get_command_handler,
+    get_command_meta,
+    list_commands,
 )
 from stitch_backend.core.errors import (
     CommandNotFoundError,
@@ -34,64 +39,61 @@ from stitch_backend.domains.mcp_bridge.service import (
 
 logger = logging.getLogger(__name__)
 
+# Write commands not visible to this registry in open-core builds — they are
+# registered by the plugin host in full builds.  Kept as a membership
+# fallback so the write guard still applies if one of them is invoked by
+# name through a path that predates registration (their handler lookup
+# fails before the guard runs, so unregistered names are otherwise inert).
+_EXTERNAL_WRITE_COMMANDS: frozenset[str] = frozenset(
+    {
+        "auto_register",
+        "cancel_registration",
+        "start_python_autoreg_job",
+        "start_registration",
+        "start_turnstile_solver",
+        "stop_turnstile_solver",
+    }
+)
+
+
+class _WriteCommandView:
+    """Live ``name in WRITE_COMMANDS`` membership test over the registry.
+
+    Historically ``WRITE_COMMANDS`` was a hand-maintained set; it drifted —
+    mutating commands (notably most of ai_gateway) were never added, so they
+    bypassed the autonomy/kill-switch guard and the critical-action journal.
+
+    Membership is now DERIVED: ``CommandMeta.readonly`` defaults to False,
+    so any registered command that does not explicitly opt into
+    ``readonly=True`` counts as a write.  A new mutating command can no
+    longer silently escape the guard.  Unregistered names fall back to the
+    plugin-owned list above.
+    """
+
+    @staticmethod
+    def snapshot() -> set[str]:
+        """Materialize the current write-command set (for tests/introspection)."""
+        return {
+            name for name in list_commands() if not get_command_meta(name).readonly
+        } | _EXTERNAL_WRITE_COMMANDS
+
+    def __contains__(self, name: object) -> bool:
+        if not isinstance(name, str):
+            return False
+        try:
+            return not get_command_meta(name).readonly
+        except RegistryCommandNotFoundError:
+            return name in _EXTERNAL_WRITE_COMMANDS
+
+    def __iter__(self) -> Iterator[str]:
+        return iter(sorted(self.snapshot()))
+
+    def __len__(self) -> int:
+        return len(self.snapshot())
+
+
 # Commands that mutate state — must pass safety checks.
-WRITE_COMMANDS: set[str] = {
-    "add_account",
-    "delete_account",
-    "update_account_token",
-    "refresh_account",
-    "archive_account",
-    "import_accounts_payload",
-    "set_active_account",
-    "update_account_notes_tags",
-    "set_account_proxy",
-    "start_registration",
-    "cancel_registration",
-    "auto_register",
-    "start_python_autoreg_job",
-    "upsert_recorded_scenario",
-    "delete_recorded_scenario",
-    "duplicate_recorded_scenario",
-    "set_recorded_scenario_favorite",
-    "reindex_recorded_scenarios",
-    "upsert_composed_flow",
-    "delete_composed_flow",
-    "start_composed_flow_job",
-    "mark_composed_flow_ran",
-    "update_proxy_settings",
-    "create_ai_proxy_account",
-    "start_turnstile_solver",
-    "stop_turnstile_solver",
-    "start_replenishment",
-    "stop_replenishment",
-    "create_aws_account",
-    "update_settings",
-    "create_credential",
-    "update_credential",
-    "delete_credential",
-    "rotate_credential_secret",
-    "create_provider_endpoint",
-    "update_provider_endpoint",
-    "delete_provider_endpoint",
-    "create_public_model",
-    "update_public_model",
-    "delete_public_model",
-    "merge_public_models",
-    "create_upstream_model",
-    "update_upstream_model",
-    "delete_upstream_model",
-    "save_connection",
-    "opencode_provider_upsert",
-    "opencode_agent_assign",
-    "opencode_models_reconcile",
-    "opencode_config_restore",
-    "refresh_endpoint_models",
-    "configure_ai_proxy_ide",
-    "restore_ai_proxy_ide_config",
-    "model_sync_apply",
-    "model_sync_opencode_credential_repair",
-    "model_sync_restore",
-}
+WRITE_COMMANDS = _WriteCommandView()
 
 
 def serialise(value: Any) -> Any:

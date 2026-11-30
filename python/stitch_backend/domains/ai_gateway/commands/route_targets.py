@@ -97,7 +97,19 @@ async def cmd_create_route_target(db: AsyncSession, params: dict) -> Any:
 @command("list_route_targets_for_public_model", readonly=True)
 async def cmd_list_route_targets_for_public_model(db: AsyncSession, params: dict) -> Any:
     req = ListRouteTargetsForPublicModelRequest.model_validate(params)
+    owner_id = _caller_uid(params)
 
+    # IDOR guard — the parent public model must pass _owner_filter.
+    pm_result = await db.execute(
+        select(PublicModel).where(
+            and_(
+                PublicModel.id == req.public_model_id,
+                _owner_filter(PublicModel, owner_id),
+            )
+        )
+    )
+    if pm_result.scalar_one_or_none() is None:
+        return []
     svc = RouteTargetService(db)
     targets = await svc.list_targets_for_public_model(req.public_model_id)
     return [RouteTargetResponse.from_orm_model(t) for t in targets]
@@ -106,10 +118,25 @@ async def cmd_list_route_targets_for_public_model(db: AsyncSession, params: dict
 @command("get_route_target", readonly=True)
 async def cmd_get_route_target(db: AsyncSession, params: dict) -> Any:
     req = RouteTargetIdRequest.model_validate(params)
+    owner_id = _caller_uid(params)
 
     svc = RouteTargetService(db)
     target = await svc.get_by_pk(req.id)
-    return RouteTargetResponse.from_orm_model(target) if target else None
+    if target is None:
+        return None
+    # IDOR guard — the parent public model must pass _owner_filter (same
+    # check as ``update_route_target``/``delete_route_target``).
+    pm_result = await db.execute(
+        select(PublicModel).where(
+            and_(
+                PublicModel.id == target.public_model_id,
+                _owner_filter(PublicModel, owner_id),
+            )
+        )
+    )
+    if pm_result.scalar_one_or_none() is None:
+        return None
+    return RouteTargetResponse.from_orm_model(target)
 
 
 @command("update_route_target")

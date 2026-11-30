@@ -280,10 +280,6 @@ _NO_CATALOG_EFFECT = {
     "discover_models_for_endpoint",
     "migrate_ai_gateway_legacy_data",
     "gateway_export_payload",
-    "get_available_models",
-    "set_enabled_models",
-    "set_provider_model_mappings",
-    "model_sync_apply",
 }
 
 
@@ -312,6 +308,42 @@ def test_every_gateway_mutation_is_classified_for_cache_invalidation():
     assert not unclassified, (
         "new mutating ai_gateway commands must be classified for "
         "resolve-cache invalidation: " + ", ".join(sorted(unclassified))
+    )
+
+
+def test_gateway_mutating_commands_are_write_guarded():
+    """Every mutating ai_gateway command must be in WRITE_COMMANDS — the
+    MCP/CLI invoke path consults that set for the autonomy/kill-switch
+    guard and the critical journal.  The set used to drift; the derived
+    view makes this a tautology, and the test pins the invariant."""
+    from stitch_backend.core.invoke import WRITE_COMMANDS
+
+    missing = [n for n in _gateway_mutating_commands() if n not in WRITE_COMMANDS]
+    assert not missing, (
+        "mutating ai_gateway commands missing the WRITE_COMMANDS guard: "
+        + ", ".join(missing)
+    )
+
+
+def test_write_commands_match_readonly_metadata():
+    """Anti-drift gate: ``name in WRITE_COMMANDS`` == ``not readonly`` for
+    every registered command — WRITE_COMMANDS must stay derived from the
+    command registry, not a hand-maintained list."""
+    import stitch_backend.domains.ai_gateway.commands  # noqa: F401
+    from stitch_backend.core.command_registry import (
+        _COMMAND_REGISTRY,
+        get_command_meta,
+    )
+    from stitch_backend.core.invoke import WRITE_COMMANDS
+
+    mismatched = [
+        name
+        for name in _COMMAND_REGISTRY
+        if (name in WRITE_COMMANDS) == get_command_meta(name).readonly
+    ]
+    assert not mismatched, (
+        "WRITE_COMMANDS no longer mirrors readonly metadata: "
+        + ", ".join(sorted(mismatched))
     )
 
 
