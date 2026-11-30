@@ -277,7 +277,7 @@ export default function OpenCodeConfig() {
         </div>
       ) : (
         <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6">
-          <div className="mx-auto w-full max-w-7xl">
+          <div className="w-full max-w-[1600px]">
               {activeTab === 'providers' ? (
                 <ProvidersSection
                   providers={config.provider || {}}

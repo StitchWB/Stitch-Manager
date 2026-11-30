@@ -526,13 +526,13 @@ function ScenarioRecordForm({
             label={t('recorder.scenario_record_modal.scenario_name') || 'Scenario name'}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="h-9" />
+            className="h-8" />
 
           <Input
             label={t('recorder.scenario_record_modal.start_url') || 'Start URL'}
             value={url}
             onChange={(e) => setUrl(e.target.value)}
-            className="h-9" />
+            className="h-8" />
 
         </div>
 

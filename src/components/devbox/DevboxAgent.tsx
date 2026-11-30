@@ -355,7 +355,7 @@ export function DevboxAgent({
               className="flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5"
               data-testid="devbox-security-banner"
             >
-              <ShieldAlert size={13} className="shrink-0 text-amber-300" aria-hidden />
+              <ShieldAlert size={14} className="shrink-0 text-amber-300" aria-hidden />
               <span className="flex-1 min-w-0 text-2xs text-slate-300">
                 {t('devboxPage.securityBanner')}
               </span>

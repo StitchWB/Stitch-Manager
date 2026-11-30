@@ -189,7 +189,7 @@ export default function Monitoring() {
         }
       />
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {loadError && (
             <div role="alert" className="flex items-center gap-2 px-4 py-3 rounded-lg bg-red-500/10 border border-red-500/20 text-red-300 text-sm">
               <AlertCircle className="w-4 h-4 shrink-0" />

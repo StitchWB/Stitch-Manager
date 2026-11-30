@@ -46,6 +46,14 @@ function classifyStatus(status: string): StatusKind {
   return 'unknown';
 }
 
+function statusLabel(status: string): string {
+  const normalized = (status || '').toLowerCase();
+  if (normalized === 'success' || normalized === 'ok') return t('common.statuses.success');
+  if (normalized === 'error' || normalized === 'failed') return t('common.statuses.error');
+  if (normalized === 'pending') return t('common.statuses.pending');
+  return status || '—';
+}
+
 function statusBadgeProps(kind: StatusKind): {
   status: 'active' | 'warning' | 'error' | 'idle';
 } {
@@ -318,7 +326,7 @@ export default function AiAnalytics() {
                               </StatusBadge>
                             ) : null}
                             <StatusBadge size="sm" {...statusBadgeProps(kind)}>
-                              {req.status || '—'}
+                              {statusLabel(req.status)}
                             </StatusBadge>
                             <span className="text-slate-500 tabular-nums whitespace-nowrap min-w-[3rem] text-right">
                               {formatDuration(req.latency_ms)}

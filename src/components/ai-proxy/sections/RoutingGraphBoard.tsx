@@ -304,7 +304,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
       {/* Header */}
       <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-3.5 py-2.5">
         <div className="min-w-0">
-          <span className="text-[9px] font-medium uppercase tracking-[0.14em] text-indigo-300/70">
+          <span className="text-2xs font-medium uppercase tracking-[0.14em] text-indigo-300/70">
             {isRu ? 'Путь запроса' : 'Request path'}
           </span>
           <h2 className="text-sm font-semibold leading-tight text-white">
@@ -313,7 +313,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <div className="rounded-md border border-indigo-400/20 bg-indigo-500/[0.08] px-2 py-1 text-right">
-            <div className="text-[9px] uppercase tracking-wide text-indigo-200">{c.gateway}</div>
+            <div className="text-2xs uppercase tracking-wide text-indigo-200">{c.gateway}</div>
             <div className="font-mono text-[10px] text-slate-300">
               {gateway === null ? c.checking : gateway.running ? gateway.baseUrl : c.stop}
             </div>

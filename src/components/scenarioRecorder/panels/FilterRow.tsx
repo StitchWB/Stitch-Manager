@@ -68,7 +68,7 @@ export function FilterRow({
         <ToolbarActionsCluster className="min-w-0" align="start">
             <Button
             size="sm"
-            className="h-9"
+            className="h-8"
             variant={favoritesOnly ? 'primary' : 'secondary'}
             onClick={onToggleFavorites}
             leftIcon={<Heart size={14} />}>
@@ -78,7 +78,7 @@ export function FilterRow({
 
             <Button
             size="sm"
-            className="h-9"
+            className="h-8"
             variant={showLocked ? 'primary' : 'secondary'}
             onClick={onToggleLocked}
             leftIcon={<Lock size={14} />}>
@@ -91,7 +91,7 @@ export function FilterRow({
             onChange={onSelectedTagsChange}
             icon={<Tag size={14} />}
             placeholder={t('scenarios.tagsFilterLabel')}
-            triggerClassName="h-9"
+            triggerClassName="h-8"
             menuClassName="min-w-[260px]"
             showActiveState
             showFooterActions
@@ -120,7 +120,7 @@ export function FilterRow({
 
             <Button
             size="sm"
-            className="h-9"
+            className="h-8"
             variant="secondary"
             onClick={onRefresh}
             disabled={refreshDisabled}

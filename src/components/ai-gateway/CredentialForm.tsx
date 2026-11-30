@@ -149,7 +149,7 @@ export function CredentialForm({ endpoint, credential, open, onClose, initialSha
   const footer = (
     <div className="flex justify-end gap-3">
       <Button variant="outline" onClick={onClose} disabled={loading}>{t('common.cancel')}</Button>
-      <Button disabled={loading} onClick={handleSubmit}>
+      <Button type="submit" form="credential-form" disabled={loading}>
         {loading ? t('aiGateway.cred.saving') : credential ? t('aiGateway.cred.update') : t('aiGateway.cred.create')}
       </Button>
     </div>
@@ -158,7 +158,15 @@ export function CredentialForm({ endpoint, credential, open, onClose, initialSha
   return (
     <>
       <Modal isOpen={open} onClose={onClose} title={credential ? t('aiGateway.cred.editTitle') : t('aiGateway.cred.addTitle')} size="sm" footer={footer}>
-        <div className="space-y-4">
+        <form
+          id="credential-form"
+          noValidate
+          className="space-y-4"
+          onSubmit={e => {
+            e.preventDefault();
+            void handleSubmit();
+          }}
+        >
           <div>
             <label className="text-sm font-medium">{t('aiGateway.cred.labelOptional')}</label>
             <Input value={label} onChange={e => setLabel(e.target.value)} placeholder={t('aiGateway.cred.phLabel')} />
@@ -217,7 +225,7 @@ export function CredentialForm({ endpoint, credential, open, onClose, initialSha
           )}
 
           {error && <div className="text-sm text-red-400">{error}</div>}
-        </div>
+        </form>
       </Modal>
 
       {/* ── Share consent modal (once per credential) ───────────────────────── */}

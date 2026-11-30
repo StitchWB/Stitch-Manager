@@ -34,7 +34,7 @@ export function NumberInput({
   const content = (
     <div className={cn('flex flex-col', label && 'gap-1', className)}>
       {label && (
-        <div className="text-[9px] uppercase font-medium text-slate-600 tracking-wider px-0.5 leading-none">
+        <div className="text-2xs uppercase font-medium text-slate-600 tracking-wider px-0.5 leading-none">
           {label}
         </div>
       )}
@@ -55,7 +55,7 @@ export function NumberInput({
         <div className="flex-1 flex items-center justify-center bg-white/[0.02] px-2 min-w-[50px]">
           <span className="text-sm font-mono font-bold text-indigo-400 tracking-tight leading-none">
             {value}
-            <span className="ml-0.5 text-[9px] text-slate-600 font-medium uppercase">{unit}</span>
+            <span className="ml-0.5 text-2xs text-slate-600 font-medium uppercase">{unit}</span>
           </span>
         </div>
         <button

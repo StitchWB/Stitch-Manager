@@ -71,7 +71,7 @@ export function MySubmissionsPanel() {
 
   return (
     <div className="flex-1 overflow-y-auto min-h-0">
-      <div className="p-4 max-w-3xl mx-auto w-full">
+      <div className="p-4 w-full">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-sm font-semibold text-white">
             {t('marketplace.mySubmissions.title')}

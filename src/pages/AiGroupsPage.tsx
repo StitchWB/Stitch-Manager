@@ -8,6 +8,7 @@ import { InviteBanner } from '../components/ai-groups/InviteBanner';
 import { CreateGroupModal } from '../components/ai-groups/CreateGroupModal';
 import { Modal, Select } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
+import { useUIState } from '@/hooks/useUIState';
 import { t } from '../lib/i18n';
 
 interface AiGroupsPageProps {
@@ -31,7 +32,7 @@ export default function AiGroupsPage({
   const authEnabled = useAuthStore(state => state.enabled);
   const currentUser = useAuthStore(state => state.user);
   const groupsStore = useGroupsStore();
-  const [selectedGroupId, setSelectedGroupId] = useState<string | null>(null);
+  const [selectedGroupId, setSelectedGroupId] = useUIState<string | null>('ai-groups-selected', null, 'session');
   const [howToGetOpen, setHowToGetOpen] = useState(false);
 
   // Responsive breakpoints for the groups master-detail layout.

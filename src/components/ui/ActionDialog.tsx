@@ -61,6 +61,7 @@ export function ActionDialog({
             variant={submitVariant}
             onClick={onSubmit}
             disabled={submitDisabled || isLoading}
+            {...(mode === 'confirm' ? { 'data-autofocus': true } : {})}
           >
             {confirmText}
           </Button>

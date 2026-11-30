@@ -197,7 +197,7 @@ function CockpitSection({
             <Badge
               size="sm"
               variant={chipTone === 'accent' ? 'indigo' : chipTone === 'success' ? 'success' : 'slate'}
-              className="truncate text-[9px] font-bold uppercase tracking-wider"
+              className="truncate text-2xs font-bold uppercase tracking-wider"
             >
               {chip}
             </Badge>

@@ -44,7 +44,7 @@ export function FlowActionsBar({
 
       </Button>
 
-      <div className="h-9 px-2 rounded-md border border-white/10 bg-black/30 inline-flex items-center">
+      <div className="h-8 px-2 rounded-md border border-white/10 bg-black/30 inline-flex items-center">
         <Toggle
           size="sm"
           label="Auto-follow"

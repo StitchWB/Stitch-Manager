@@ -783,7 +783,7 @@ export function DevboxServices({
                   className="gap-1 font-mono text-2xs normal-case tracking-normal"
                 >
                   {COCKPIT_PORT}
-                  <span className="text-[9px] uppercase tracking-wider">{t('devboxPage.servicesPortDenyHard')}</span>
+                  <span className="text-2xs uppercase tracking-wider">{t('devboxPage.servicesPortDenyHard')}</span>
                 </Badge>
                 {deniedPorts
                   .filter(port => port !== COCKPIT_PORT)

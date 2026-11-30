@@ -103,6 +103,7 @@ export interface AiTranslations {
         unlimited: string;
         allModels: string;
         deleteRule: string;
+        confirmDeleteRule: string;
         saved: string;
         deleted: string;
         invalidAmount: string;

@@ -35,7 +35,7 @@ function InlineCopyField({
 }) {
   return (
     <span className="flex min-w-0 items-center gap-1 rounded-md border border-white/[0.06] bg-black/30 px-2 py-1">
-      <span className="shrink-0 text-[9px] uppercase tracking-wide text-slate-500">{label}</span>
+      <span className="shrink-0 text-2xs uppercase tracking-wide text-slate-500">{label}</span>
       <span className="max-w-[180px] truncate font-mono text-[11px] text-slate-300" title={value}>
         {value}
       </span>
@@ -159,7 +159,7 @@ export function ProxyStatusBar({
         disabled={proxyBusy || proxySaving}
         aria-label={t('aiHub.actions.refresh')}
       >
-        <RefreshCw size={13} className={cn(proxyBusy && 'animate-spin')} />
+        <RefreshCw size={14} className={cn(proxyBusy && 'animate-spin')} />
       </IconButton>
     </Tooltip>
   );
@@ -172,7 +172,7 @@ export function ProxyStatusBar({
         onClick={() => navigate('/ai/routing?tab=rotation')}
         aria-label={t('aiHub.tabs.routing')}
       >
-        <Settings size={13} />
+        <Settings size={14} />
       </IconButton>
     </Tooltip>
   );

@@ -213,6 +213,7 @@ describe('GroupPoolTab', () => {
   it('shows endpoint Select when endpoints exist and opens CredentialForm on pick', () => {
     gatewayState.endpoints = [
       { id: 'ep-1', name: 'OpenAI', adapterType: 'openai', baseUrl: '', enabled: true, circuitState: 'closed', createdAt: '' },
+      { id: 'ep-2', name: 'Anthropic', adapterType: 'anthropic', baseUrl: '', enabled: true, circuitState: 'closed', createdAt: '' },
     ];
 
     render(<GroupPoolTab groupId="g-1" />);

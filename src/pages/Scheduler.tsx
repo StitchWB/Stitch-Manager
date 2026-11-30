@@ -39,7 +39,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { ru as dateFnsRu } from 'date-fns/locale';
 import type { SchedulerTemplate } from '../lib/backend/modules/scheduler';
 import { formatDateTime } from '@/lib/utils';
-import { Button, ConfirmActionButton, EmptyState, GlassCard, IconButton, Modal, ProgressBar, StatCard, StatusBadge, Toggle } from '@/components/ui';
+import { Button, ConfirmActionButton, EmptyState, GlassCard, IconButton, Modal, PageHeader, ProgressBar, StatCard, StatusBadge, Toggle } from '@/components/ui';
 
 function parseJsonObject(raw: string): Record<string, unknown> {
   try {
@@ -271,9 +271,7 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
   };
 
   const handleDeleteTask = async (taskId: number) => {
-    if (confirm(t('scheduler.confirmDeleteTask'))) {
-      await deleteTask(taskId);
-    }
+    await deleteTask(taskId);
   };
 
   const handleExecuteNow = async (taskId: number) => {
@@ -518,40 +516,35 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
     <div className="h-full flex flex-col bg-vsc-bg">
       {/* Header with Stats — suppressed when embedded inside another page (e.g. /automation) */}
       {!embedded && (
-      <div className="p-6 border-b border-vsc-border">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h1 className="text-2xl font-semibold text-vsc-text flex items-center gap-2">
-              <Clock className="text-vsc-blue" size={28} />
-              {t('scheduler.pageTitle')}
-            </h1>
-            <p className="text-sm text-vsc-text-muted mt-1">
-              {t('scheduler.pageDescription')}
-            </p>
-          </div>
+      <div className="border-b border-vsc-border">
+        <PageHeader
+          icon={<Clock size={18} />}
+          title={t('scheduler.pageTitle')}
+          description={t('scheduler.pageDescription')}
+          actions={
+            <div className="flex items-center gap-2">
+              <Button variant={isRunning ? 'danger' : 'secondary'} size="sm" onClick={handleToggleScheduler}>
+                {isRunning ? (
+                  <>
+                    <Pause size={14} />
+                    {t('scheduler.stopScheduler')}
+                  </>
+                ) : (
+                  <>
+                    <Play size={14} />
+                    {t('scheduler.startScheduler')}
+                  </>
+                )}
+              </Button>
 
-          <div className="flex items-center gap-3">
-            <Button variant={isRunning ? 'danger' : 'primary'} onClick={handleToggleScheduler}>
-              {isRunning ? (
-                <>
-                  <Pause size={16} />
-                  {t('scheduler.stopScheduler')}
-                </>
-              ) : (
-                <>
-                  <Play size={16} />
-                  {t('scheduler.startScheduler')}
-                </>
-              )}
-            </Button>
-
-            <Button variant="primary" onClick={() => openCreateTaskModal('manual', null)}>
-              <Plus size={16} />
-              {t('scheduler.addTask')}
-            </Button>
-          </div>
-        </div>
-
+              <Button variant="primary" size="sm" onClick={() => openCreateTaskModal('manual', null)}>
+                <Plus size={14} />
+                {t('scheduler.addTask')}
+              </Button>
+            </div>
+          }
+        />
+        <div className="px-6 pb-4">
         {/* Stats Grid */}
         <div className="grid grid-cols-4 gap-4">
           <StatCard
@@ -591,6 +584,7 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
                 : t('scheduler.noNextRun')
             }
           />
+          </div>
         </div>
       </div>
       )}
@@ -617,7 +611,7 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
             </div>
           </div>
 
-          <div className="rounded-xl border border-vsc-border bg-vsc-sidebar/40 p-4">
+          <div>
             {templatesLoading ? (
               <div className="text-vsc-text-muted text-sm">{t('scheduler.loadingTemplates')}</div>
             ) : templates.length === 0 ? (
@@ -683,7 +677,7 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
               const successRate = task.runCount > 0 ? (task.successCount / task.runCount) * 100 : 0;
 
               return (
-                <GlassCard key={task.id} className="p-5 hover:border-vsc-blue/30 transition-all">
+                <GlassCard key={task.id} className="p-4 hover:border-vsc-blue/30 transition-all">
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
                       <div className="flex items-center gap-3 mb-3">
@@ -692,7 +686,7 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
                           checked={task.enabled}
                           onChange={enabled => handleToggleTask(task.id, enabled)}
                         />
-                        <h3 className="text-lg font-medium text-vsc-text">{task.name}</h3>
+                        <h3 className="text-sm font-semibold text-vsc-text">{task.name}</h3>
                         <StatusBadge status={task.enabled ? 'active' : 'inactive'} withDot />
                         {task.lastError && <StatusBadge status="error" withDot />}
                       </div>
@@ -773,13 +767,15 @@ label={t('scheduler.successRateLabel')}
                       <IconButton onClick={() => setEditingTask(task.id)} title={t('scheduler.titleEdit')}>
                         <Edit size={16} />
                       </IconButton>
-                      <IconButton
-                        onClick={() => handleDeleteTask(task.id)}
+                      <ConfirmActionButton
+                        iconOnly
                         title={t('scheduler.titleDelete')}
                         variant="danger"
+                        armedLabel={<Trash2 size={16} />}
+                        onConfirm={() => void handleDeleteTask(task.id)}
                       >
                         <Trash2 size={16} />
-                      </IconButton>
+                      </ConfirmActionButton>
                     </div>
                   </div>
                 </GlassCard>

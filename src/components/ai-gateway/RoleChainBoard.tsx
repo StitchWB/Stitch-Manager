@@ -313,7 +313,7 @@ export function RoleChainBoard() {
               size="sm"
               onClick={() => void fetchRoutingStatus()}
               isLoading={loading}
-              leftIcon={<RefreshCw size={13} />}
+              leftIcon={<RefreshCw size={14} />}
             >
               {t('aiHub.roleChains.refresh')}
             </Button>

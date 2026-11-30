@@ -18,7 +18,13 @@ export const accounts: AccountsTranslations = {
     },
     account_quota_cell: {
       checking: "Проверка",
-      failed: "Ошибка"
+      failed: "Ошибка",
+      dblClickRefresh: "Двойной клик — обновить квоту",
+      fw_credits_depleted: "Кредиты кончились",
+      fw_monthly_limit: "Лимит месяца",
+      fw_payment_failed: "Платёж провален",
+      fw_blocked: "Блокировка",
+      no_quota: "Нет квоты"
     },
     account_ref_cell: {
       column_header: "Реф",
@@ -75,6 +81,8 @@ export const accounts: AccountsTranslations = {
       archive: "Архивировать",
       openLogsForAccount: "Открыть логи по аккаунту",
       autoRefreshQuota: "Автообновление квоты",
+      autoRefreshQuotaOn: "Включить автообновление квоты",
+      autoRefreshQuotaOff: "Отключить автообновление квоты",
       notesSaved: "Заметки сохранены",
       notesSaveFailed: "Не удалось сохранить заметки",
       tokenHoursRemaining: "Осталось {hours}ч",
@@ -157,6 +165,7 @@ export const accounts: AccountsTranslations = {
     expiredCountLabel: "Истёкших аккаунтов",
     exportCsv: "Экспорт",
     hide: "Скрыть",
+    show: "Показать",
     identityGraph: {
       links: "Связи",
       loading: "Загрузка",
@@ -332,6 +341,7 @@ export const accounts: AccountsTranslations = {
     sheetsExplorerTitle: "Обозреватель таблиц",
     sheetsIntegration: "Интеграция Google Sheets",
     sheetsServiceAccountJson: "JSON сервисного аккаунта",
+    sheetsNotConfigured: "Сначала настройте Google Sheets ниже",
     sheetsSpreadsheetId: "ID таблицы",
     sheets_explorer_panel: {
       actions: "Действия",

@@ -67,6 +67,7 @@ export const common: CommonTranslations = {
     status: "Status",
     statuses: {
       active: "Active",
+      banned: "Banned",
       inactive: "Inactive",
       error: "Error",
       warning: "Warning",

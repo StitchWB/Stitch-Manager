@@ -303,7 +303,7 @@ export function LogGroup({
                     <button
                       type="button"
                       onClick={() => copyToClipboard(log.message, log.id)}
-                      className="opacity-0 group-hover:opacity-100 text-slate-500 hover:text-slate-300 transition-all p-1 rounded hover:bg-white/5 shrink-0"
+                      className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 text-slate-500 hover:text-slate-300 transition-all p-1 rounded hover:bg-white/5 shrink-0"
                     >
                       {isCopied ? (
                         <Check className="w-3 h-3 text-vsc-green" />

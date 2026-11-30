@@ -181,7 +181,7 @@ export function PipelineStepConfigPanel({
                 step.enabled ? 'bg-white/[0.01]' : 'opacity-40'
               )}
             >
-              <span className="text-[9px] text-slate-600 w-4 shrink-0 text-right">{idx + 1}</span>
+              <span className="text-2xs text-slate-600 w-4 shrink-0 text-right">{idx + 1}</span>
               <span className={cn(
                 'w-1.5 h-1.5 rounded-full shrink-0',
                 step.enabled ? 'bg-indigo-400' : 'bg-slate-700'

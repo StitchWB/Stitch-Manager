@@ -205,7 +205,7 @@ export function OmpTargetCard({
 
       <div className="mt-5 border-t border-white/[0.06] pt-5">
         <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-          <FileSliders size={13} />
+          <FileSliders size={14} />
           {t('modelSync.targets.rolesTitle')}
         </h4>
         <div className="mt-3 grid gap-3 lg:grid-cols-2 xl:grid-cols-3">

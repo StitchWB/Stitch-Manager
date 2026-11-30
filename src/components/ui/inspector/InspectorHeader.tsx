@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { ProviderLogo } from '@/components/ui/ProviderLogo';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { Badge } from '@/components/ui/Badge';
+import { StatusBadge } from '@/components/ui/StatusBadge';
 import { IconButton } from '@/components/ui/IconButton';
 import type { Account } from '@/types/generated';
 import { formatRelativeTime } from './helpers';
@@ -29,14 +29,20 @@ export function InspectorHeader({ account, tokenExpiryDiff, copy, onClose }: Ins
             {account.email}
           </button>
         </Tooltip>
-        <Badge
-          variant={account.status === 'active' ? 'success' : account.status === 'banned' ? 'danger' : 'default'}
+        <StatusBadge
+          status={account.status === 'active' ? 'active' : account.status === 'banned' ? 'error' : 'idle'}
           size="sm"
           withDot
           className="shrink-0 normal-case tracking-normal"
         >
-          {account.status}
-        </Badge>
+          {t(
+            account.status === 'banned'
+              ? 'common.statuses.banned'
+              : account.status === 'active'
+                ? 'common.statuses.active'
+                : 'common.statuses.inactive'
+          )}
+        </StatusBadge>
         <IconButton
           type="button"
           size="sm"

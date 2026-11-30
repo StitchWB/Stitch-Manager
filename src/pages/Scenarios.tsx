@@ -201,7 +201,7 @@ export default function Scenarios({ embedded = false }: ScenariosProps = {}) {
       )}
 
       <div className="flex-1 overflow-auto p-6">
-        <div className="max-w-[1200px] mx-auto space-y-6">
+        <div className="w-full space-y-6">
           <div className="rounded-2xl border border-white/10 bg-vsc-panel/70 px-5 py-5 shadow-[0_16px_50px_rgba(0,0,0,0.35)]">
             <div className="flex flex-col lg:flex-row lg:items-end gap-4">
               <div className="flex-1 min-w-0">
@@ -211,8 +211,8 @@ export default function Scenarios({ embedded = false }: ScenariosProps = {}) {
                   onValueChange={handleAliasChange}
                   options={aliasOptions}
                   containerClassName="min-w-0"
-                  shellClassName="h-9"
-                  className="h-9 truncate"
+                  shellClassName="h-8"
+                  className="h-8 truncate"
                 />
                 <div className="mt-2 text-xs text-slate-400">{t('scenarios.profileHint')}</div>
               </div>

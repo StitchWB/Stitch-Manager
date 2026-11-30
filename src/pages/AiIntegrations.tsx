@@ -195,7 +195,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
       />
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3 md:p-4">
-        <GlassCard className="mx-auto w-full max-w-[1200px] overflow-hidden">
+        <GlassCard className="w-full max-w-[1600px] overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-4 py-3">
             <div className="min-w-0">
               <h2 className="text-sm font-semibold text-white">{copy.workspaceTitle}</h2>
@@ -228,7 +228,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
                       onClick={() =>
                         void handleCopy(t('aiHub.integrations.baseUrl'), baseUrl, false, 'url')
                       }
-                      leftIcon={copied === 'url' ? <Check size={13} /> : <Copy size={13} />}
+                      leftIcon={copied === 'url' ? <Check size={14} /> : <Copy size={14} />}
                     >
                       {t('common.copy')}
                     </Button>
@@ -251,7 +251,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
                           'key'
                         )
                       }
-                      leftIcon={copied === 'key' ? <Check size={13} /> : <Copy size={13} />}
+                      leftIcon={copied === 'key' ? <Check size={14} /> : <Copy size={14} />}
                     >
                       {t('common.copy')}
                     </Button>

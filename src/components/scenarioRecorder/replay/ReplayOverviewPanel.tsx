@@ -56,7 +56,7 @@ export function ReplayOverviewPanel({
         value={scenarioPath}
         onChange={e => onScenarioPathChange(e.target.value)}
         placeholder={t('recorder.replay.scenarioPathPlaceholder')}
-        className="h-9"
+        className="h-8"
       />
 
       <div className="rounded-xl border border-white/10 bg-black/20 p-4 space-y-2">
@@ -147,10 +147,10 @@ export function ReplayOverviewPanel({
           label={t('recorder.replay.startUrl')}
           value={startUrl}
           onChange={e => onStartUrlChange(e.target.value)}
-          className="h-9"
+          className="h-8"
         />
 
-        <div className="h-9 px-2 rounded-md border border-white/10 bg-black/30 inline-flex items-center">
+        <div className="h-8 px-2 rounded-md border border-white/10 bg-black/30 inline-flex items-center">
           <Checkbox
             checked={continueOnError}
             onChange={e => onContinueOnErrorChange(e.target.checked)}

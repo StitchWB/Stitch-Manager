@@ -105,6 +105,7 @@ export const ai: AiTranslations = {
         unlimited: "Безлимит",
         allModels: "все модели",
         deleteRule: "Удалить правило",
+        confirmDeleteRule: "Удалить это правило квоты?",
         saved: "Правило сохранено",
         deleted: "Правило удалено",
         invalidAmount: "Количество должно быть целым положительным числом или пустым",

@@ -61,7 +61,7 @@ export const QuotaDisplay = React.memo(function QuotaDisplay({
           >
             {isUnknown ? '—' : `${Math.round(percent)}%`}
           </span>
-          <span className="text-[9px] text-slate-500 tabular-nums truncate">
+          <span className="text-2xs text-slate-500 tabular-nums truncate">
             {isUnknown ? '' : `${formatValue(used)} / ${formatValue(limit)}`}
           </span>
         </div>

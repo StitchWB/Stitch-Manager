@@ -36,6 +36,9 @@ export interface MailTranslations {
     clearSelectionAction: string;
     connect: string;
     connecting: string;
+    confirmBulkDeleteBody: string;
+    confirmDeleteBody: string;
+    confirmDeleteTitle: string;
     deleteAction: string;
     deleteProfileAction: string;
     disconnect: string;

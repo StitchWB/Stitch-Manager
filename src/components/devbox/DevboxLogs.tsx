@@ -56,7 +56,7 @@ export function DevboxLogs({ events, recent, error, onRetry }: DevboxLogsProps) 
         </div>
       </GlassCard>
       <DevboxConsole
-        className="min-h-[55vh] lg:min-h-0 lg:flex-1"
+        className="lg:flex-1"
         events={events}
         recent={recent}
         error={error}

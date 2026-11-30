@@ -75,7 +75,7 @@ export function V0ReferralDonorPanel({
     <GlassCard className="p-3 border-emerald-500/20 bg-emerald-500/5">
       <div className="flex items-center justify-between gap-2 mb-2">
         <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-emerald-300/80">
-          <Link2 size={13} />
+          <Link2 size={14} />
           <span>{t('uiTexts.referralDonor')}</span>
         </div>
         <ButtonBase
@@ -85,7 +85,7 @@ export function V0ReferralDonorPanel({
           className="text-slate-400 hover:text-slate-200 disabled:opacity-50"
           aria-label="Обновить список доноров"
         >
-          <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
+          <RefreshCw size={14} className={cn(loading && 'animate-spin')} />
         </ButtonBase>
       </div>
 
@@ -114,7 +114,7 @@ export function V0ReferralDonorPanel({
         </div>
       ) : (
         <div className="mb-3 flex items-center gap-2 text-xs text-amber-300/90">
-          <AlertCircle size={13} className="flex-shrink-0" />
+          <AlertCircle size={14} className="flex-shrink-0" />
           <span>
             {error
               ? `Ошибка загрузки доноров: ${error}`

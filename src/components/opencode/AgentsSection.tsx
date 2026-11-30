@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n';
 import { Bot, Plus, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import {
-  GlassCard, Button, EmptyState, ModelPicker,
+  GlassCard, Button, EmptyState, ModelPicker, ConfirmActionButton,
 } from '@/components/ui';
 import type { ModelOption } from '@/components/ui';
 import type { OpenCodeConfig, OhMyOpenAgentConfig, AgentConfig } from '@/lib/backend/modules/opencodeConfig';
@@ -62,7 +62,6 @@ export function AgentsSection({
   };
 
   const handleDelete = (id: string) => {
-    if (!confirm(`Delete agent "${id}"?`)) return;
     onOpencodeChange(prev => {
       const next = { ...prev.agent };
       delete next[id];
@@ -119,9 +118,15 @@ export function AgentsSection({
                   <Bot className="w-4 h-4 text-sky-400" />
                   <span className="font-semibold">{id}</span>
                 </div>
-                <Button variant="ghost" size="sm" onClick={() => handleDelete(id)}>
+                <ConfirmActionButton
+                  iconOnly
+                  variant="danger"
+                  title={t('common.delete')}
+                  armedLabel={<Trash2 className="w-4 h-4" />}
+                  onConfirm={() => handleDelete(id)}
+                >
                   <Trash2 className="w-4 h-4" />
-                </Button>
+                </ConfirmActionButton>
               </div>
 
               {/* Primary model */}

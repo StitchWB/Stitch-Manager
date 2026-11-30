@@ -40,7 +40,7 @@ export function ComposerNodeEditor({
           label="Name"
           value={node.name}
           onChange={(e) => updateNode(node.id, (n) => ({ ...n, name: e.target.value }))}
-          className="h-9" />
+          className="h-8" />
         
         <FormGrid responsive>
           <Input
@@ -58,7 +58,7 @@ export function ComposerNodeEditor({
               };
             })
             }
-            className="h-9" />
+            className="h-8" />
           
           <Input
             label="Proxy"
@@ -75,7 +75,7 @@ export function ComposerNodeEditor({
               };
             })
             }
-            className="h-9" />
+            className="h-8" />
           
         </FormGrid>
 
@@ -98,7 +98,7 @@ export function ComposerNodeEditor({
               };
             })
             }
-            className="h-9" />
+            className="h-8" />
           
           <Input
             label="Context password"
@@ -118,7 +118,7 @@ export function ComposerNodeEditor({
               };
             })
             }
-            className="h-9" />
+            className="h-8" />
           
         </FormGrid>
 
@@ -220,7 +220,7 @@ export function ComposerNodeEditor({
           label="Name"
           value={node.name}
           onChange={(e) => updateNode(node.id, (n) => ({ ...n, name: e.target.value }))}
-          className="h-9" />
+          className="h-8" />
         
         <Select
           label="Scenario"
@@ -245,7 +245,7 @@ export function ComposerNodeEditor({
             return { ...n, startUrl: e.target.value || null };
           })
           }
-          className="h-9" />
+          className="h-8" />
         
         <Input
           label="Proxy override"
@@ -262,7 +262,7 @@ export function ComposerNodeEditor({
             };
           })
           }
-          className="h-9" />
+          className="h-8" />
         
       </FormGrid>
 
@@ -313,7 +313,7 @@ export function ComposerNodeEditor({
             };
           })
           }
-          className="h-9" />
+          className="h-8" />
         
         <div className="flex items-end">
           <Checkbox
@@ -351,7 +351,7 @@ export function ComposerNodeEditor({
             };
           })
           }
-          className="h-9" />
+          className="h-8" />
         
         <Input
           label="Password override"
@@ -371,7 +371,7 @@ export function ComposerNodeEditor({
             };
           })
           }
-          className="h-9" />
+          className="h-8" />
         
       </FormGrid>
 
@@ -393,7 +393,7 @@ export function ComposerNodeEditor({
               label="Variable"
               value={key}
               onChange={(e) => updateBinding(key, e.target.value, binding)}
-              className="h-9" />
+              className="h-8" />
             
                 <Select
               label="Source"
@@ -431,7 +431,7 @@ export function ComposerNodeEditor({
                 value: e.target.value
               })
               }
-              className="h-9" /> :
+              className="h-8" /> :
 
             null}
 
@@ -459,7 +459,7 @@ export function ComposerNodeEditor({
                 key: e.target.value
               })
               }
-              className="h-9" /> :
+              className="h-8" /> :
 
             null}
 

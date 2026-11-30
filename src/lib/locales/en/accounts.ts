@@ -18,7 +18,13 @@ export const accounts: AccountsTranslations = {
     },
     account_quota_cell: {
       checking: "Checking",
-      failed: "Failed"
+      failed: "Failed",
+      dblClickRefresh: "Double-click to refresh quota",
+      fw_credits_depleted: "Credits depleted",
+      fw_monthly_limit: "Monthly limit",
+      fw_payment_failed: "Payment failed",
+      fw_blocked: "Blocked",
+      no_quota: "No quota"
     },
     account_ref_cell: {
       column_header: "Ref",
@@ -75,6 +81,8 @@ export const accounts: AccountsTranslations = {
       archive: "Archive",
       openLogsForAccount: "Open logs for account",
       autoRefreshQuota: "Auto-refresh quota",
+      autoRefreshQuotaOn: "Enable quota auto-refresh",
+      autoRefreshQuotaOff: "Disable quota auto-refresh",
       notesSaved: "Notes saved",
       notesSaveFailed: "Failed to save notes",
       tokenHoursRemaining: "{hours}h remaining",
@@ -157,6 +165,7 @@ export const accounts: AccountsTranslations = {
     expiredCountLabel: "Expired accounts",
     exportCsv: "Export",
     hide: "Hide",
+    show: "Show",
     identityGraph: {
       links: "Links",
       loading: "Loading",
@@ -332,6 +341,7 @@ export const accounts: AccountsTranslations = {
     sheetsExplorerTitle: "Sheets explorer",
     sheetsIntegration: "Google Sheets integration",
     sheetsServiceAccountJson: "Service account JSON",
+    sheetsNotConfigured: "Configure Google Sheets below first",
     sheetsSpreadsheetId: "Spreadsheet ID",
     sheets_explorer_panel: {
       actions: "Actions",

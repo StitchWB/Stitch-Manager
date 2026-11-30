@@ -43,6 +43,7 @@ export function OverviewCredentialsCard({
           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
             <span className="text-xs text-slate-200 truncate">{account.email}</span>
             <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+              tooltip={t('accounts.quickActions.copyEmail')}
               onClick={() => copy(account.email, { successMessage: t('accounts.quickActions.emailCopied') })}>
               <Copy size={10} />
             </IconButton>
@@ -58,10 +59,12 @@ export function OverviewCredentialsCard({
                   {showPassword ? account.registrationPassword : '••••••••'}
                 </span>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                  tooltip={t(showPassword ? 'accounts.hide' : 'accounts.show')}
                   onClick={() => setShowPassword(!showPassword)}>
                   {showPassword ? <EyeOff size={10} /> : <Eye size={10} />}
                 </IconButton>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                  tooltip={t('accounts.quickActions.copyPassword')}
                   onClick={() => copy(account.registrationPassword!, { sensitive: true, successMessage: t('accounts.quickActions.passwordCopied') })}>
                   <Copy size={10} />
                 </IconButton>
@@ -81,15 +84,18 @@ export function OverviewCredentialsCard({
                   {showToken ? account.token : '••••••••••••'}
                 </span>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                  tooltip={t(showToken ? 'accounts.hide' : 'accounts.show')}
                   onClick={() => setShowToken(!showToken)}>
                   {showToken ? <EyeOff size={10} /> : <Eye size={10} />}
                 </IconButton>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                  tooltip={t('accounts.copyToken')}
                   onClick={() => onCopyToken(account.token!)}>
                   <Copy size={10} />
                 </IconButton>
                 {account.refreshToken && (
                   <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-indigo-400"
+                    tooltip={t('accounts.refreshToken')}
                     disabled={isRefreshingToken} onClick={handleRefreshToken}>
                     <RefreshCw size={10} />
                   </IconButton>
@@ -108,6 +114,7 @@ export function OverviewCredentialsCard({
               <>
                 <span className="text-[10px] text-slate-300 font-mono truncate">{account.machineId}</span>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                  tooltip={t('accounts.drawer.copyMachineId')}
                   onClick={() => copy(account.machineId!, { successMessage: t('accounts.drawer.machineIdCopied') })}>
                   <Copy size={10} />
                 </IconButton>

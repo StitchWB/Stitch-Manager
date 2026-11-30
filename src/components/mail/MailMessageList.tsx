@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { MailOpen, Paperclip, Trash2 } from 'lucide-react';
-import { Badge, Button, Checkbox, EmptyState } from '@/components/ui';
+import { Badge, Button, Checkbox, EmptyState, askConfirm } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import { cn, formatDate, formatTime } from '@/lib/utils';
 import type { EmailMessage, ProviderCapabilities } from '@/lib/backend/modules/emailInbox';
@@ -159,7 +159,18 @@ export function MailMessageList({
     clearSelection();
   };
 
+  const confirmDelete = async (bulk: boolean) => {
+    return askConfirm({
+      title: t('mail.confirmDeleteTitle'),
+      message: t(bulk ? 'mail.confirmBulkDeleteBody' : 'mail.confirmDeleteBody'),
+      confirmText: t('mail.deleteAction'),
+      cancelText: t('common.cancel'),
+      variant: 'danger',
+    });
+  };
+
   const bulkDelete = async () => {
+    if (!(await confirmDelete(true))) return;
     for (const id of selectedIds) {
       await onDelete(id);
     }
@@ -204,7 +215,7 @@ export function MailMessageList({
   };
 
   return (
-    <section className="bg-white/[0.03] border border-white/[0.08] rounded-xl flex flex-col h-full min-h-[420px] overflow-hidden">
+    <section className="bg-white/[0.03] border border-white/[0.08] rounded-xl flex flex-col h-full xl:min-h-[420px] overflow-hidden">
       <header className="flex items-center justify-between gap-3 px-3 py-2 border-b border-white/[0.06]">
         <div className="flex items-center gap-2">
           {messages.length > 0 ? (
@@ -365,7 +376,7 @@ export function MailMessageList({
                   </div>
 
                   {/* Hover-only quick actions */}
-                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
+                  <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
                     {!message.isRead && capabilities?.canMarkAsRead ? (
                       <ButtonBase
                         type="button"
@@ -387,7 +398,9 @@ export function MailMessageList({
                         disabled={busy}
                         onClick={event => {
                           event.stopPropagation();
-                          void onDelete(message.id);
+                          void confirmDelete(false).then(ok => {
+                            if (ok) void onDelete(message.id);
+                          });
                         }}
                         className="p-1 rounded text-slate-400 hover:text-red-300 hover:bg-red-500/10 disabled:opacity-50"
                       >

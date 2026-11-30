@@ -18,6 +18,8 @@ export interface OverflowMenuItem {
   tone?: 'default' | 'danger';
   /** Disabled state. */
   disabled?: boolean;
+  /** Reason shown as a tooltip when the item is disabled. */
+  disabledReason?: string;
   /** Optional data-testid for the item button. */
   testId?: string;
 }
@@ -72,7 +74,8 @@ export function OverflowMenu({
           key={item.id}
           type="button"
           role="menuitem"
-          disabled={item.disabled}
+          aria-disabled={item.disabled || undefined}
+          title={item.disabled ? item.disabledReason : undefined}
           data-testid={item.testId}
           onClick={() => {
             if (item.disabled) return;
@@ -84,7 +87,7 @@ export function OverflowMenu({
             item.tone === 'danger'
               ? 'text-red-300 hover:bg-red-500/10 hover:text-red-200'
               : 'text-slate-300 hover:bg-white/5 hover:text-white',
-            item.disabled && 'opacity-40 cursor-not-allowed pointer-events-none'
+            item.disabled && 'opacity-40 cursor-not-allowed hover:bg-transparent'
           )}
         >
           {item.icon ? <span className="shrink-0">{item.icon}</span> : null}

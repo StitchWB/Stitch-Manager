@@ -83,7 +83,7 @@ export function RouteTargetForm({ publicModel, target, open, onClose }: RouteTar
   const footer = (
     <div className="flex justify-end gap-3">
       <Button variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
-      <Button disabled={loading} onClick={handleSubmit}>
+      <Button type="submit" form="route-target-form" disabled={loading}>
         {loading ? t('aiGateway.cred.saving') : target ? t('aiGateway.cred.update') : t('aiGateway.cred.create')}
       </Button>
     </div>
@@ -91,7 +91,15 @@ export function RouteTargetForm({ publicModel, target, open, onClose }: RouteTar
 
   return (
     <Modal isOpen={open} onClose={onClose} title={target ? t('aiGateway.form.editRouteTargetTitle') : t('aiGateway.form.addRouteTargetTitle')} size="sm" footer={footer}>
-      <div className="space-y-4">
+      <form
+        id="route-target-form"
+        noValidate
+        className="space-y-4"
+        onSubmit={e => {
+          e.preventDefault();
+          void handleSubmit();
+        }}
+      >
         <div>
           <label className="text-sm font-medium">{t('aiGateway.form.upstreamModel')}</label>
           <Select
@@ -155,7 +163,7 @@ export function RouteTargetForm({ publicModel, target, open, onClose }: RouteTar
         </div>
 
         {error && <div className="text-sm text-red-400">{error}</div>}
-      </div>
+      </form>
     </Modal>
   );
 }

@@ -11,11 +11,12 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Users as UsersIcon, Trash2, Plus, Loader2, AlertCircle, ShieldCheck, User as UserIcon, Puzzle, Eye } from 'lucide-react';
+import { Users as UsersIcon, Trash2, Plus, Loader2, AlertCircle, ShieldCheck, User as UserIcon, Puzzle, Eye, RefreshCw } from 'lucide-react';
 import { toast } from 'sonner';
 import Header from '../components/layout/Header';
 import { useAuthStore } from '../stores/auth';
 import { useAppStore } from '../stores/app';
+import { useUIState } from '@/hooks/useUIState';
 import { t } from '@/lib/i18n';
 import { cn } from '../lib/utils';
 import { listUsers, createUser, deleteUser, getDeleteImpact, updateUserRole, type AuthUser, type DeleteImpact } from '../lib/backend/modules/auth';
@@ -27,6 +28,7 @@ import { Select } from '../components/ui/Select';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import { ToolbarSearchField } from '../components/ui/ToolbarSearchField';
 import { OverflowMenu } from '../components/ui/OverflowMenu';
+import { IconButton } from '../components/ui/IconButton';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { TierBadge } from '@/components/ui/TierBadge';
 import { Modal } from '@/components/ui/Modal';
@@ -60,7 +62,7 @@ export default function Users() {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useUIState('users-search', '', 'session');
 
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -218,7 +220,7 @@ export default function Users() {
       />
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {/* Create user card */}
           <div className="rounded-xl border border-white/[0.06] bg-black/40 backdrop-blur-sm overflow-hidden">
             <div className="px-5 py-3 border-b border-white/[0.06] flex items-center gap-2">
@@ -284,6 +286,14 @@ export default function Users() {
               <h2 className="text-sm font-semibold text-white">{t('auth.users.title')}</h2>
               <div className="flex items-center gap-3">
                 {loading && <Loader2 className="w-4 h-4 text-slate-500 animate-spin" />}
+                <IconButton
+                  tooltip={t('common.refresh')}
+                  onClick={() => void refresh()}
+                  disabled={loading}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+                </IconButton>
                 <ToolbarSearchField
                   value={search}
                   onValueChange={setSearch}

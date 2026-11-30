@@ -64,7 +64,7 @@ export const ActionButtonGroup: React.FC<ActionButtonGroupProps> = ({
               {action.loading ? (
                 <LoadingSpinner size="xs" />
               ) : (
-                <Icon size={size === 'sm' ? 14 : 16} />
+                <Icon size={14} />
               )}
             </IconButton>
           </Tooltip>

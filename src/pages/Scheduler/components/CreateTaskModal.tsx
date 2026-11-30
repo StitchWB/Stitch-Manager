@@ -148,12 +148,9 @@ export function CreateTaskModal({
           </Button>
           <Button
             variant="primary"
+            type="submit"
+            form="create-task-form"
             disabled={submitting || (createMode === 'template' ? !templateId : !canCreateManual)}
-            onClick={() => {
-              const form = document.getElementById('create-task-form');
-              if (!(form instanceof HTMLFormElement)) return;
-              form.requestSubmit();
-            }}
           >
             {t('scheduler.createTask')}
           </Button>

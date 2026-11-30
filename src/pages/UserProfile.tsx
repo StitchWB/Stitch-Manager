@@ -152,7 +152,7 @@ export default function UserProfile() {
       />
 
       <div className="flex-1 overflow-y-auto p-6">
-        <div className="max-w-[1200px] mx-auto flex flex-col gap-6">
+        <div className="w-full flex flex-col gap-6">
           {/* Back link */}
           <Button
             variant="ghost"

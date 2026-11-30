@@ -232,7 +232,7 @@ export function AccountsToolbar({
                   }] : []),
                 ]}
                 spacing="tight"
-                size="sm"
+                size="md"
                 className="h-8 rounded-lg bg-transparent px-1"
               />
             ) : isSheetsView ? (
@@ -243,6 +243,7 @@ export function AccountsToolbar({
                   onClick={onTestSheets}
                   isLoading={sheetsTestStatus === 'loading'}
                   disabled={!hasSheetsParams}
+                  title={hasSheetsParams ? undefined : t('accounts.sheetsNotConfigured')}
                 >
                   {t('validation.testConnection')}
                 </Button>
@@ -251,6 +252,7 @@ export function AccountsToolbar({
                   size="sm"
                   onClick={onRefreshSheets}
                   disabled={!hasSheetsParams || sheetsLoading}
+                  title={hasSheetsParams ? undefined : t('accounts.sheetsNotConfigured')}
                   leftIcon={<RefreshCw size={14} className={sheetsLoading ? 'animate-spin' : ''} />}
                 >
                   {t('common.refresh')}
@@ -345,7 +347,7 @@ export function AccountsToolbar({
             />
 
             {/* Visual separator */}
-            <div className="h-6 w-px bg-white/20 shrink-0 mx-1" />
+            <div className="h-6 w-px bg-white/10 shrink-0" />
 
             {/* Filters - fills remaining space */}
             {isProfilesList ? (
@@ -480,7 +482,7 @@ export function AccountsToolbar({
                 />
 
                 {/* Show archived toggle */}
-                <div className="h-5 w-px bg-white/10 shrink-0" />
+                <div className="h-6 w-px bg-white/10 shrink-0" />
                 <Checkbox
                   className="gap-1.5 py-0 px-0 hover:bg-transparent whitespace-nowrap"
                   label={<span className="text-xs text-slate-400">{t('accounts.showArchived')}</span>}

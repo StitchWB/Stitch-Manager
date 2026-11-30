@@ -349,29 +349,29 @@ export function ProviderEditorModal({
                     const modelConfig = provider?.models?.[m];
                     const merged = { ...modelConfig, ...edit };
                     return (
-                      <div key={m}>
-                        <ButtonBase
-                          type="button"
-                          onClick={() => handleEditModel(m)}
-                          className="flex items-center justify-between w-full gap-2 px-2 py-1 rounded text-xs hover:bg-white/5 group"
-                        >
-                          <div className="flex items-center gap-1.5 truncate">
+                      <div key={m} className="group">
+                        <div className="flex items-center justify-between w-full gap-2 rounded text-xs hover:bg-white/5">
+                          <ButtonBase
+                            type="button"
+                            onClick={() => handleEditModel(m)}
+                            className="flex items-center gap-1.5 truncate flex-1 px-2 py-1 text-left"
+                          >
                             {isEditing ? (
                               <ChevronDown className="w-3 h-3 shrink-0 text-vsc-text-muted" />
                             ) : (
                               <ChevronRight className="w-3 h-3 shrink-0 text-vsc-text-muted" />
                             )}
                             <span className="truncate">{m}</span>
-                          </div>
+                          </ButtonBase>
                           <ButtonBase
                             type="button"
                             onClick={(e) => { e.stopPropagation(); handleRemoveModel(m); }}
-                            className="opacity-0 group-hover:opacity-100 text-vsc-text-muted hover:text-red-400 transition-opacity shrink-0"
+                            className="px-2 py-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-vsc-text-muted hover:text-red-400 transition-opacity shrink-0"
                             title="Remove model"
                           >
                             ×
                           </ButtonBase>
-                        </ButtonBase>
+                        </div>
 
                         {isEditing && (
                           <div className="ml-5 mt-1 mb-2 p-3 rounded-lg border border-vsc-border bg-white/[0.02] space-y-3">

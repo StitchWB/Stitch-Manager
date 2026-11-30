@@ -206,7 +206,7 @@ export function PublicModelsSection() {
                     className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1.5 py-1 text-left transition-colors hover:bg-white/[0.04]"
                   >
                     <ChevronRight
-                      size={13}
+                      size={14}
                       className={cn('shrink-0 text-slate-500 transition-transform', expanded && 'rotate-90')}
                     />
                     <span
@@ -230,7 +230,7 @@ export function PublicModelsSection() {
                     onClick={() => openMergeDialog(model)}
                     className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200 disabled:opacity-30"
                   >
-                    <Merge size={13} />
+                    <Merge size={14} />
                   </ButtonBase>
                   <ButtonBase
                     type="button"
@@ -238,7 +238,7 @@ export function PublicModelsSection() {
                     onClick={() => publicModelDialog.open(model)}
                     className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-white/[0.04] hover:text-slate-200"
                   >
-                    <Pencil size={13} />
+                    <Pencil size={14} />
                   </ButtonBase>
                   <ButtonBase
                     type="button"
@@ -246,7 +246,7 @@ export function PublicModelsSection() {
                     onClick={() => void handleDeleteModel(model)}
                     className="shrink-0 rounded-md p-1.5 text-slate-400 transition-colors hover:bg-red-500/10 hover:text-red-300"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} />
                   </ButtonBase>
                 </div>
 

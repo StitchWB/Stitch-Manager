@@ -17,6 +17,12 @@ export interface AccountsTranslations {
     account_quota_cell: {
       checking: string;
       failed: string;
+      dblClickRefresh: string;
+      fw_credits_depleted: string;
+      fw_monthly_limit: string;
+      fw_payment_failed: string;
+      fw_blocked: string;
+      no_quota: string;
     }
     account_ref_cell: {
       column_header: string;
@@ -74,6 +80,8 @@ export interface AccountsTranslations {
       archive: string;
       openLogsForAccount: string;
       autoRefreshQuota: string;
+      autoRefreshQuotaOn: string;
+      autoRefreshQuotaOff: string;
       notesSaved: string;
       notesSaveFailed: string;
       tokenHoursRemaining: string;
@@ -154,6 +162,7 @@ export interface AccountsTranslations {
     expiredCountLabel: string;
     exportCsv: string;
     hide: string;
+    show: string;
     identityGraph: {
       links: string;
       loading: string;
@@ -329,6 +338,7 @@ export interface AccountsTranslations {
     sheetsExplorerTitle: string;
     sheetsIntegration: string;
     sheetsServiceAccountJson: string;
+    sheetsNotConfigured: string;
     sheetsSpreadsheetId: string;
     sheets_explorer_panel: {
       actions: string;

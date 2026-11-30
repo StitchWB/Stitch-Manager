@@ -27,7 +27,6 @@ import {
 } from 'lucide-react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
-import { BreadcrumbBar } from '@/components/ai-proxy/BreadcrumbBar';
 import { Badge, Tooltip } from '@/components/ui';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { CORE_PAGE_ROUTES } from '@/components/ai-proxy/corePageRoutes';
@@ -359,7 +358,6 @@ export function AiHubLayout() {
         })}
       </nav>
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <BreadcrumbBar />
         <Outlet />
       </div>
     </div>

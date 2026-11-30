@@ -258,6 +258,10 @@ export const ChatMessage = memo(function ChatMessage({
       className={`group flex gap-3 p-4 ${isUser ? 'bg-transparent' : 'bg-white/[0.02]'}`}
       onMouseEnter={() => setShowActions(true)}
       onMouseLeave={() => setShowActions(false)}
+      onFocus={() => setShowActions(true)}
+      onBlur={e => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node)) setShowActions(false);
+      }}
     >
       {/* Avatar */}
       <div
@@ -326,7 +330,7 @@ export const ChatMessage = memo(function ChatMessage({
                 className="p-1 rounded hover:bg-vsc-hover text-vsc-text-muted hover:text-vsc-text transition-colors"
                 title={t('chat.copyMessage') || 'Copy'}
               >
-                {copied ? <Check size={13} className="text-vsc-green" /> : <Copy size={13} />}
+                {copied ? <Check size={14} className="text-vsc-green" /> : <Copy size={14} />}
               </ButtonBase>
               {isUser && onEdit && (
                 <ButtonBase
@@ -334,7 +338,7 @@ export const ChatMessage = memo(function ChatMessage({
                   className="p-1 rounded hover:bg-vsc-hover text-vsc-text-muted hover:text-vsc-text transition-colors"
                   title={t('chat.editMessage') || 'Edit'}
                 >
-                  <Pencil size={13} />
+                  <Pencil size={14} />
                 </ButtonBase>
               )}
               {!isUser && onRegenerate && (
@@ -343,7 +347,7 @@ export const ChatMessage = memo(function ChatMessage({
                   className="p-1 rounded hover:bg-vsc-hover text-vsc-text-muted hover:text-vsc-text transition-colors"
                   title={t('chat.regenerate') || 'Regenerate'}
                 >
-                  <RefreshCw size={13} />
+                  <RefreshCw size={14} />
                 </ButtonBase>
               )}
               {onDelete && (
@@ -352,7 +356,7 @@ export const ChatMessage = memo(function ChatMessage({
                   className="p-1 rounded hover:bg-vsc-hover text-vsc-text-muted hover:text-vsc-red transition-colors"
                   title={t('chat.deleteMessage') || 'Delete'}
                 >
-                  <Trash2 size={13} />
+                  <Trash2 size={14} />
                 </ButtonBase>
               )}
             </div>

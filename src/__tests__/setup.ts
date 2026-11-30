@@ -6,6 +6,13 @@
 import '@testing-library/jest-dom';
 import { webcrypto } from 'node:crypto';
 import { TextEncoder } from 'node:util';
+import { useUISessionStore } from '../stores/uiSession';
+
+// Session-scoped UI state (useUIState 'session') lives in a module-level
+// Zustand store — reset it between tests so state cannot leak across cases.
+afterEach(() => {
+  useUISessionStore.getState().resetSession();
+});
 
 // jsdom does not ship with a `fetch` implementation. Polyfill it so tests that
 // exercise code paths using fetch (e.g. Backend command wrappers) do not throw

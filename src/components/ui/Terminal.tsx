@@ -169,7 +169,7 @@ function LogRow({ log, isLatest, onCopy }: { log: LogEntry; isLatest: boolean; o
         {hasCredentials && onCopy && (
           <button
             onClick={() => onCopy(log.message)}
-            className="opacity-0 group-hover:opacity-100 p-1 text-slate-600 hover:text-slate-300 transition-all"
+            className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 p-1 text-slate-600 hover:text-slate-300 transition-all"
             aria-label={t('common.copyToClipboard')}
           >
             <Copy className="w-3 h-3" />

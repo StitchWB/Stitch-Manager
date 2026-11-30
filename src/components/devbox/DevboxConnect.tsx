@@ -182,7 +182,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
       data-testid={`devbox-connect-toggle-${key}`}
       onClick={() => setRevealed(prev => ({ ...prev, [key]: !prev[key] }))}
     >
-      {revealed[key] ? <EyeOff size={13} /> : <Eye size={13} />}
+      {revealed[key] ? <EyeOff size={14} /> : <Eye size={14} />}
     </IconButton>
   );
 
@@ -543,7 +543,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                                 aria-label={`${t(copyMode.titleKey)} — ${t('common.more')}`}
                                 data-testid={`devbox-connect-mode-help-${mode}`}
                               >
-                                <HelpCircle size={13} aria-hidden />
+                                <HelpCircle size={14} aria-hidden />
                               </IconButton>
                             </Tooltip>
                           </div>
@@ -1073,7 +1073,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                       >
                         <div className="min-w-0">
                           <p className="flex items-center gap-1.5 text-xs font-medium text-white">
-                            <KeyRound size={13} className="text-slate-500" aria-hidden />
+                            <KeyRound size={14} className="text-slate-500" aria-hidden />
                             {t(row.labelKey)}
                           </p>
                           <p className="text-2xs text-slate-400">{t(row.descKey)}</p>

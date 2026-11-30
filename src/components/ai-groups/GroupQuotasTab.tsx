@@ -12,6 +12,7 @@ import {
   EmptyState,
   SkeletonLoader,
   ProgressBar,
+  askConfirm,
 } from '@/components/ui';
 import { t, getLocale } from '@/lib/i18n';
 import { useGroupsStore } from '@/stores/groups';
@@ -114,6 +115,14 @@ export function GroupQuotasTab({ groupId, isOwner }: GroupQuotasTabProps) {
   };
 
   const handleDelete = async (ruleId: string) => {
+    const ok = await askConfirm({
+      title: t('ai.groups.quotas.deleteRule'),
+      message: t('ai.groups.quotas.confirmDeleteRule'),
+      confirmText: t('common.delete'),
+      cancelText: t('common.cancel'),
+      variant: 'danger',
+    });
+    if (!ok) return;
     try {
       await groupsQuotaRuleDelete({ groupId, ruleId });
       appToast.success(t('ai.groups.quotas.deleted'), 'ai-groups');

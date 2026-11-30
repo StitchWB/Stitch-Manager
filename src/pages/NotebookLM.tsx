@@ -1,9 +1,11 @@
+import { useNavigate } from 'react-router-dom';
 import { BookOpen, Zap } from 'lucide-react';
 import Header from '../components/layout/Header';
 import { t } from '@/lib/i18n';
 import DeclarativePage from '@/components/plugin-ui/DeclarativePage';
 import type { PluginPageSchema } from '@/components/plugin-ui/schema';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 import { useServicePlugins } from '@/hooks/useServicePlugins';
 
 const NOTEBOOKLM_PLUGIN_ID = 'stitch-notebooklm';
@@ -23,6 +25,7 @@ const NOTEBOOKLM_PLUGIN_ID = 'stitch-notebooklm';
  * and triggers a refetch that re-renders this component.
  */
 export default function NotebookLM() {
+  const navigate = useNavigate();
   const plugins = useServicePlugins();
 
   const plugin = plugins.find(p => p.id === NOTEBOOKLM_PLUGIN_ID);
@@ -40,9 +43,15 @@ export default function NotebookLM() {
           <DeclarativePage pluginId={NOTEBOOKLM_PLUGIN_ID} schema={declarativeSchema} />
         ) : (
           <EmptyState
+            className="h-full"
             icon={BookOpen}
             title={t('notebooklm.pluginNotInstalled')}
             description={t('notebooklm.pluginNotInstalledHint')}
+            action={
+              <Button onClick={() => navigate('/marketplace')}>
+                {t('pluginUi.openInMarketplace')}
+              </Button>
+            }
           />
         )}
       </div>

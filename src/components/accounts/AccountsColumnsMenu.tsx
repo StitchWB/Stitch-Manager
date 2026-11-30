@@ -53,6 +53,8 @@ export function AccountsColumnsMenu({
   return (
     <div ref={rootRef} className="relative">
       <ButtonBase
+        aria-label={t('accounts.columnsMenuTitle')}
+        title={t('accounts.columnsMenuTitle')}
         className="h-8 w-8 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-white/[0.04] transition-colors"
         onClick={() => {
           if (isOpen) closeMenu();

@@ -102,7 +102,7 @@ function KeyRow({ target, info }: { target: ModelSyncTarget; info: ModelSyncSecu
           className="mt-3 flex items-start gap-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2 text-xs text-amber-200"
           data-testid={`security-legacy-warning-${target}`}
         >
-          <AlertTriangle size={13} className="mt-0.5 shrink-0" />
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" />
           <span>{t('modelSync.security.legacyTokenWarning')}</span>
         </div>
       ) : null}
@@ -125,7 +125,7 @@ export function SecurityKeysSection({ status }: SecurityKeysSectionProps) {
     <GlassCard className="p-5" data-testid="model-sync-security-section">
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-300">
-          <ShieldCheck size={17} />
+          <ShieldCheck size={16} />
         </div>
         <div>
           <h2 className="text-base font-semibold text-slate-100">{t('modelSync.security.title')}</h2>

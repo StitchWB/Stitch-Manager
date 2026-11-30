@@ -1,10 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Orbit, Zap } from 'lucide-react';
 import Header from '../components/layout/Header';
 import { t } from '@/lib/i18n';
 import DeclarativePage from '@/components/plugin-ui/DeclarativePage';
 import type { PluginPageSchema } from '@/components/plugin-ui/schema';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { Button } from '@/components/ui/Button';
 import { OAuthFlowWizard } from '@/components/ai-proxy/OAuthFlowWizard';
 import {
   fetchServicePlugins,
@@ -25,6 +27,7 @@ const ANTIGRAVITY_PLUGIN_ID = 'stitch-antigravity';
  * Same pattern as NotebookLM.tsx.
  */
 export default function Antigravity() {
+  const navigate = useNavigate();
   const plugins = useSyncExternalStore(
     subscribeServicePlugins,
     getServicePlugins,
@@ -56,9 +59,15 @@ export default function Antigravity() {
           </>
         ) : (
           <EmptyState
+            className="h-full"
             icon={Orbit}
             title={t('pluginUi.pluginNotInstalled')}
             description={t('pluginUi.pluginNotInstalledDescription')}
+            action={
+              <Button onClick={() => navigate('/marketplace')}>
+                {t('pluginUi.openInMarketplace')}
+              </Button>
+            }
           />
         )}
       </div>

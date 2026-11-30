@@ -24,6 +24,7 @@ import {
   Button,
   Input,
   SegmentedControl,
+  Toggle,
   Tooltip,
 } from '@/components/ui';
 
@@ -137,15 +138,12 @@ export default function KiroConfigPanel() {
               <HelpCircle className="w-3 h-3 text-slate-600 hover:text-slate-400 cursor-help" />
             </Tooltip>
           </div>
-            <label className="relative inline-flex items-center cursor-pointer">
-              {/* eslint-disable-next-line no-restricted-syntax -- custom-styled switch; kit Toggle has a different visual contract */}
-              <input
-                type="checkbox"
+            <Toggle
+              label=""
               checked={config.proxyEnabled ?? false}
-              onChange={async (e) => {
-                const enabled = e.target.checked;
+              onChange={async enabled => {
                 setConfig(prev => prev ? { ...prev, proxyEnabled: enabled } : null);
-                
+
                 try {
                   if (enabled) {
                     await startKiroProxy();
@@ -159,10 +157,7 @@ export default function KiroConfigPanel() {
                   setConfig(prev => prev ? { ...prev, proxyEnabled: !enabled } : null);
                 }
               }}
-              className="sr-only peer"
             />
-            <div className="w-9 h-5 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-cyan-500/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
-          </label>
         </div>
         
         <Input
@@ -189,7 +184,7 @@ export default function KiroConfigPanel() {
           }
           className="text-[11px] font-mono h-8"
         />
-        <p className="text-[9px] text-slate-500 leading-tight">
+        <p className="text-2xs text-slate-500 leading-tight">
           {t('kiroPatch.outboundProxyHint')}
         </p>
       </div>
@@ -224,7 +219,7 @@ export default function KiroConfigPanel() {
             }
           }}
         />
-        <p className="text-[9px] text-slate-500 leading-tight">
+        <p className="text-2xs text-slate-500 leading-tight">
           {config.preset === 'standard' && 'Balanced: proxy + telemetry blocking + machine ID spoofing'}
           {config.preset === 'performance' && 'Fast: rate limit bypass + error suppression'}
           {config.preset === 'privacy' && 'Private: machine ID + OS spoofing + telemetry blocking'}

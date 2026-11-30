@@ -62,7 +62,7 @@ export function ProviderSelector({
           </div>
         </div>
         {selectedProvider?.requiresMachineId && (
-          <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border bg-indigo-500/10 border-indigo-500/30 text-indigo-300 shrink-0">
+          <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider border bg-indigo-500/10 border-indigo-500/30 text-indigo-300 shrink-0">
             <Cpu className="w-2.5 h-2.5 inline mr-0.5" />
             {t('autoReg.requiresMachineId')}
           </span>
