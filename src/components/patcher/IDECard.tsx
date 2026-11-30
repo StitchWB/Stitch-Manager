@@ -41,14 +41,14 @@ export default function IDECard({ ide, isActive, onSelect }: IDECardProps) {
           <IdeIcon className="w-4 h-4" />
       </div>
 
-      <span className="relative z-10 tracking-wide">{getIDELabel(ide.type)}</span>
+      <span className="relative z-raised tracking-wide">{getIDELabel(ide.type)}</span>
 
       {ide.isPatched ? (
-        <div className="relative z-10 flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.3)]">
+        <div className="relative z-raised flex items-center justify-center w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.3)]">
           <CheckCircle className="w-3 h-3" />
         </div>
       ) : (
-        <div className="relative z-10 flex items-center justify-center w-5 h-5 rounded-full bg-slate-500/10 text-slate-500">
+        <div className="relative z-raised flex items-center justify-center w-5 h-5 rounded-full bg-slate-500/10 text-slate-500">
           <XCircle className="w-3 h-3" />
         </div>
       )}

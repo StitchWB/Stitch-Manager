@@ -269,7 +269,7 @@ export default function Marketplace() {
       >
         {/* LEFT pane: search + compact list */}
         <div
-          className="w-[380px] shrink-0 border-r border-white/[0.06] flex flex-col"
+          className="w-[380px] max-w-full shrink-0 border-r border-white/[0.06] flex flex-col"
           data-testid="plugin-list"
         >
           <MarketplaceFilterBar

@@ -511,7 +511,7 @@ export default function AutoRegNext() {
   return (
     <div className="h-full flex flex-col md:flex-row bg-vsc-bg">
       {launchContext?.source === 'profile' && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 w-[min(960px,calc(100%-24px))]">
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-overlay w-[min(960px,calc(100%-24px))]">
           <GlassCard className="p-3 border-cyan-500/20 bg-cyan-500/5">
             <div className="flex flex-wrap items-end gap-3 justify-between">
               <div className="min-w-[240px]">
@@ -608,7 +608,7 @@ export default function AutoRegNext() {
       )}
 
       {config.provider === 'v0_app' && (
-        <div className="absolute top-3 right-3 z-40 w-[320px] max-w-[calc(100%-24px)]">
+        <div className="absolute bottom-3 right-3 z-overlay w-[320px] max-w-[calc(100%-24px)]">
           <V0ReferralDonorPanel
             value={v0DonorId}
             onChange={setV0DonorId}

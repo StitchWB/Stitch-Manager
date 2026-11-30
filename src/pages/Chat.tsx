@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { PopoverPanel } from '@/components/ui/popover';
 import {
   MessageSquare,
   Trash2,
@@ -104,6 +105,7 @@ export default function Chat() {
 
   const [aiProxyModels, setAiProxyModels] = useState<ChatModelInfo[]>([]);
   const [showModelDropdown, setShowModelDropdown] = useState(false);
+  const modelDropdownAnchorRef = useRef<HTMLDivElement>(null);
   const [requestLogs, setRequestLogs] = useState<RequestTrace[]>([]);
   const [dailyStats, setDailyStats] = useState<import('../types/generated').DailyStats | null>(
     null
@@ -862,7 +864,7 @@ export default function Chat() {
                   {routeConnected ? t('chat.statusConnected') : t('chat.statusDisconnected')}
                 </StatusBadge>
                 <span className="text-xs text-vsc-text-muted">{t('chat.model') || 'Model'}:</span>
-                <div className="relative">
+                <div className="relative" ref={modelDropdownAnchorRef}>
                   <ButtonBase
                     type="button"
                     onClick={() => setShowModelDropdown(!showModelDropdown)}
@@ -889,12 +891,15 @@ export default function Chat() {
                     />
                   </ButtonBase>
 
-                  {/* Dropdown */}
-                  {showModelDropdown && !setupLoading && (
-                    <div
-                      className="absolute bottom-full left-0 mb-1 w-80 max-h-80 overflow-y-auto
-                               bg-vsc-sidebar border border-vsc-border rounded-lg shadow-xl z-50"
-                    >
+                  {/* Dropdown — portaled; the composer area clips absolute children */}
+                  <PopoverPanel
+                    open={showModelDropdown && !setupLoading}
+                    anchorRef={modelDropdownAnchorRef}
+                    onClose={() => setShowModelDropdown(false)}
+                    width={320}
+                    maxHeight={320}
+                    className="bg-vsc-sidebar"
+                  >
                       {Object.entries(groupedMergedModels).map(([provider, providerModels]) => (
                         <div key={provider}>
                           <div className="px-3 py-1.5 text-xs font-medium text-vsc-text-muted bg-vsc-panel/50 sticky top-0">
@@ -924,8 +929,7 @@ export default function Chat() {
                           {t('chat.noModels')}
                         </div>
                       )}
-                    </div>
-                  )}
+                  </PopoverPanel>
                 </div>
 
                 {selectedModel && (

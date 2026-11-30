@@ -204,7 +204,7 @@ export function LogGroup({
     ));
 
   return (
-    <div className="border border-white/5 rounded-lg overflow-hidden mb-2 bg-[#0a0a0a]">
+    <div className="border border-white/5 rounded-lg overflow-hidden mb-2 bg-vsc-bg">
       {/* Header */}
       <button
         type="button"

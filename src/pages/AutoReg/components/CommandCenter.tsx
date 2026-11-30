@@ -19,6 +19,7 @@ import { type LogVerbosity } from '../../../constants/logging';
 import { type SaveStatus } from '../../../stores/registration/types';
 import { CheckCircle2, ChevronDown, ChevronUp, Loader2, XCircle } from 'lucide-react';
 import { cn } from '../../../lib/utils';
+import { Badge } from '@/components/ui';
 import { t } from '@/lib/i18n';
 import {
   type IdentityConfig,
@@ -193,18 +194,13 @@ function CockpitSection({
         </span>
         <span className="flex items-center gap-1.5 min-w-0">
           {chip && (
-            <span
-              className={cn(
-                'px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider border truncate',
-                chipTone === 'accent' &&
-                  'bg-indigo-500/10 border-indigo-500/30 text-indigo-300',
-                chipTone === 'success' &&
-                  'bg-emerald-500/10 border-emerald-500/20 text-emerald-400',
-                chipTone === 'default' && 'bg-white/[0.03] border-white/10 text-slate-400'
-              )}
+            <Badge
+              size="sm"
+              variant={chipTone === 'accent' ? 'indigo' : chipTone === 'success' ? 'success' : 'slate'}
+              className="truncate text-[9px] font-bold uppercase tracking-wider"
             >
               {chip}
-            </span>
+            </Badge>
           )}
           {expanded ? (
             <ChevronUp className="w-3 h-3 text-slate-700 group-hover:text-slate-500 shrink-0" />
@@ -374,7 +370,7 @@ export const CommandCenter = ({
           providers={providers}
           disabled={disabled}
         />
-        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-10 flex justify-end px-4">
+        <div className="pointer-events-none absolute inset-x-0 bottom-1 z-raised flex justify-end px-4">
           {savePill}
         </div>
       </div>

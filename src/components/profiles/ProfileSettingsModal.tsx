@@ -8,6 +8,7 @@ import {
   FileUp } from
 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useProfileSettingsModal } from '@/hooks/useProfileSettingsModal';
 import {
   ProfileMainTab,
@@ -73,9 +74,9 @@ export function ProfileSettingsModal({
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <>
-      <div className="fixed inset-0 z-[70]">
+      <div className="fixed inset-0 z-modal">
         <div aria-label="Close profile settings backdrop" className="absolute inset-0 bg-black/70" onClick={requestClose} role="presentation" />
 
         <aside className="absolute right-0 top-0 h-full w-full max-w-[560px] border-l border-white/10 bg-vsc-panel-solid shadow-2xl flex flex-col">
@@ -172,6 +173,8 @@ export function ProfileSettingsModal({
       <ProfileImportModal isOpen={vm.importConfigOpen} isLoading={vm.importingBundle} sourcePath={vm.importSourcePath} targetMode={vm.importTargetMode} onTargetModeChange={vm.setImportTargetMode} targetAliasDraft={vm.importTargetAliasDraft} onTargetAliasDraftChange={vm.setImportTargetAliasDraft} targetAliasError={vm.importNewAliasError} overwrite={vm.importOverwrite} onOverwriteChange={vm.setImportOverwrite} onMakeAliasSafe={vm.handleMakeImportAliasSafe} onConfirm={vm.handleConfirmImportProfile} onCancel={vm.resetImportWorkflow} />
 
       <ProfileAddProxyModal isOpen={vm.addProxyModalOpen} isSaving={vm.addProxySaving} input={vm.addProxyInput} onInputChange={vm.setAddProxyInput} isParsing={vm.addProxyParsing} onParse={vm.handleParseAddProxyInput} draft={vm.addProxyDraft} onDraftChange={vm.setAddProxyDraft} isParsed={vm.addProxyParsed} isTesting={vm.addProxyTesting} onTest={vm.handleTestAddProxyDraft} testResult={vm.addProxyTestResult} requireTestBeforeSave={vm.requireProxyTestBeforeSave} onRequireTestBeforeSaveChange={vm.setRequireProxyTestBeforeSave} error={vm.addProxyError} onSave={vm.handleSaveAndUseAddProxy} onClose={() => vm.setAddProxyModalOpen(false)} />
-    </>);
+    </>,
+    document.body
+  );
 
 }

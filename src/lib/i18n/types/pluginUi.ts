@@ -9,6 +9,7 @@ export interface PluginUiTranslations {
     pluginNotInstalled: string;
     pluginNotInstalledDescription: string;
     noData: string;
+    truncatedRows: string;
     emptyHint: string;
     showSecret: string;
     hideSecret: string;

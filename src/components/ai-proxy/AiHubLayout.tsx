@@ -226,7 +226,7 @@ function RailItem({ tab, label, active, title, community, iconOnly, onClick }: R
       <span className="hidden truncate whitespace-nowrap md:inline">{label}</span>
       {community && (
         <>
-          <span className="pointer-events-none absolute -top-1 -right-1 z-10 hidden md:block">
+          <span className="pointer-events-none absolute -top-1 -right-1 z-raised hidden md:block">
             <Badge variant="warning" size="sm">
               {t('admin.plugins.servicePluginCommunity')}
             </Badge>

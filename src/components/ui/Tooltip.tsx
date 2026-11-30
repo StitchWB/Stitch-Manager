@@ -166,7 +166,7 @@ export function Tooltip({
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.15, delay }}
             className={cn(
-              'fixed z-[99999] px-2.5 py-1.5 text-xs font-medium text-slate-200 bg-vsc-sidebar border border-vsc-border-light rounded-md shadow-xl backdrop-blur-xl whitespace-nowrap pointer-events-none',
+              'fixed z-tooltip px-2.5 py-1.5 text-xs font-medium text-slate-200 bg-vsc-sidebar border border-vsc-border-light rounded-md shadow-xl backdrop-blur-xl whitespace-nowrap pointer-events-none',
               className
             )}
             style={{

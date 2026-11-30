@@ -56,7 +56,7 @@ export default function Setup() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden" style={{ background: '#0a0a0d' }}>
+    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden bg-vsc-bg">
       {/* Ambient gradient mesh — Deep Space atmosphere */}
       <div
         className="absolute inset-0 pointer-events-none"
@@ -96,7 +96,7 @@ export default function Setup() {
                 <div className="rounded-xl w-12 h-12 flex items-center justify-center bg-gradient-to-br from-indigo-500 to-indigo-700 shadow-xl shadow-indigo-900/40">
                   <Terminal className="w-6 h-6 text-white" />
                 </div>
-                <div className="absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-[#0a0a0d] flex items-center justify-center">
+                <div className="absolute -bottom-1.5 -right-1.5 w-5 h-5 rounded-full bg-emerald-500 border-2 border-vsc-bg flex items-center justify-center">
                   <ShieldCheck className="w-3 h-3 text-white" />
                 </div>
               </div>

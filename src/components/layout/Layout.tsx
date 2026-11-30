@@ -8,7 +8,7 @@ interface LayoutProps {
 
 export default function Layout({ children }: LayoutProps) {
   return (
-    <div className="h-screen overflow-hidden flex flex-col text-slate-200" style={{ background: '#0a0a0d' }}>
+    <div className="h-dvh overflow-hidden flex flex-col text-slate-200 bg-vsc-bg">
       <RolePreviewBanner />
       <div className="flex-1 flex min-h-0 overflow-hidden">
         <Sidebar />

@@ -42,7 +42,7 @@ export default function Login() {
       : null;
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden" style={{ background: '#0a0a0d' }}>
+    <div className="min-h-screen w-full flex items-center justify-center relative overflow-hidden bg-vsc-bg">
       {/* Ambient gradient mesh — Deep Space atmosphere */}
       <div
         className="absolute inset-0 pointer-events-none"

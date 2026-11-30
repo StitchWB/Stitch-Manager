@@ -9,10 +9,10 @@ interface StickyToolbarProps {
 
 export function StickyToolbar({ children, className, topClassName }: StickyToolbarProps) {
   return (
-    <div className={cn('sticky z-20', topClassName ?? 'top-0')}>
+    <div className={cn('sticky z-sticky', topClassName ?? 'top-0')}>
       <div
         className={cn(
-          'border-b border-white/[0.06] bg-[#0a0a0f] px-4 py-3',
+          'border-b border-white/[0.06] bg-vsc-bg px-4 py-3',
           className
         )}
       >

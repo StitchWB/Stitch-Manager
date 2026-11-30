@@ -61,7 +61,7 @@ export const ConsolePanel = ({
   const showEmptyState = logs.length === 0 && !isRunning;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 p-4" style={{ background: '#050508' }}>
+    <div className="flex-1 flex flex-col min-w-0 p-4 bg-vsc-bg">
       <div className="card h-full flex flex-col border border-white/5 overflow-hidden">
         <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-white/5">
           <div>

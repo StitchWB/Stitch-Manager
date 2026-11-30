@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import { RefreshCw, Globe, Square, Play, User, Check, X, Copy, Info, Trash2, Zap, ZapOff, KeyRound, Link, RotateCcw, Share2 } from 'lucide-react';
 import { ButtonBase } from '@/components/ui';
+import { PopoverPanel } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import type { Account } from '@/types/generated';
@@ -23,6 +24,8 @@ function isKiroProvider(account: Account): boolean {
 }
 
 interface AccountRowMenuProps {
+  /** Trigger element the menu is anchored to (portal-fixed positioning). */
+  anchorRef: RefObject<HTMLElement | null>;
   account: Account;
   isActive: boolean;
   isRefreshing: boolean;
@@ -53,6 +56,7 @@ interface AccountRowMenuProps {
 }
 
 export function AccountRowMenu({
+  anchorRef,
   account,
   isActive,
   isRefreshing,
@@ -87,10 +91,17 @@ export function AccountRowMenu({
   const [deleteArmed, setDeleteArmed] = useState(false);
   if (!isMenuOpen) return null;
 
+  // Portaled panel — the menu must escape the table's overflow container or
+  // it gets clipped by the scroll edges.
   return (
-    <div
-      className="absolute right-0 top-8 z-50 w-56 rounded-lg border border-white/10 bg-vsc-panel p-1 shadow-xl shadow-black/50"
-      data-row-actions-menu="true"
+    <PopoverPanel
+      open={isMenuOpen}
+      anchorRef={anchorRef}
+      onClose={onCloseMenu}
+      width={224}
+      align="end"
+      className="p-1"
+      panelProps={{ 'data-row-actions-menu': 'true' } as React.HTMLAttributes<HTMLDivElement>}
     >
       <ButtonBase
         type="button"
@@ -337,6 +348,6 @@ export function AccountRowMenu({
         <Trash2 size={12} />
         {deleteArmed ? t('scenarios.deleteArmedLabel') || 'Delete?' : t('accounts.deleteAccountTitle')}
       </ButtonBase>
-    </div>
+    </PopoverPanel>
   );
 }

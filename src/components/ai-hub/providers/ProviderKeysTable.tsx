@@ -235,7 +235,7 @@ export function ProviderKeysTable(props: ProviderKeysTableProps): JSX.Element {
           <div
             className={cn(
               ROW_GRID,
-              'sticky top-0 z-10 px-3 h-10 bg-vsc-panel-solid border-b border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.35)]'
+              'sticky top-0 z-raised px-3 h-10 bg-vsc-panel-solid border-b border-white/[0.12] shadow-[0_2px_8px_rgba(0,0,0,0.35)]'
             )}
           >
             <span />

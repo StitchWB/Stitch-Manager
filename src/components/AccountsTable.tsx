@@ -284,9 +284,9 @@ export default function AccountsTable({
             className="w-full table-fixed text-xs"
             aria-label={t('accounts.accountsTable')}
           >
-          <TableHeader className="sticky top-0 z-20 border-b border-white/[0.08] bg-vsc-terminal/95 backdrop-blur-sm">
+          <TableHeader className="sticky top-0 z-sticky border-b border-white/[0.08] bg-vsc-terminal/95 backdrop-blur-sm">
             <TableRow className="hover:bg-transparent h-[36px]">
-              <TableHead className="sticky left-0 z-30 w-[40px] min-w-[40px] max-w-[40px] px-2 py-1.5 text-xs text-slate-400 whitespace-nowrap bg-vsc-terminal/95">
+              <TableHead className="sticky left-0 z-sticky-corner w-[40px] min-w-[40px] max-w-[40px] px-2 py-1.5 text-xs text-slate-400 whitespace-nowrap bg-vsc-terminal/95">
                 <Checkbox
                   checked={allSelected}
                   onChange={() => {
@@ -297,10 +297,10 @@ export default function AccountsTable({
                   aria-label={t('accounts.selectAll')}
                 />
               </TableHead>
-              <TableHead className="sticky left-[40px] z-30 w-[80px] min-w-[80px] px-2 py-1.5 text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
+              <TableHead className="sticky left-[40px] z-sticky-corner w-[80px] min-w-[80px] px-2 py-1.5 text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
                 {t('accounts.provider')}
               </TableHead>
-              <TableHead className="sticky left-[120px] z-30 w-[160px] min-w-[160px] max-w-[180px] px-2 py-1.5 text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
+              <TableHead className="sticky left-[120px] z-sticky-corner w-[160px] min-w-[160px] max-w-[180px] px-2 py-1.5 text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
                 {t('accounts.account')}
               </TableHead>
               {!hideQuickActions && (
@@ -349,7 +349,7 @@ export default function AccountsTable({
                   {t('accounts.account_ref_cell.column_header')}
                 </TableHead>
               )}
-              <TableHead className="sticky right-0 z-30 w-[68px] min-w-[68px] max-w-[68px] px-1 py-1.5 text-right text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
+              <TableHead className="sticky right-0 z-sticky-corner w-[68px] min-w-[68px] max-w-[68px] px-1 py-1.5 text-right text-[10px] text-slate-400 whitespace-nowrap normal-case tracking-normal bg-vsc-terminal/95">
                 {t('common.actions')}
               </TableHead>
             </TableRow>

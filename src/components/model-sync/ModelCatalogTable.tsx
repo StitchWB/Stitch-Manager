@@ -162,13 +162,13 @@ export function ModelCatalogTable({
           <Table containerClassName="max-h-[420px]" data-testid="model-sync-catalog-table">
             <TableHeader>
               <TableRow>
-                <TableHead className="sticky top-0 z-10 w-12 bg-vsc-panel-solid">{t('modelSync.catalog.columns.selected')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid">{t('modelSync.catalog.columns.model')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid">{t('modelSync.catalog.columns.id')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid text-right">{t('modelSync.catalog.columns.context')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid text-right">{t('modelSync.catalog.columns.output')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid">{t('modelSync.catalog.columns.modalities')}</TableHead>
-                <TableHead className="sticky top-0 z-10 bg-vsc-panel-solid">{t('modelSync.catalog.columns.tools')}</TableHead>
+                <TableHead className="sticky top-0 z-raised w-12 bg-vsc-panel-solid">{t('modelSync.catalog.columns.selected')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid">{t('modelSync.catalog.columns.model')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid">{t('modelSync.catalog.columns.id')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid text-right">{t('modelSync.catalog.columns.context')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid text-right">{t('modelSync.catalog.columns.output')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid">{t('modelSync.catalog.columns.modalities')}</TableHead>
+                <TableHead className="sticky top-0 z-raised bg-vsc-panel-solid">{t('modelSync.catalog.columns.tools')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

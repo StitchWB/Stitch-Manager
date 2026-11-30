@@ -313,7 +313,7 @@ export default function PatcherV2() {
 
           {/* IDE Tabs and Content */}
           {detectedIDEs.length > 0 && (
-            <div className="grid grid-cols-1 xl:grid-cols-[1fr_400px] gap-6">
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-6">
               <section className="glass-card overflow-hidden relative">
                 {/* Loading Overlay for Rescan */}
                   {scanning && (

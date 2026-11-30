@@ -165,7 +165,7 @@ export function AccountsToolbar({
     >
       <div className="flex flex-col gap-4 w-full">
         {/* Row 1: Navigation (Tabs left) + View Switcher (right-center) + Actions (far right) */}
-        <div className="flex items-center justify-between gap-4 w-full">
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 w-full">
           {/* Left: Tabs only */}
           <ToolbarRow className="gap-3 items-center">
             <AccountsEntityTabs
@@ -177,7 +177,7 @@ export function AccountsToolbar({
           </ToolbarRow>
 
           {/* Right: View Switcher + Utility Actions + Primary Button */}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             {showAccountsModes && (
               <ViewModeSwitch
                 value={resolvedViewMode}

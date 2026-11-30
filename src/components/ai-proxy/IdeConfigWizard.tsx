@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Check, AlertCircle, Copy, RefreshCw } from 'lucide-react';
 
 import {
@@ -401,8 +402,8 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
   const installedIdes = ides.filter(ide => ide.installed);
   const canProceed = selectedIdes.size > 0;
 
-  return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+  return createPortal(
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-modal">
         <div className="bg-vsc-panel-solid border border-vsc-border rounded-lg w-full max-w-2xl max-h-[80vh] flex flex-col shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-vsc-border">
@@ -790,6 +791,7 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

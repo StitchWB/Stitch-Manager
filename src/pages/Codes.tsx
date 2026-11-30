@@ -326,7 +326,7 @@ export default function Codes() {
             </ButtonBase>
             {showIssueForm && (
               <form onSubmit={onIssue} className="p-5 flex flex-col gap-4" noValidate>
-                <div className="grid grid-cols-1 md:grid-cols-[120px_180px_1fr_auto] gap-3 items-end">
+                <div className="grid grid-cols-1 md:grid-cols-[120px_180px_minmax(0,1fr)_auto] gap-3 items-end">
                   <Input
                     label={t('codes.issue.count')}
                     type="number"

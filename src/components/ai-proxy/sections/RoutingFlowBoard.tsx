@@ -64,7 +64,7 @@ function FlowConnector({
               backgroundSize: active ? '200% 100%' : '100% 100%',
             }}
           />
-          <div className={cn('relative z-10 h-1.5 w-1.5 rounded-full', dotClass)} />
+          <div className={cn('relative z-raised h-1.5 w-1.5 rounded-full', dotClass)} />
         </div>
       </div>
 
@@ -78,7 +78,7 @@ function FlowConnector({
               backgroundSize: active ? '100% 200%' : '100% 100%',
             }}
           />
-          <div className={cn('relative z-10 h-1.5 w-1.5 rounded-full', dotClass)} />
+          <div className={cn('relative z-raised h-1.5 w-1.5 rounded-full', dotClass)} />
         </div>
       </div>
     </>
@@ -300,7 +300,7 @@ export function RoutingFlowBoard({
       <div className="grid gap-1.5 p-2.5 min-[700px]:grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)_20px_minmax(0,1fr)_20px_minmax(0,1fr)] min-[700px]:gap-0">
         {/* ── Stage 01: Sources ── */}
         <StageCard number="01" color="sky">
-          <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+          <div className="relative z-raised flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-300 ring-1 ring-inset ring-sky-400/15">
               <Server size={15} />
             </span>
@@ -315,7 +315,7 @@ export function RoutingFlowBoard({
             </div>
           </div>
 
-          <div className="relative z-10 flex min-h-6 items-center gap-1.5">
+          <div className="relative z-raised flex min-h-6 items-center gap-1.5">
             {visibleSources.length > 0 ? (
               <>
                 <div className="flex -space-x-1">
@@ -338,7 +338,7 @@ export function RoutingFlowBoard({
             )}
           </div>
 
-          <Button variant="secondary" size="xs" onClick={onOpenProviders} className="relative z-10 self-start">
+          <Button variant="secondary" size="xs" onClick={onOpenProviders} className="relative z-raised self-start">
             {copy.manage}
           </Button>
         </StageCard>
@@ -347,7 +347,7 @@ export function RoutingFlowBoard({
 
         {/* ── Stage 02: Rules ── */}
         <StageCard number="02" color="violet">
-          <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+          <div className="relative z-raised flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-violet-500/10 text-violet-300 ring-1 ring-inset ring-violet-400/15">
               <Route size={15} />
             </span>
@@ -360,7 +360,7 @@ export function RoutingFlowBoard({
             </div>
           </div>
 
-          <div className="relative z-10 flex min-h-6 items-center gap-1.5 text-[10px] text-slate-500">
+          <div className="relative z-raised flex min-h-6 items-center gap-1.5 text-[10px] text-slate-500">
             <Network size={12} className="shrink-0 text-violet-300/70" />
             <span className="truncate">
               {mappings.length > 0
@@ -371,7 +371,7 @@ export function RoutingFlowBoard({
             </span>
           </div>
 
-          <div className="relative z-10 flex flex-wrap gap-1.5">
+          <div className="relative z-raised flex flex-wrap gap-1.5">
             <Button variant="secondary" size="xs" onClick={onOpenMappings}>
               {copy.configureMappings}
             </Button>
@@ -385,7 +385,7 @@ export function RoutingFlowBoard({
 
         {/* ── Stage 03: Proxy ── */}
         <StageCard number="03" color="emerald" active={running}>
-          <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+          <div className="relative z-raised flex min-w-0 items-center gap-2.5">
             <span
               className={cn(
                 'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset transition-colors duration-300',
@@ -416,13 +416,13 @@ export function RoutingFlowBoard({
           </div>
 
           <div
-            className="relative z-10 min-h-6 truncate rounded-md border border-white/[0.06] bg-vsc-bg/50 px-2 py-1 font-mono text-[10px] text-slate-300"
+            className="relative z-raised min-h-6 truncate rounded-md border border-white/[0.06] bg-vsc-bg/50 px-2 py-1 font-mono text-[10px] text-slate-300"
             title={baseUrl}
           >
             {baseUrl}
           </div>
 
-          <div className="relative z-10 flex flex-wrap gap-1.5">
+          <div className="relative z-raised flex flex-wrap gap-1.5">
             <Button variant="secondary" size="xs" onClick={onOpenProxy}>
               {copy.configureProxy}
             </Button>
@@ -441,7 +441,7 @@ export function RoutingFlowBoard({
 
         {/* ── Stage 04: Security ── */}
         <StageCard number="04" color="rose" active={running && holoneEnabled}>
-          <div className="relative z-10 flex min-w-0 items-center gap-2.5">
+          <div className="relative z-raised flex min-w-0 items-center gap-2.5">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-300 ring-1 ring-inset ring-rose-400/15">
               <Shield size={15} />
             </span>
@@ -459,14 +459,14 @@ export function RoutingFlowBoard({
             </div>
           </div>
 
-          <div className="relative z-10 min-h-6 flex items-center gap-1.5 text-[10px] text-slate-500">
+          <div className="relative z-raised min-h-6 flex items-center gap-1.5 text-[10px] text-slate-500">
             <Shield size={12} className="shrink-0 text-rose-300/70" />
             <span className="truncate">
               {holoneEnabled ? `${holoneFindingsCount} ${copy.securityFindings}` : copy.securityInactive}
             </span>
           </div>
 
-          <Button variant="secondary" size="xs" onClick={onOpenHolone} className="relative z-10 self-start">
+          <Button variant="secondary" size="xs" onClick={onOpenHolone} className="relative z-raised self-start">
             {copy.securitySettings}
           </Button>
         </StageCard>

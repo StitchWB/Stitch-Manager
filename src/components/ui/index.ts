@@ -87,6 +87,9 @@ export { LoadingOverlay } from './LoadingOverlay';
 export { Tooltip } from './Tooltip';
 export type { TooltipProps } from './Tooltip';
 
+export { PopoverPanel, usePopoverPosition, usePopoverDismiss } from './popover';
+export type { PopoverPanelProps, UsePopoverPositionOptions, PopoverPosition } from './popover';
+
 export { Tooltip as UITooltip } from './Tooltip';
 export type { TooltipProps as UITooltipProps } from './Tooltip';
 

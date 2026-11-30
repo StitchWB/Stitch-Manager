@@ -793,7 +793,7 @@ export function ProviderModelsPanel(props: ProviderModelsPanelProps): JSX.Elemen
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-white/[0.06]">
           <Table>
-            <TableHeader className="sticky top-0 z-10 bg-vsc-panel-solid">
+            <TableHeader className="sticky top-0 z-raised bg-vsc-panel-solid">
               <TableRow className="hover:bg-transparent">
                 <TableHead className="w-10">
                   <Checkbox

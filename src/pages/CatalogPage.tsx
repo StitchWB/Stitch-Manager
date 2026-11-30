@@ -369,7 +369,7 @@ export default function CatalogPage({ authenticated = false }: CatalogPageProps)
       />
 
       <div className="relative">
-        <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
+        <header className="sticky top-0 z-header border-b border-white/[0.06] bg-black/40 backdrop-blur-xl">
           <div className="mx-auto w-full max-w-7xl 2xl:max-w-[90rem] px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
             <Link to="/" className="flex items-center gap-3 min-w-0">
               <img

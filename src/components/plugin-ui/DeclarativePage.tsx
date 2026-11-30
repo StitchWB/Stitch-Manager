@@ -228,6 +228,36 @@ const MIN_JOB_POLL_MS = 250;
 const DEFAULT_JOB_POLL_MS = 1000;
 const JOB_CANCELLED_NOTE = 'Cancelled';
 
+/**
+ * Runtime caps for plugin-declared UI. The manifest schema is unbounded, so a
+ * hostile or buggy plugin could otherwise render tens of thousands of rows,
+ * megabyte-long cells, or deeply nested sections and freeze the page. Caps
+ * degrade gracefully — content is truncated, never fatal.
+ */
+const MAX_TABLE_ROWS = 500;
+const MAX_CARD_ROWS = 200;
+const MAX_NODES_PER_LIST = 300;
+const MAX_SECTION_DEPTH = 8;
+const MAX_CELL_CHARS = 2000;
+const MAX_MARKDOWN_CHARS = 100_000;
+const MAX_CARD_BODY_CHARS = 4000;
+
+function capText(value: string, max: number): string {
+  return value.length > max ? `${value.slice(0, max)}…` : value;
+}
+
+/** Image URLs come from plugin command output — only render fetchable,
+ * non-scripting schemes (blocks javascript:/file:/plugin-internal URIs). */
+function isSafeImageSrc(src: string): boolean {
+  const s = src.trim().toLowerCase();
+  return (
+    s.startsWith('https://') ||
+    s.startsWith('http://') ||
+    s.startsWith('data:image/') ||
+    s.startsWith('blob:')
+  );
+}
+
 // RPC result envelope keys — stripped only when the payload matches the envelope shape.
 const SUCCESS_ENVELOPE_KEYS = new Set(['success', 'error']);
 const DEFERRED_ENVELOPE_KEYS = new Set(['accepted', 'actionId', 'reason']);
@@ -625,6 +655,7 @@ function renderNode(
   index: number,
   fields: FieldBinding,
   refresh: RefreshBinding,
+  depth: number,
 ) {
   switch (node.kind) {
     case 'heading': {
@@ -639,6 +670,7 @@ function renderNode(
       );
     }
     case 'section':
+      if (depth >= MAX_SECTION_DEPTH) return null;
       if (node.collapsible) {
         return (
           <details
@@ -653,7 +685,7 @@ function renderNode(
               {node.title && resolveLabel(pluginId, node.title)}
             </summary>
             <div className="space-y-4 border-t border-white/[0.06] px-5 py-4">
-              {renderNodeList(pluginId, node.nodes ?? [], fields, refresh)}
+              {renderNodeList(pluginId, node.nodes ?? [], fields, refresh, depth + 1)}
             </div>
           </details>
         );
@@ -672,7 +704,7 @@ function renderNode(
             </div>
           )}
           <div className={node.title ? 'space-y-4 px-5 pb-5 pt-4' : 'space-y-4 p-5'}>
-            {renderNodeList(pluginId, node.nodes ?? [], fields, refresh)}
+            {renderNodeList(pluginId, node.nodes ?? [], fields, refresh, depth + 1)}
           </div>
         </div>
       );
@@ -837,6 +869,7 @@ function renderNodeList(
   nodes: UiNode[],
   fields: FieldBinding,
   refresh: RefreshBinding,
+  depth = 0,
 ): ReactNode[] {
   const out: ReactNode[] = [];
   let run: number[] = [];
@@ -845,7 +878,7 @@ function renderNodeList(
     if (run.length === 0) return;
     out.push(
       <div key={`buttons-${run[0]}`} className="flex flex-wrap items-center gap-3">
-        {run.map(i => renderNode(pluginId, nodes[i], i, fields, refresh))}
+        {run.map(i => renderNode(pluginId, nodes[i], i, fields, refresh, depth))}
       </div>,
     );
     run = [];
@@ -859,14 +892,16 @@ function renderNodeList(
       >
         {toggleRun.map(i => (
           <div key={i} className="px-4 py-3">
-            {renderNode(pluginId, nodes[i], i, fields, refresh)}
+            {renderNode(pluginId, nodes[i], i, fields, refresh, depth)}
           </div>
         ))}
       </div>,
     );
     toggleRun = [];
   };
-  nodes.forEach((node, i) => {
+  // Slice before iterating: a manifest with thousands of nodes would build a
+  // huge React tree (and hurt even before that — the forEach itself is linear).
+  nodes.slice(0, MAX_NODES_PER_LIST).forEach((node, i) => {
     if (node.kind === 'button') {
       flushToggleRun();
       run.push(i);
@@ -879,7 +914,7 @@ function renderNodeList(
     }
     flushRun();
     flushToggleRun();
-    out.push(renderNode(pluginId, node, i, fields, refresh));
+    out.push(renderNode(pluginId, node, i, fields, refresh, depth));
   });
   flushRun();
   flushToggleRun();
@@ -1030,6 +1065,8 @@ function TableNode({
     );
   }
 
+  const visibleRows = rows.slice(0, MAX_TABLE_ROWS);
+
   return (
     <div className="space-y-2">
       {refreshing && <NodeRefreshing />}
@@ -1049,7 +1086,7 @@ function TableNode({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row, i) => {
+            {visibleRows.map((row, i) => {
               const key = stableRowKey(row, i);
               return (
                 <TableRow
@@ -1057,8 +1094,8 @@ function TableNode({
                   className="border-b border-white/[0.04] transition-colors last:border-b-0 hover:bg-white/[0.02]"
                 >
                   {node.columns.map(col => (
-                    <TableCell key={col.key} className="px-4 py-3 text-[13px] text-slate-300">
-                      {String(row[col.key] ?? '')}
+                    <TableCell key={col.key} className="px-4 py-3 text-[13px] text-slate-300 break-words">
+                      {capText(String(row[col.key] ?? ''), MAX_CELL_CHARS)}
                     </TableCell>
                   ))}
                   {rowActions.length > 0 && (
@@ -1083,6 +1120,11 @@ function TableNode({
             })}
           </TableBody>
         </Table>
+        {rows.length > visibleRows.length && (
+          <div className="border-t border-white/[0.06] px-4 py-2 text-[11px] text-slate-500">
+            {t('pluginUi.truncatedRows', { shown: visibleRows.length, total: rows.length })}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1316,11 +1358,12 @@ function CardGridNode({
     <div className="space-y-2">
       {refreshing && <NodeRefreshing />}
       <div className="grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] items-stretch gap-4">
-        {rows.map((row, i) => {
+        {rows.slice(0, MAX_CARD_ROWS).map((row, i) => {
           const key = stableRowKey(row, i);
           const title = resolveCardField(row, card.title);
           const subtitle = resolveCardField(row, card.subtitle);
-          const body = resolveCardField(row, card.body);
+          const bodyRaw = resolveCardField(row, card.body);
+          const body = bodyRaw ? capText(bodyRaw, MAX_CARD_BODY_CHARS) : bodyRaw;
           const imageSrc = resolveCardField(row, card.image);
           const tone = resolveCardField(row, card.tone);
           const toneStyle = TONE_STYLES[tone];
@@ -1331,7 +1374,7 @@ function CardGridNode({
               key={key}
               className={cn('flex h-full flex-col overflow-hidden', toneStyle?.border)}
             >
-              {imageSrc && (
+              {imageSrc && isSafeImageSrc(imageSrc) && (
                 <img
                   src={imageSrc}
                   alt={title}
@@ -1484,7 +1527,7 @@ function MarkdownNode({
     <div className="space-y-2">
       {refreshing && <NodeRefreshing />}
       <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-5">
-        {renderMarkdown(text)}
+        {renderMarkdown(capText(text, MAX_MARKDOWN_CHARS))}
       </div>
     </div>
   );
@@ -1830,7 +1873,7 @@ export function PluginPageHost() {
     // remounts the tree after enable/restart.
     return (
       <div className="h-full overflow-y-auto">
-        <div className="sticky top-0 z-10">
+        <div className="sticky top-0 z-raised">
           <PluginRuntimeStrip
             plugin={plugin}
             onChanged={() => setGeneration(g => g + 1)}

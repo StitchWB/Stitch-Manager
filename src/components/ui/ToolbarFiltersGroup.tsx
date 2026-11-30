@@ -15,7 +15,7 @@ export function ToolbarFiltersGroup({
   return (
     <div
       className={cn(
-        'relative z-20 flex items-center gap-0.5',
+        'relative z-sticky flex items-center gap-0.5',
         mobileScrollable
           ? 'flex-nowrap overflow-x-auto no-scrollbar'
           : 'flex-nowrap',

@@ -61,9 +61,10 @@ interface NavItemProps {
 }
 
 function NavItem({ to, icon, label, collapsed }: NavItemProps) {
-  return (
+  const link = (
     <NavLink
       to={to}
+      aria-label={collapsed ? label : undefined}
       className={({ isActive }) =>
         cn(
           'flex items-center transition-all duration-200 rounded-xl group relative',
@@ -80,12 +81,19 @@ function NavItem({ to, icon, label, collapsed }: NavItemProps) {
           {label}
         </span>
       }
-      {collapsed &&
-        <div className="absolute left-full ml-4 px-2 py-1 bg-vsc-sidebar text-white text-xs rounded-md opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity z-50 whitespace-nowrap shadow-xl border border-white/10">
-          {label}
-        </div>
-      }
     </NavLink>);
+
+  // Collapsed labels use the portaled Tooltip: an absolute tooltip inside the
+  // scrollable nav is clipped by its overflow. `block` keeps the NavLink a
+  // full-width item.
+  if (collapsed) {
+    return (
+      <Tooltip content={label} side="right" wrapperClassName="block">
+        {link}
+      </Tooltip>
+    );
+  }
+  return link;
 }
 
 interface SidebarItemConfig {
@@ -204,7 +212,7 @@ export default function Sidebar() {
   return (
     <aside
       className={cn(
-        'flex flex-col shrink-0 transition-all duration-300 ease-in-out border-r border-white/10 relative z-40 bg-vsc-sidebar-solid/80 backdrop-blur-3xl group',
+        'flex flex-col shrink-0 transition-all duration-300 ease-in-out border-r border-white/10 relative z-sidebar bg-vsc-sidebar-solid/80 backdrop-blur-3xl group',
         sidebarCollapsed ? 'w-16' : 'w-52'
       )}>
 
@@ -213,7 +221,7 @@ export default function Sidebar() {
         onClick={toggleSidebar}
         aria-label={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
         title={sidebarCollapsed ? t('sidebar.expand') : t('sidebar.collapse')}
-        className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-5 h-8 rounded-full bg-vsc-sidebar text-slate-400 flex items-center justify-center shadow-lg hover:text-white hover:bg-vsc-panel transition-colors z-50 border border-white/20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
+        className="absolute right-0 top-1/2 -translate-y-1/2 translate-x-1/2 w-5 h-8 rounded-full bg-vsc-sidebar text-slate-400 flex items-center justify-center shadow-lg hover:text-white hover:bg-vsc-panel transition-colors z-raised border border-white/20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity">
 
         {sidebarCollapsed ? <ChevronRight size={12} /> : <ChevronLeft size={12} />}
       </ButtonBase>

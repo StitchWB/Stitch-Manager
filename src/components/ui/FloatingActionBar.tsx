@@ -62,13 +62,12 @@ export function FloatingActionBar({
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 400, damping: 30 }}
         className={cn(
-          'fixed bottom-0 left-0 right-0 z-50',
+          'w-full',
           'h-14 flex items-center justify-between px-6',
-          'border-t border-white/10',
+          'border-t border-white/10 bg-vsc-sidebar-solid',
           'shadow-action-bar',
           className
         )}
-        style={{ background: '#18181b' }}
       >
           {/* Left: Selection count or progress */}
           <div className="text-sm text-white font-medium">

@@ -1,11 +1,9 @@
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
@@ -14,6 +12,11 @@ import { cn } from '../../lib/utils';
 import { Button } from './Button';
 import { Checkbox } from './Checkbox';
 import type { FilterOption } from './FilterDropdown';
+import {
+  POPOVER_SURFACE_CLASS,
+  usePopoverDismiss,
+  usePopoverPosition,
+} from './popover';
 
 export interface MultiFilterDropdownProps<T = string> {
   values: T[];
@@ -56,8 +59,6 @@ export function MultiFilterDropdown<T = string>({
   const [focusedIndex, setFocusedIndex] = useState(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const [menuStyle, setMenuStyle] = useState<CSSProperties | null>(null);
-  const [menuPlacement, setMenuPlacement] = useState<'top' | 'bottom'>('bottom');
 
   const isImplicitAll = emptyMeansAll && values.length === 0 && options.length > 0;
   const isActive =
@@ -67,13 +68,16 @@ export function MultiFilterDropdown<T = string>({
 
   const closeMenu = useCallback(() => {
     setIsOpen(false);
-    setMenuStyle(null);
   }, []);
 
-  const portalRoot = useMemo(() => {
-    if (typeof document === 'undefined') return null;
-    return document.body;
-  }, []);
+  const popover = usePopoverPosition({
+    open: isOpen,
+    anchorRef: dropdownRef,
+    width: 'anchor-min',
+    maxHeight: 320,
+    margin: 8,
+  });
+  usePopoverDismiss(isOpen, [dropdownRef, menuRef], closeMenu);
 
   const selectedLabel = useMemo(() => {
     if (renderValue) return renderValue(values);
@@ -103,18 +107,7 @@ export function MultiFilterDropdown<T = string>({
     [isImplicitAll, isSelected, onChange, options, values]
   );
 
-  // Close on click outside
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      const insideTrigger = dropdownRef.current?.contains(target) ?? false;
-      const insideMenu = menuRef.current?.contains(target) ?? false;
-      if (!insideTrigger && !insideMenu) closeMenu();
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, closeMenu]);
+  // Close on click outside — handled by usePopoverDismiss.
 
   // Keyboard navigation
   useEffect(() => {
@@ -152,61 +145,8 @@ export function MultiFilterDropdown<T = string>({
     queueMicrotask(() => setFocusedIndex(0));
   }, [isOpen]);
 
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const updatePosition = () => {
-      const trigger = dropdownRef.current;
-      if (!trigger) return;
-
-      const rect = trigger.getBoundingClientRect();
-      const margin = 8;
-      const viewportHeight = window.innerHeight;
-      const viewportWidth = window.innerWidth;
-
-      const maxMenuHeight = 320;
-      const availableBelow = Math.max(0, viewportHeight - rect.bottom - margin);
-      const availableAbove = Math.max(0, rect.top - margin);
-
-      const shouldOpenUp = availableBelow < 200 && availableAbove > availableBelow;
-      const placement: 'top' | 'bottom' = shouldOpenUp ? 'top' : 'bottom';
-
-      const maxHeight = Math.min(
-        maxMenuHeight,
-        placement === 'bottom' ? availableBelow : availableAbove
-      );
-
-      const minWidth = rect.width;
-      const maxWidth = viewportWidth - margin * 2;
-
-      const left = Math.min(Math.max(rect.left, margin), viewportWidth - margin);
-      const top =
-        placement === 'bottom'
-          ? rect.bottom + margin
-          : Math.max(margin, rect.top - margin - maxHeight);
-
-      setMenuPlacement(placement);
-      setMenuStyle({
-        position: 'fixed',
-        left,
-        top,
-        minWidth,
-        maxWidth,
-        maxHeight,
-      });
-    };
-
-    updatePosition();
-    const onScrollOrResize = () => updatePosition();
-    window.addEventListener('resize', onScrollOrResize);
-    window.addEventListener('scroll', onScrollOrResize, true);
-    return () => {
-      window.removeEventListener('resize', onScrollOrResize);
-      window.removeEventListener('scroll', onScrollOrResize, true);
-    };
-  }, [isOpen]);
-
   return (
-    <div ref={dropdownRef} className={cn('relative', isOpen && 'z-[70]', className)}>
+    <div ref={dropdownRef} className={cn('relative', className)}>
       <button
         type="button"
         onClick={() => {
@@ -228,19 +168,20 @@ export function MultiFilterDropdown<T = string>({
         <ChevronDown className={cn('w-3 h-3 transition-transform', isOpen && 'rotate-180')} />
       </button>
 
-      {isOpen && portalRoot && menuStyle
+      {isOpen && popover
         ? createPortal(
             <div
               ref={menuRef}
-              style={menuStyle}
+              style={popover.style}
               className={cn(
-                'z-[9999] overflow-hidden rounded-xl border border-white/10 bg-vsc-sidebar shadow-2xl shadow-black/70 ring-1 ring-black/40 animate-fade-in',
-                menuPlacement === 'top' ? 'origin-bottom' : 'origin-top',
+                POPOVER_SURFACE_CLASS,
+                'overflow-y-auto animate-fade-in',
+                popover.placement === 'top' ? 'origin-bottom' : 'origin-top',
                 menuClassName
               )}
               role="listbox"
             >
-              <div className="max-h-[320px] overflow-y-auto p-1">
+              <div className="p-1">
                 {options.map((option, index) => {
                   const checked = isSelected(option.value);
                   return (
@@ -291,7 +232,7 @@ export function MultiFilterDropdown<T = string>({
                 </div>
               ) : null}
             </div>,
-            portalRoot
+            document.body
           )
         : null}
     </div>

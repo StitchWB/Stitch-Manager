@@ -41,7 +41,7 @@ export function ProcessTimeline({ currentStep, className }: ProcessTimelineProps
           className="absolute left-4 top-[14px] h-[3px] rounded-full transition-all duration-700 ease-out"
           style={{ 
             width: `calc(${(currentIndex / (STEPS.length - 1)) * 100}% - 32px + ${currentIndex * 8}px)`,
-            background: '#10b981',
+            background: 'rgb(16, 185, 129)',
             boxShadow: '0 0 12px rgba(16, 185, 129, 0.6), 0 0 4px rgba(16, 185, 129, 0.8)'
           }}
         />
@@ -52,7 +52,7 @@ export function ProcessTimeline({ currentStep, className }: ProcessTimelineProps
           const isPending = index > currentIndex && !isDone;
 
           return (
-            <div key={step.id} className="relative flex flex-col items-center z-10">
+            <div key={step.id} className="relative flex flex-col items-center z-raised">
               {/* Step circle */}
               <div
                 className={cn(
