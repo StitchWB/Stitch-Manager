@@ -20,6 +20,7 @@ import {
 import type { KiroPatchConfig } from '../../types/kiro-patch';
 import { applyPreset } from '../../types/kiro-patch';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
   Button,
   Input,
@@ -29,6 +30,9 @@ import {
 } from '@/components/ui';
 
 export default function KiroConfigPanel() {
+  // start/stop_kiro_proxy are admin_only — disable the proxy toggle for
+  // non-admin sessions instead of serving guaranteed 403s.
+  const isAdmin = useEffectiveAdmin();
   const [config, setConfig] = useState<KiroPatchConfig | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -141,7 +145,9 @@ export default function KiroConfigPanel() {
             <Toggle
               label=""
               checked={config.proxyEnabled ?? false}
+              disabled={!isAdmin}
               onChange={async enabled => {
+                if (!isAdmin) return;
                 setConfig(prev => prev ? { ...prev, proxyEnabled: enabled } : null);
 
                 try {

@@ -7,11 +7,15 @@ import { API_BASE_URL } from '@/lib/backend/core/invoke';
 import { isDesktopApp } from '@/lib/backend/core/url';
 import { getAvailableModelsSafe, getLocalChatToken } from '@/lib/backend/modules/aiProxy';
 import { useAppStore } from '@/stores/app';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '@/lib/i18n';
 
 export function VellyConnectionCard() {
   // Subscribing to language keeps t() output in sync on locale switch.
   useAppStore(state => state.language);
+  // get_local_chat_token is admin_only — hide the key-copy button for
+  // non-admin sessions instead of serving a guaranteed 403.
+  const isAdmin = useEffectiveAdmin();
   const [count, setCount] = useState(0);
   const [copying, setCopying] = useState(false);
   const desktop = isDesktopApp();
@@ -80,9 +84,11 @@ export function VellyConnectionCard() {
         <Button size="sm" variant="secondary" disabled={copying} onClick={() => { void copy(false); }}>
           {t('velly.copyGatewayUrl')}
         </Button>
-        <Button size="sm" variant="secondary" disabled={copying} onClick={() => { void copy(true); }}>
-          {t('velly.copyGatewayKey')}
-        </Button>
+        {isAdmin && (
+          <Button size="sm" variant="secondary" disabled={copying} onClick={() => { void copy(true); }}>
+            {t('velly.copyGatewayKey')}
+          </Button>
+        )}
         <Link to="/ai/routing?tab=models" className="text-xs text-indigo-300">
           {t('velly.modelsAndRoutes')}
         </Link>

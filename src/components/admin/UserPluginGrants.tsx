@@ -19,6 +19,8 @@ import {
   pluginGrantsUserSet,
   pluginGrantsUserDelete,
   type PluginSummary,
+// permission-gate: admin_only commands — this panel only renders inside
+// PluginAccessPanel (hasPermission-gated) and /users (AdminRoute).
 } from '@/lib/backend/modules/pluginGrants';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
 import { Badge } from '@/components/ui/Badge';

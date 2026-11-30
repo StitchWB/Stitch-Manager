@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { getSettings } from '@/lib/backend';
+import { getSettings } from '@/lib/backend'; // permission-gate: requires section.settings — only mounted under /settings (<SectionRoute section="section.settings">)
 import { normalizeSpreadsheetId } from '@/lib/backend/modules/googleSheets';
 import { t } from '@/lib/i18n';
 import type { SettingsData } from '@/types/generated';

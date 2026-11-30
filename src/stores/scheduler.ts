@@ -6,7 +6,17 @@ import { t } from '../lib/i18n';
 import type { ScheduledTask, TaskType, Schedule, TaskExecution } from '../types/generated';
 import type { SchedulerTemplate } from '../lib/backend/modules/scheduler';
 import { createLogger } from '../lib/observability/logger';
+import { useAuthStore, effectiveRole } from './auth';
 const log = createLogger('Scheduler');
+
+/**
+ * Scheduler mutating commands + start/stop are admin_only backend-side.
+ * Fails open on desktop (auth disabled).
+ */
+function isAdminSession(): boolean {
+  const { enabled, user } = useAuthStore.getState();
+  return !enabled || effectiveRole(user) === 'admin';
+}
 
 interface SchedulerState {
   tasks: ScheduledTask[];
@@ -92,6 +102,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   createTask: async (name, taskType, schedule, config) => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('create_scheduled_task', { name, taskType, schedule, config });
       toast.success(t('scheduler.toasts.taskCreated'));
@@ -104,6 +115,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   createTaskFromTemplate: async (templateId, nameOverride) => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('create_scheduled_task_from_template', {
         templateId,
@@ -119,6 +131,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   updateTask: async task => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('update_scheduled_task', { task });
       toast.success(t('scheduler.toasts.taskUpdated'));
@@ -131,6 +144,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   deleteTask: async taskId => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('delete_scheduled_task', { taskId });
       toast.success(t('scheduler.toasts.taskDeleted'));
@@ -142,6 +156,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   toggleTask: async (taskId, enabled) => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('toggle_scheduled_task', { taskId, enabled });
       toast.success(enabled ? t('scheduler.toasts.taskEnabled') : t('scheduler.toasts.taskDisabled'));
@@ -153,6 +168,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   executeNow: async taskId => {
+    if (!isAdminSession()) return; // admin_only
     try {
       const result = await safeInvoke<string>('execute_task_now', { taskId });
       toast.success(t('scheduler.toasts.taskExecuted'));
@@ -175,6 +191,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   startScheduler: async () => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('start_scheduler');
       set({ isRunning: true, statusError: null });
@@ -186,6 +203,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   stopScheduler: async () => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('stop_scheduler');
       set({ isRunning: false, statusError: null });
@@ -207,6 +225,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   createTemplate: async params => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('create_scheduler_template', {
         name: params.name,
@@ -225,6 +244,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   updateTemplate: async template => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('update_scheduler_template', { template });
       toast.success(t('scheduler.toasts.templateUpdated'));
@@ -237,6 +257,7 @@ export const useSchedulerStore = create<SchedulerState>((set, get) => ({
   },
 
   deleteTemplate: async templateId => {
+    if (!isAdminSession()) return; // admin_only
     try {
       await safeInvoke('delete_scheduler_template', { templateId });
       toast.success(t('scheduler.toasts.templateDeleted'));

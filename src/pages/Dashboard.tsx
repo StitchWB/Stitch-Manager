@@ -15,6 +15,7 @@ import { useUIPreferencesStore } from '../stores/uiPreferences';
 import { useMarketplaceStore } from '../stores/marketplace';
 import { useMailStore } from '../stores/mail';
 import { useTotpStore } from '../stores/totp';
+import { useAuthStore } from '../stores/auth';
 import { useCommunityStore } from '../stores/radar';
 import { useFriendsStore } from '../stores/friends';
 import {
@@ -316,6 +317,9 @@ export default function Dashboard() {
       useSettingsStore.setState({
         settings: { ...(prev ?? {}), fleetTargets: nextTargets } as SettingsData,
       });
+      // update_settings requires section.settings — skip the persist (and
+      // the guaranteed 403 + rollback toast) without the key.
+      if (!useAuthStore.getState().hasPermission('section.settings')) return;
       try {
         await updateSettings({ fleetTargets: nextTargets });
       } catch {

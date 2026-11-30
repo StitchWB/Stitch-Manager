@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { safeInvoke } from '@/lib/backend/core';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 interface ServicePluginLogsView {
   openPluginId: string | null;
@@ -19,6 +20,9 @@ export function useServicePluginLogs(): ServicePluginLogsView {
   const [openPluginId, setOpenPluginId] = useState<string | null>(null);
   const [cache, setCache] = useState<Record<string, string[]>>({});
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  // get_service_plugin_logs is admin_only backend-side — skip the fetch (and
+  // the guaranteed 403) for non-admin sessions.
+  const isAdmin = useEffectiveAdmin();
 
   const open = useCallback(
     async (pluginId: string) => {
@@ -28,6 +32,7 @@ export function useServicePluginLogs(): ServicePluginLogsView {
       }
       setOpenPluginId(pluginId);
       if (cache[pluginId] !== undefined) return;
+      if (!isAdmin) return;
       setLoadingId(pluginId);
       try {
         const lines = await safeInvoke<string[]>('get_service_plugin_logs', {
@@ -41,7 +46,7 @@ export function useServicePluginLogs(): ServicePluginLogsView {
         setLoadingId(null);
       }
     },
-    [openPluginId, cache],
+    [openPluginId, cache, isAdmin],
   );
 
   const close = useCallback(() => setOpenPluginId(null), []);

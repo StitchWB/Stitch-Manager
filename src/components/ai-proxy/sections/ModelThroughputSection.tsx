@@ -18,6 +18,7 @@ import {
 } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 const WINDOWS = [
   { value: '15', minutes: 15, labelKey: 'aiHub.throughput.window15' },
@@ -51,6 +52,9 @@ function tpsClass(tps: number): string {
 }
 
 export function ModelThroughputSection() {
+  // list_model_throughput is admin_only — skip the fetch (and the guaranteed
+  // 403 every 15s) for non-admin sessions; the table stays empty.
+  const isAdmin = useEffectiveAdmin();
   const [windowValue, setWindowValue] = useState<string>('60');
   const [rows, setRows] = useState<ModelThroughputRow[]>([]);
   const [totalModels, setTotalModels] = useState(0);
@@ -64,6 +68,11 @@ export function ModelThroughputSection() {
 
   const load = useCallback(
     async (minutes: number, initial: boolean) => {
+      if (!isAdmin) {
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
       if (initial) setLoading(true);
       else setRefreshing(true);
       try {
@@ -82,7 +91,7 @@ export function ModelThroughputSection() {
         }
       }
     },
-    [],
+    [isAdmin],
   );
 
   useEffect(() => {

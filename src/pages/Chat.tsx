@@ -31,8 +31,8 @@ import {
   type RequestTrace,
   getDailyStatsSafe,
   getCostEstimateSafe,
-  getLocalChatToken,
 } from '@/lib/backend/modules/aiProxy';
+import { useLocalChatToken } from '@/hooks/useLocalChatToken';
 import { listCredentials, listPublicModels } from '@/lib/backend/modules/aiGateway';
 import { Button, ButtonBase, Checkbox, EmptyState, Input, LoadingSpinner, Modal, Select, StatusBadge, Textarea, Tooltip } from '@/components/ui';
 
@@ -114,25 +114,11 @@ export default function Chat() {
   const [errorDismissed, setErrorDismissed] = useState(false);
   const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  // Per-install chat token fetched from the backend (get_local_chat_token).
+  // Per-install chat token fetched from the backend (get_local_chat_token,
+  // admin_only — the hook skips the fetch for non-admin sessions).
   // Empty until loaded — send is disabled while unset so no request goes out
   // without the per-install credential.
-  const [chatToken, setChatToken] = useState<string>('');
-
-  // Fetch the per-install local chat token once on mount.
-  useEffect(() => {
-    let cancelled = false;
-    getLocalChatToken()
-      .then(token => {
-        if (!cancelled && token) setChatToken(token);
-      })
-      .catch(() => {
-        // Token stays empty; send remains disabled.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const chatToken = useLocalChatToken();
 
   const modelList = aiProxyModels;
   const activeRouteModel = modelList.find(m => m.id === model);

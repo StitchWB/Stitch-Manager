@@ -17,6 +17,7 @@ import {
   type ScenarioRecordItem } from
 '@/lib/backend/modules/pythonJobs';
 import { copyToClipboard, openInFileManager } from '@/lib/backend/modules/utils';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { buildRunnerConfigFromProfileSettings } from '@/lib/scenarioRecorder/configBuilder';
 import { toast } from 'sonner';
 import { formatProfileAlias } from '@/lib/profiles/displayName';
@@ -116,6 +117,9 @@ function ScenarioReplayForm({
   quickStart = false,
   replay
 }: ScenarioReplayFormProps) {
+  // open_in_file_manager is admin_only — hide report-folder openers for
+  // non-admin sessions instead of serving guaranteed 403s.
+  const isAdmin = useEffectiveAdmin();
   const displayAlias = formatProfileAlias(alias);
   const [runtimeModalOpen, setRuntimeModalOpen] = useState(false);
   const [scenarioPath, setScenarioPath] = useState(() => defaultScenarioPath?.trim() ?? '');
@@ -971,7 +975,7 @@ function ScenarioReplayForm({
                     if (run.startedUrl?.trim()) {
                       setStartUrl(run.startedUrl.trim());
                     }
-                    if (run.reportPath) {
+                    if (run.reportPath && isAdmin) {
                       void openInFileManager({ path: run.reportPath }).catch(() => {
                         toast.error(t('recorder.replay.openReportFolderFailed'));
                       });
@@ -1018,6 +1022,7 @@ function ScenarioReplayForm({
                   }
                 }}
                 onOpenReportFolder={async () => {
+                  if (!isAdmin) return; // open_in_file_manager is admin_only
                   try {
                     await openInFileManager({ path: replay.state.reportPath ?? '' });
                   } catch (e) {

@@ -12,6 +12,7 @@ import {
   type ProfileSettingsV1,
 } from '@/lib/backend/modules/profiles';
 import { copyToClipboard, openInFileManager } from '@/lib/backend/modules/utils';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
   ensureProxySaveUseAllowed,
   ProxyLibraryError,
@@ -206,12 +207,16 @@ export function useProfileActions({
     }
   };
 
+  // open_in_file_manager is admin_only — skip for non-admin sessions.
+  const isAdmin = useEffectiveAdmin();
+
   const handleOpenPath = async (value: string | null | undefined, label: string) => {
     const text = value?.trim();
     if (!text) {
       toast.error(t('profiles.toasts.fieldEmpty', { label }));
       return;
     }
+    if (!isAdmin) return;
 
     try {
       await openInFileManager({ path: text });

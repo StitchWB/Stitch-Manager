@@ -16,6 +16,7 @@ import {
   BackendError,
 } from '../lib/backend';
 import { createLogger } from '../lib/observability/logger';
+import { useAuthStore } from './auth';
 const log = createLogger('AccountsStore');
 
 // ============================================
@@ -312,6 +313,9 @@ export const useAccountsStore = create<AccountsState>()(
         },
 
         deleteAccounts: async accountIds => {
+          // bulk_delete_accounts requires action.bulk_delete — skip before the
+          // optimistic update so a guaranteed 403 can't desync the UI.
+          if (!useAuthStore.getState().hasPermission('action.bulk_delete')) return;
           log.debug('deleteAccounts called with:', accountIds);
           const previousAccounts = get().accounts;
 

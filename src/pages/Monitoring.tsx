@@ -139,6 +139,7 @@ export default function Monitoring() {
       // break the page: a failure (403/404/older backend) hides the section.
       const [snap, hosts] = await Promise.all([
         getMonitoring(),
+        // permission-gate: admin_only — page wrapped in <AdminRoute> (App.tsx /monitoring).
         safeInvoke<PluginHostHealth[]>('get_service_plugin_health').catch(
           () => null as PluginHostHealth[] | null,
         ),

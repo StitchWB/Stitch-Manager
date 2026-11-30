@@ -9,10 +9,10 @@ import Header from '@/components/layout/Header';
 import { Button, GlassCard, Input, PageHeader, StatusBadge } from '@/components/ui';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
 import { API_BASE_URL } from '@/lib/backend/core/invoke';
-import { getLocalChatToken } from '@/lib/backend/modules/aiProxy';
 import { modelSyncStatus } from '@/lib/backend/modules/modelSync';
 import { t } from '@/lib/i18n';
 import { useAppStore } from '@/stores/app';
+import { useLocalChatToken } from '@/hooks/useLocalChatToken';
 import { useAiProvidersController } from './hooks/useAiProvidersController';
 
 function fallbackGatewayBaseUrl(): string {
@@ -34,7 +34,9 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
   // Subscribing to language keeps t() output in sync on locale switch.
   useAppStore(state => state.language);
   const [copied, setCopied] = useState<'url' | 'key' | null>(null);
-  const [localToken, setLocalToken] = useState('');
+  // get_local_chat_token is admin_only backend-side; the hook skips the fetch
+  // for non-admin sessions (empty string = no token).
+  const localToken = useLocalChatToken();
   const [gatewayBaseUrl, setGatewayBaseUrl] = useState(() => fallbackGatewayBaseUrl());
   const [gatewayRunning, setGatewayRunning] = useState(true);
   const [transferMode, setTransferMode] = useState<'import' | 'export' | null>(null);
@@ -50,13 +52,6 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
 
   useEffect(() => {
     let disposed = false;
-    getLocalChatToken()
-      .then(token => {
-        if (!disposed) setLocalToken(token);
-      })
-      .catch(() => {
-        if (!disposed) setLocalToken('');
-      });
     modelSyncStatus()
       .then(status => {
         if (disposed) return;

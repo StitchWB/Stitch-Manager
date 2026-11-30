@@ -10,8 +10,12 @@ import {
   type FreeModelBridgeStatus,
 } from '@/lib/backend/modules/freeModelBridge';
 import { Button, GlassCard, Input } from '@/components/ui';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 export function FreeModelBridgeSection() {
+  // update_proxy_settings is admin_only — disable the save action for
+  // non-admin sessions instead of serving a guaranteed 403.
+  const isAdmin = useEffectiveAdmin();
   const [freemodelApiKey, setFreemodelApiKey] = useState('');
   const [freemodelSavedKey, setFreemodelSavedKey] = useState('');
   const [isSavingFreemodel, setIsSavingFreemodel] = useState(false);
@@ -57,6 +61,7 @@ export function FreeModelBridgeSection() {
   }, [refreshBridgeStatus]);
 
   const handleSaveFreemodel = useCallback(async () => {
+    if (!isAdmin) return;
     setIsSavingFreemodel(true);
     try {
       const settings = await getProxySettings();
@@ -69,7 +74,7 @@ export function FreeModelBridgeSection() {
     } finally {
       setIsSavingFreemodel(false);
     }
-  }, [freemodelApiKey]);
+  }, [freemodelApiKey, isAdmin]);
 
   const handleStartBridge = useCallback(async () => {
     setIsTogglingBridge(true);
@@ -179,7 +184,7 @@ export function FreeModelBridgeSection() {
                 size="sm"
                 onClick={handleSaveFreemodel}
                 isLoading={isSavingFreemodel}
-                disabled={freemodelApiKey === freemodelSavedKey}
+                disabled={!isAdmin || freemodelApiKey === freemodelSavedKey}
               >
                 {t('common.save')}
               </Button>

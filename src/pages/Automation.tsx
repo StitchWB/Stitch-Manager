@@ -21,6 +21,7 @@ import Scheduler from './Scheduler';
 import Scenarios from './Scenarios';
 import { CreateTaskModal } from './Scheduler/components/CreateTaskModal';
 import { AutomationTab } from '../components/registration/AutomationTab';
+import { useAuthStore } from '../stores/auth';
 
 function formatNextRun(epochSeconds: number | null): string {
   if (!epochSeconds || !Number.isFinite(epochSeconds)) {
@@ -54,10 +55,13 @@ export default function Automation() {
   // here gives the schedule tab the same modal without an embedded-only fork.
   const [showCreateTask, setShowCreateTask] = useState(false);
 
+  // get_settings requires section.settings — this page is only gated by
+  // section.automation, so skip the call (KPI stays empty) without the key.
+  const hasPermission = useAuthStore(state => state.hasPermission);
   const refreshKpis = useCallback(async () => {
     const [tasksResult, settingsResult, bgResult] = await Promise.allSettled([
       getScheduledTasks(),
-      getSettings(),
+      hasPermission('section.settings') ? getSettings() : Promise.resolve(null),
       getBackgroundManagerConfig(),
     ]);
 
@@ -66,7 +70,7 @@ export default function Automation() {
       settings: settingsResult.status === 'fulfilled' ? settingsResult.value : null,
       bgConfig: bgResult.status === 'fulfilled' ? bgResult.value : null,
     });
-  }, []);
+  }, [hasPermission]);
 
   useEffect(() => {
     queueMicrotask(() => {

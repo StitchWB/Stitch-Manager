@@ -11,10 +11,15 @@ import {
   resolveProjectPath,
 } from '@/lib/backend/modules/utils';
 import { useExtensionBridgeProbe } from '@/lib/scenarioRecorder/useExtensionBridgeProbe';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 const extensionRelativePath = 'extension/stitch-toolkit';
 
 export function ExtensionSettingsSection() {
+  // resolve_project_path / open_in_file_manager are admin_only — skip both
+  // for non-admin sessions (path stays on the relative fallback, folder
+  // button disabled).
+  const isAdmin = useEffectiveAdmin();
   const bridge = useExtensionBridgeProbe({
     isOpen: true,
     runnerMode: 'extension',
@@ -23,6 +28,7 @@ export function ExtensionSettingsSection() {
   const [extensionPath, setExtensionPath] = useState(extensionRelativePath);
 
   useEffect(() => {
+    if (!isAdmin) return;
     let cancelled = false;
     void (async () => {
       try {
@@ -35,7 +41,7 @@ export function ExtensionSettingsSection() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [isAdmin]);
 
   const bridgeStatusText = bridge.state.checking
     ? t('recorder.extensionBridgeChecking')
@@ -59,6 +65,7 @@ export function ExtensionSettingsSection() {
   };
 
   const openExtensionFolder = async () => {
+    if (!isAdmin) return; // open_in_file_manager is admin_only
     try {
       await openInFileManager({ path: extensionRelativePath });
     } catch (e) {
@@ -117,6 +124,7 @@ export function ExtensionSettingsSection() {
               size="sm"
               variant="secondary"
               onClick={() => void openExtensionFolder()}
+              disabled={!isAdmin}
               leftIcon={<FolderOpen className="w-3.5 h-3.5" />}
             >
               {t('settings.extension.openExtensionFolder')}

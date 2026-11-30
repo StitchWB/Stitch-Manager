@@ -26,6 +26,8 @@ import { isPublicModelFallback } from '../requestFallbackClassification';
 import type { HistorySummary } from '../../components/ai-proxy/sections/types';
 import { useAiProxyStore, refreshProxyStatus, startProxyStatusPolling, stopProxyStatusPolling } from '../../stores/aiProxy';
 import { startCatalogEvents, stopCatalogEvents } from '../../stores/aiGateway';
+import { useAuthStore } from '../../stores/auth';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '../../lib/i18n';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
 import { createLogger } from '../../lib/observability/logger';
@@ -40,6 +42,10 @@ export function maskKey(key: string, visibleTail: number = 4): string {
 export type AiHubPage = 'providers' | 'routing' | 'monitor';
 
 export function useAiProvidersController(page?: AiHubPage) {
+  // Several commands this controller fires are admin_only / permission-gated
+  // backend-side — gate the callbacks so non-admin sessions never produce
+  // guaranteed 403s.
+  const isAdmin = useEffectiveAdmin();
   const setProviderQuotas = useAiProxyStore(state => state.setProviderQuotas);
   const setOpenAiAccountQuotas = useAiProxyStore(state => state.setOpenAiAccountQuotas);
   const setKiroAccountQuotas = useAiProxyStore(state => state.setKiroAccountQuotas);
@@ -160,6 +166,7 @@ export function useAiProvidersController(page?: AiHubPage) {
   }, []);
 
   const handleSaveProxySettings = useCallback(async () => {
+    if (!isAdmin) return; // update_proxy_settings is admin_only
     if (!proxyDraft) {
       appToast.error(t('aiHub.proxy.errors.notLoaded'));
       return;
@@ -191,7 +198,7 @@ export function useAiProvidersController(page?: AiHubPage) {
     } finally {
       setProxySaving(false);
     }
-  }, [proxyDraft, refreshProxyInfo]);
+  }, [proxyDraft, refreshProxyInfo, isAdmin]);
 
   const handleResetProxyDraft = useCallback(() => {
     if (!proxySettings) return;
@@ -202,6 +209,7 @@ export function useAiProvidersController(page?: AiHubPage) {
     // eslint-disable-next-line react-hooks/preserve-manual-memoization -- intentional manual memoization
     const handleStartStopProxy = useCallback(async () => {
       if (proxyBusy) return;
+      if (!isAdmin) return; // start_kiro_proxy / stop_kiro_proxy are admin_only
 
     setProxyBusy(true);
     setProxyError(null);
@@ -219,7 +227,7 @@ export function useAiProvidersController(page?: AiHubPage) {
     } finally {
       setProxyBusy(false);
     }
-  }, [proxyBusy, proxyStatus?.running, refreshProxyInfo]);
+  }, [proxyBusy, proxyStatus?.running, refreshProxyInfo, isAdmin]);
 
   const scanAuthFiles = useCallback(async () => {
     if (authScanLoading) return;
@@ -409,6 +417,7 @@ export function useAiProvidersController(page?: AiHubPage) {
   );
 
   const handleDebugMigration = useCallback(async () => {
+    if (!isAdmin) return; // debug_run_ai_proxy_migration is admin_only
     try {
       appToast.info(t('aiHub.controller.toasts.migrationRunning'));
       await debugRunAiProxyMigration();
@@ -421,7 +430,7 @@ export function useAiProvidersController(page?: AiHubPage) {
         })
       );
     }
-  }, [fetchAccounts]);
+  }, [fetchAccounts, isAdmin]);
 
   const downloadText = useCallback((fileName: string, text: string, mime: string) => {
     try {
@@ -443,6 +452,8 @@ export function useAiProvidersController(page?: AiHubPage) {
   }, []);
 
   const handleGenerateExport = useCallback(async () => {
+    // export_ai_proxy_accounts_payload requires action.export_accounts
+    if (!useAuthStore.getState().hasPermission('action.export_accounts')) return;
     setExportLoading(true);
     try {
       const payload = await exportAiProxyAccountsPayload(
@@ -479,6 +490,8 @@ export function useAiProvidersController(page?: AiHubPage) {
       variant: 'warning',
     });
     if (!ok) return;
+    // import_ai_proxy_accounts_payload requires action.export_accounts
+    if (!useAuthStore.getState().hasPermission('action.export_accounts')) return;
     setImportLoading(true);
     try {
       const imported = await importAiProxyAccountsPayload(importPayload);

@@ -324,7 +324,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
             authView: 'welcome',
           });
           if (user) startSessionKeepalive(get);
-          setObsReportingEnabled(Boolean(user));
+          // obs_ingest is admin_only — only admin sessions may report.
+          setObsReportingEnabled(effectiveRole(user) === 'admin');
           clearRetry();
         } catch {
           // Network failure: fall open to the desktop (unauthenticated) path
@@ -354,7 +355,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const user = await loginUser(username, password);
         set({ user, busy: false, hasUsers: true, sessionExpired: false, guest: false, authView: 'welcome' });
         startSessionKeepalive(get);
-        setObsReportingEnabled(true);
+        // obs_ingest is admin_only — only admin sessions may report.
+        setObsReportingEnabled(effectiveRole(user) === 'admin');
         return true;
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;
@@ -436,7 +438,8 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const user = await setupUser(username, password);
         set({ user, busy: false, hasUsers: true, sessionExpired: false, guest: false, authView: 'welcome' });
         startSessionKeepalive(get);
-        setObsReportingEnabled(true);
+        // obs_ingest is admin_only — only admin sessions may report.
+        setObsReportingEnabled(effectiveRole(user) === 'admin');
         return true;
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;

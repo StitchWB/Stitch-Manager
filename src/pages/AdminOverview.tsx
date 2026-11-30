@@ -22,11 +22,12 @@ import { toast } from 'sonner';
 import Header from '../components/layout/Header';
 import { useAppStore } from '../stores/app';
 import { t } from '@/lib/i18n';
-import { groupsAdminList, type GroupAdminRow } from '../lib/backend/modules/groups';
+import { groupsAdminList, type GroupAdminRow } from '../lib/backend/modules/groups'; // permission-gate: admin_only — page wrapped in <AdminRoute> (App.tsx /admin)
 import { listPartnerMembers, type PartnerMemberRow } from '../lib/backend/modules/partners';
 import {
   pluginGrantsAuditList,
   type PluginGrantAuditEntry,
+// permission-gate: admin_only command — page is wrapped in <AdminRoute> (App.tsx /admin).
 } from '../lib/backend/modules/pluginGrants';
 import { getAuthStatus, setLoginPolicy } from '../lib/backend/modules/auth';
 import { Badge } from '../components/ui/Badge';

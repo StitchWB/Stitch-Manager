@@ -19,6 +19,16 @@ import {
   stopKiroProxy,
   BackendError,
 } from '../lib/backend';
+import { useAuthStore, effectiveRole } from './auth';
+
+/**
+ * start/stop_kiro_proxy and delete_backup are admin_only backend-side.
+ * Fails open on desktop (auth disabled).
+ */
+function isAdminSession(): boolean {
+  const { enabled, user } = useAuthStore.getState();
+  return !enabled || effectiveRole(user) === 'admin';
+}
 
 // ============================================
 // Types
@@ -153,6 +163,7 @@ export const usePatcherStore = create<PatcherState>()(
         },
 
         startKiroProxy: async () => {
+          if (!isAdminSession()) return; // admin_only
           set({ kiroProxyLoading: true });
           try {
             await startKiroProxy();
@@ -164,6 +175,7 @@ export const usePatcherStore = create<PatcherState>()(
         },
 
         stopKiroProxy: async () => {
+          if (!isAdminSession()) return; // admin_only
           set({ kiroProxyLoading: true });
           try {
             await stopKiroProxy();
@@ -363,6 +375,7 @@ export const usePatcherStore = create<PatcherState>()(
         },
 
         deleteBackup: async (backupId: string) => {
+          if (!isAdminSession()) return; // admin_only
           try {
             await deleteBackup({ backupId });
 
