@@ -1,4 +1,4 @@
-"""AI Proxy service — DB operations, analytics, auth flows, IDE detection.
+"""AI Proxy service — DB operations, analytics, IDE detection.
 
 Ports Rust ``database/ai_proxy.rs`` and ``services/ai_proxy/*.rs`` to Python.
 Uses raw SQL via SQLAlchemy ``text()`` since ``ai_proxy_accounts`` is a flat
@@ -12,10 +12,6 @@ from .accounts_transfer import _iso_now as _iso_now
 from .accounts_transfer import export_accounts_payload as export_accounts_payload
 from .accounts_transfer import import_accounts_payload as import_accounts_payload
 from .analytics import AiProxyAnalytics as AiProxyAnalytics
-from .auth_flow import _TTL_SECONDS as _TTL_SECONDS
-from .auth_flow import AuthFlowSession as AuthFlowSession
-from .auth_flow import AuthFlowSessionManager as AuthFlowSessionManager
-from .auth_flow import get_auth_flow_manager as get_auth_flow_manager
 from .local_scan import AuthFile as AuthFile
 from .local_scan import AuthFileScanner as AuthFileScanner
 from .local_scan import DetectedIde as DetectedIde

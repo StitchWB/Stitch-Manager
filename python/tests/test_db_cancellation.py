@@ -592,43 +592,6 @@ async def test_web_streaming_session_close_survives_cancellation(
     assert session.closed
 
 
-class _CommitThenCloseSession:
-    def __init__(self) -> None:
-        self.commit_started = asyncio.Event()
-        self.release_commit = asyncio.Event()
-        self.commit_completed = False
-        self.closed = False
-
-    async def commit(self) -> None:
-        self.commit_started.set()
-        await self.release_commit.wait()
-        self.commit_completed = True
-
-    async def close(self) -> None:
-        self.closed = True
-
-
-async def test_kiro_gateway_service_shutdown_uses_shielded_lifecycle():
-    from stitch_backend.domains.kiro_gateway.service import KiroGatewayService
-
-    session = _CommitThenCloseSession()
-    service = KiroGatewayService(session, object())
-    task = asyncio.create_task(service.shutdown(commit=True))
-    await session.commit_started.wait()
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-
-    assert not session.commit_completed, (
-        "caller cancellation must not interrupt the commit/checkin tail"
-    )
-    session.release_commit.set()
-    await database.drain_session_lifecycle_tasks()
-    assert session.commit_completed
-    assert session.closed
-
-
-
 # ── Normal-path behavior unchanged ────────────────────────────────────────────
 
 

@@ -361,8 +361,6 @@ export {
   createAiProxyAccount,
   updateAiProxyAccount,
   deleteAiProxyAccount,
-  providerAuthFlowStart,
-  providerAuthFlowStatus,
   getAvailableModels,
   getProviderCapabilities,
   getProviderModelMappings,

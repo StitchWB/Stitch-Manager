@@ -1,83 +1,10 @@
-"""Model ID mapping and Kiro model fetching.
-
-map_model_id: (model: str) -> str, used by translators via `from ...upstream.models import map_model_id`.
-fetch_kiro_models: async httpx for ListAvailableModels, with capability detection.
-"""
+"""Kiro model catalog fetching via ListAvailableModels."""
 
 from __future__ import annotations
 
-import re
-from typing import Any, TypedDict, cast
+from typing import TypedDict, cast
 
 import httpx
-
-# ── Model ID map ─────────────────────────────────────────────────────────────
-
-_MODEL_ID_MAP: dict[str, str] = {
-    "claude-sonnet-4-5": "claude-sonnet-4.5",
-    "claude-sonnet-4.5": "claude-sonnet-4.5",
-    "claude-haiku-4-5": "claude-haiku-4.5",
-    "claude-haiku-4.5": "claude-haiku-4.5",
-    "claude-opus-4-5": "claude-opus-4.5",
-    "claude-opus-4.5": "claude-opus-4.5",
-    "claude-sonnet-4": "claude-sonnet-4",
-    "claude-sonnet-4-20250514": "claude-sonnet-4",
-    "claude-3-5-sonnet": "claude-sonnet-4.5",
-    "claude-3-opus": "claude-sonnet-4.5",
-    "claude-3-sonnet": "claude-sonnet-4",
-    "claude-3-haiku": "claude-haiku-4.5",
-    "gpt-4": "claude-sonnet-4.5",
-    "gpt-4o": "claude-sonnet-4.5",
-    "gpt-4-turbo": "claude-sonnet-4.5",
-    "gpt-3.5-turbo": "claude-sonnet-4.5",
-    "default": "claude-sonnet-4.5",
-}
-
-_DEFAULT_MODEL = _MODEL_ID_MAP["default"]
-
-
-def _is_codewhisperer_id(model_id: str) -> bool:
-    return bool(re.match(r"^[A-Z0-9_]+$", model_id) and "_" in model_id)
-
-
-def _normalize_claude_version(model_id: str) -> str:
-    """Convert claude-{family}-{major}-{minor} to claude-{family}-{major}.{minor}."""
-    return re.sub(
-        r"^(claude-(?:sonnet|haiku|opus))-(\d+)-(\d{1,2})(?=$|[^\d])",
-        r"\1-\2.\3",
-        model_id,
-        flags=re.IGNORECASE,
-    )
-
-
-def map_model_id(model: str) -> str:
-    """Map an incoming model string to a Kiro-compatible model ID.
-
-    Exact alias → fuzzy sonnet/haiku/opus/keyword → default fallback.
-    """
-    model_id = model.strip()
-    if not model_id:
-        return _DEFAULT_MODEL
-    if _is_codewhisperer_id(model_id):
-        return model_id
-
-    model_id = _normalize_claude_version(model_id)
-    lower = model_id.lower()
-
-    # Exact alias match
-    if lower in _MODEL_ID_MAP:
-        mapped = _MODEL_ID_MAP[lower]
-        return mapped if mapped != "default" else _DEFAULT_MODEL
-
-    # Claude-like pattern → pass through as-is
-    if re.match(r"^claude-(sonnet|haiku|opus)-", lower):
-        return model_id
-
-    # Unknown → fallback
-    return _DEFAULT_MODEL
-
-
-# ── Kiro model fetching ──────────────────────────────────────────────────────
 
 
 class KiroModel(TypedDict, total=False):
@@ -166,22 +93,3 @@ async def fetch_kiro_models(
                 await resolved_client.aclose()
 
     return await _do_request()
-
-
-def detect_model_capabilities(
-    model: KiroModel,
-) -> dict[str, bool]:
-    """Detect thinking/caching capabilities from additionalModelRequestFieldsSchema."""
-    schema = model.get("additionalModelRequestFieldsSchema")
-    caps: dict[str, bool] = {"thinking": False, "caching": False}
-
-    if isinstance(schema, dict):
-        props = cast("Any", schema).get("properties") or cast("Any", schema).get("additionalModelRequestFields", {}).get("properties")
-        if isinstance(props, dict):
-            caps["thinking"] = "thinking" in props or "output_config" in props or "reasoning" in props
-
-    pc = model.get("promptCaching")
-    if isinstance(pc, dict):
-        caps["caching"] = bool(pc.get("supportsPromptCaching"))
-
-    return caps

@@ -249,7 +249,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     ponytail: one client for the whole process — connection pooling across
     requests. Outbound proxy is read once at startup; config changes need a
-    process restart to apply (same trade-off as kiro_gateway/router.py).
+    process restart to apply.
     """
     outbound_proxy = _get_outbound_proxy()
     if outbound_proxy:
