@@ -11,6 +11,7 @@ import type { PoolItem } from '@/lib/backend/modules/groups';
 import type { ProviderEndpoint } from '@/lib/backend/modules/aiGateway';
 import { importOpencodeProviders } from '@/lib/backend/modules/aiGateway';
 import { CredentialForm } from '@/components/ai-gateway/CredentialForm';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 interface GroupPoolTabProps {
   groupId: string;
@@ -63,6 +64,9 @@ export function GroupPoolTab({ groupId }: GroupPoolTabProps) {
   const fetchEndpoints = useAiGatewayStore(s => s.fetchEndpoints);
   const updateCredential = useAiGatewayStore(s => s.updateCredential);
   const endpointsLoading = useAiGatewayStore(s => s.loading.endpoints);
+  // import_opencode_providers is admin_only on the backend — non-admins get
+  // the button disabled with a reason instead of a 403 toast.
+  const isAdmin = useEffectiveAdmin();
 
   // ── Add-key modal state ──────────────────────────────────────────────────
   const [addKeyOpen, setAddKeyOpen] = useState(false);
@@ -164,7 +168,14 @@ export function GroupPoolTab({ groupId }: GroupPoolTabProps) {
           </Badge>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" variant="secondary" onClick={() => void handleImportOpencode()} isLoading={importing}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void handleImportOpencode()}
+            isLoading={importing}
+            disabled={!isAdmin}
+            title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
+          >
             {t('aiGateway.importOpencode')}
           </Button>
           <Button size="sm" variant="secondary" onClick={openAddKey} leftIcon={<Plus size={14} />}>

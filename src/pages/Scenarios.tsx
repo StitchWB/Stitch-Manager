@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { FolderKanban, RefreshCw } from 'lucide-react';
 import Header from '../components/layout/Header';
 
@@ -26,6 +26,7 @@ interface ScenariosProps {
 
 export default function Scenarios({ embedded = false }: ScenariosProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [profilesLoading, setProfilesLoading] = useState(false);
   const [profileAliases, setProfileAliases] = useState<string[]>([]);
   const [activeRecordAlias, setActiveRecordAlias] = useUIState(
@@ -246,6 +247,15 @@ export default function Scenarios({ embedded = false }: ScenariosProps = {}) {
                 icon={FolderKanban}
                 title={t('scenarios.emptyTitle')}
                 description={t('scenarios.emptyDescription')}
+                action={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => navigate('/accounts')}
+                  >
+                    {t('scenarios.emptyAction')}
+                  </Button>
+                }
               />
             </div>
           )}

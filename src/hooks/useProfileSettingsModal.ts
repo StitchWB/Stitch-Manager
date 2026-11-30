@@ -115,6 +115,9 @@ export function useProfileSettingsModal({ alias, isOpen, onClose, onSaved }: Use
   }, [isOpen, requestClose, saving]);
 
   return {
+    // open_file_dialog / save_file_dialog are admin_only — the modal uses
+    // this to disable the import/export/cookie-file buttons with a reason.
+    canUseFileDialogs: draftState.canUseFileDialogs && importExport.canUseFileDialogs,
     draft: draftState.draft,
     aliasDraft: draftState.aliasDraft,
     loading: draftState.loading,

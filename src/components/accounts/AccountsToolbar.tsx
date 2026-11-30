@@ -38,6 +38,7 @@ import { AccountsEntityTabs } from './AccountsEntityTabs';
 import { AccountsColumnsMenu, type AccountsVisibleColumns } from './AccountsColumnsMenu';
 import { PROVIDERS } from '@/constants/providers';
 import { useAuthStore } from '@/stores/auth';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 type ViewMode = 'list' | 'graph' | 'sheets';
 
@@ -157,6 +158,11 @@ export function AccountsToolbar({
   const isSheetsView = resolvedViewMode !== 'list';
   const hasPermission = useAuthStore(state => state.hasPermission);
   const canExport = hasPermission('action.export_accounts');
+  // import_accounts_payload enforces the same action.export_accounts key on
+  // the backend; the file-picker path additionally needs the admin role
+  // (open_file_dialog is admin_only). Clipboard import needs only the key.
+  const isAdmin = useEffectiveAdmin();
+  const canImportFile = canExport && isAdmin;
 
   return (
     <StickyToolbar
@@ -214,14 +220,20 @@ export function AccountsToolbar({
                     icon: Upload,
                     label: t('accounts.importAccounts'),
                     onClick: onImportAccounts,
-                    disabled: isImporting,
+                    disabled: isImporting || !canImportFile,
+                    disabledReason: !canImportFile
+                      ? isAdmin
+                        ? t('permissions.requiresPermission')
+                        : t('permissions.requiresAdmin')
+                      : undefined,
                     loading: isImporting,
                   },
                   {
                     icon: ClipboardPaste,
                     label: t('accounts.importFromClipboard'),
                     onClick: onImportFromClipboard,
-                    disabled: isImporting,
+                    disabled: isImporting || !canExport,
+                    disabledReason: !canExport ? t('permissions.requiresPermission') : undefined,
                     loading: isImporting,
                   },
                   ...(canExport ? [{

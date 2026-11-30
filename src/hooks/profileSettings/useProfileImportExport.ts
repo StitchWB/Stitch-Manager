@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { openFileDialog, saveFileDialog } from '@/lib/fileDialog';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '@/lib/i18n';
 import {
   exportFingerprintProfileBundle,
@@ -33,6 +34,10 @@ export function useProfileImportExport({
   onSaved,
   onClose,
 }: UseProfileImportExportParams) {
+  // open_file_dialog / save_file_dialog are admin_only on the backend —
+  // callers disable the import/export buttons for non-admins and the
+  // handlers early-return as a backstop.
+  const canUseFileDialogs = useEffectiveAdmin();
   const [exportingBundle, setExportingBundle] = useState(false);
   const [importingBundle, setImportingBundle] = useState(false);
   const [importConfigOpen, setImportConfigOpen] = useState(false);
@@ -76,7 +81,7 @@ export function useProfileImportExport({
   }, [handleMakeAliasSafeBase, importTargetAliasDraft]);
 
   const handleExportProfile = async () => {
-    if (!currentAlias || exportingBundle) return;
+    if (!currentAlias || exportingBundle || !canUseFileDialogs) return;
 
     try {
       const suggestedName = `${currentAlias.replace(/[^a-zA-Z0-9._-]+/g, '_')}.profile.bundle.json`;
@@ -99,7 +104,7 @@ export function useProfileImportExport({
   };
 
   const handleImportProfile = async () => {
-    if (!currentAlias || importingBundle) return;
+    if (!currentAlias || importingBundle || !canUseFileDialogs) return;
 
     try {
       setError(null);
@@ -166,6 +171,7 @@ export function useProfileImportExport({
   };
 
   return {
+    canUseFileDialogs,
     exportingBundle,
     importingBundle,
     importConfigOpen,

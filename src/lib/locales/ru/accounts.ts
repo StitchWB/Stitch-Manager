@@ -4,10 +4,10 @@ export const accounts: AccountsTranslations = {
   accounts: {
     account: "Аккаунт",
     accountRelations: {
-      noRows: "No Rows",
+      noRows: "Связей пока нет",
       presets: "Presets",
       save: "Сохранить",
-      title: "Заголовок"
+      title: "Связи аккаунта"
     },
     account_auth_links_section: {
       account_auth_links_accountauthlinks: "Связи авторизации аккаунта",
@@ -326,10 +326,10 @@ export const accounts: AccountsTranslations = {
     profileOpenSuccess: "Профиль открыт",
     profileOpenUrlPlaceholder: "https://example.com",
     profileRelations: {
-      noRows: "No Rows",
+      noRows: "Связей пока нет",
       presets: "Presets",
       save: "Сохранить",
-      title: "Заголовок"
+      title: "Связи профиля"
     },
     profileSession: "Профильная сессия",
     profileSessionClear: "Очистить",

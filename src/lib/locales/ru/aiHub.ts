@@ -894,7 +894,7 @@ holone: {
       refresh: "Обновить",
       loading: "Загрузка цепочек ролей…",
       emptyTitle: "Цепочки ролей пока не созданы",
-      emptyDescription: "Каталог ролей ещё не материализовал публичные модели на этой установке.",
+      emptyDescription: "На этой установке пока нет публичных моделей из каталога ролей.",
       gatewayTitle: "AI gateway",
       gatewayRunning: "встроен · запущен",
       gatewayStopped: "остановлен",

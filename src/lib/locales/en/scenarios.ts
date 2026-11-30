@@ -10,6 +10,7 @@ export const scenarios: ScenariosTranslations = {
     editScenario: "Edit scenario",
     emptyDescription: "Choose a browser profile to view its saved scenarios.",
     emptyTitle: "Select a profile",
+    emptyAction: "Open accounts",
     favoritesOnly: "Favorites only",
     healthScore: "Health",
     lastDurationValue: "Last Duration Value",

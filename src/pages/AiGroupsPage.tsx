@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { HelpCircle } from 'lucide-react';
+import { HelpCircle, UsersRound } from 'lucide-react';
 import { useAuthStore } from '../stores/auth';
 import { useGroupsStore } from '../stores/groups';
 import { GroupsList } from '../components/ai-groups/GroupsList';
 import { GroupDetail } from '../components/ai-groups/GroupDetail';
 import { InviteBanner } from '../components/ai-groups/InviteBanner';
 import { CreateGroupModal } from '../components/ai-groups/CreateGroupModal';
-import { Modal, Select } from '@/components/ui';
+import { EmptyState, Modal, Select } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { useUIState } from '@/hooks/useUIState';
 import { t } from '../lib/i18n';
@@ -95,9 +95,11 @@ export default function AiGroupsPage({
                 }}
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-slate-500 text-sm">
-                {t('ai.groups.empty.title')}
-              </div>
+              <EmptyState
+                icon={UsersRound}
+                title={t('ai.groups.selectGroup')}
+                description={t('ai.groups.selectGroupHint')}
+              />
             )}
           </div>
         </div>
@@ -130,9 +132,11 @@ export default function AiGroupsPage({
                 }}
               />
             ) : (
-              <div className="flex items-center justify-center h-full text-slate-500 text-sm">
-                {t('ai.groups.empty.title')}
-              </div>
+              <EmptyState
+                icon={UsersRound}
+                title={t('ai.groups.selectGroup')}
+                description={t('ai.groups.selectGroupHint')}
+              />
             )}
           </div>
         </div>

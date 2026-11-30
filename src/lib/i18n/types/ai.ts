@@ -207,6 +207,7 @@ export interface AiTranslations {
       loadFailed: string;
       detailLoadFailed: string;
       selectGroup: string;
+      selectGroupHint: string;
     };
     proxy: {
       title: string;

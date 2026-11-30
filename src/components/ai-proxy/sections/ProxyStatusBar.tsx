@@ -7,6 +7,7 @@ import { Button, IconButton, Tooltip } from '@/components/ui';
 import { cn } from '@/lib/utils';
 import type { ProxyStatus, ProxySettings } from '../../../types/generated';
 import { useAiGatewayStore } from '../../../stores/aiGateway';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 export interface ProxyStatusBarProps {
   proxyStatus: ProxyStatus | null;
@@ -69,10 +70,15 @@ export function ProxyStatusBar({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const gateway = useAiGatewayStore(state => state.routingStatus?.gateway ?? null);
   const fetchRoutingStatus = useAiGatewayStore(state => state.fetchRoutingStatus);
+  // get_ai_gateway_routing_status and start/stop_kiro_proxy are admin_only —
+  // non-admins skip the fetch and see the gateway chip hidden + the
+  // start/stop button disabled.
+  const isAdmin = useEffectiveAdmin();
 
   useEffect(() => {
+    if (!isAdmin) return;
     void fetchRoutingStatus();
-  }, [fetchRoutingStatus]);
+  }, [fetchRoutingStatus, isAdmin]);
   const running = Boolean(proxyStatus?.running);
   const unreachable = running && Boolean(proxyStatus && !proxyStatus.networkReachable);
 
@@ -140,7 +146,8 @@ export function ProxyStatusBar({
       size="xs"
       leftIcon={<Power size={12} />}
       onClick={onStartStopProxy}
-      disabled={proxyBusy || proxySaving}
+      disabled={proxyBusy || proxySaving || !isAdmin}
+      title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
     >
       {proxyBusy
         ? t('aiHub.actions.working')
@@ -185,7 +192,7 @@ export function ProxyStatusBar({
         className={cn('rounded-lg border px-3 py-1.5', tint)}
       >
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {gatewayLabel}
+          {isAdmin ? gatewayLabel : null}
           <span className="hidden h-4 w-px bg-white/10 sm:block" />
           {legacyLabel}
           {statusDot}
@@ -231,7 +238,7 @@ export function ProxyStatusBar({
       role="status"
       className={cn('flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border px-3 py-1.5', tint)}
     >
-      {gatewayLabel}
+      {isAdmin ? gatewayLabel : null}
       <span className="hidden h-4 w-px bg-white/10 sm:block" />
       {legacyLabel}
       {statusDot}

@@ -10,6 +10,8 @@ interface ProfileDataTabProps {
   onUpdate: (next: ProfileSettingsV1) => void;
   onToggleCookieEditor: () => void;
   onPickCookieFile: () => Promise<void>;
+  /** open_file_dialog is admin_only — disables the import-file button. */
+  canPickCookieFile?: boolean;
   onClearData: () => void;
 }
 
@@ -20,6 +22,7 @@ export function ProfileDataTab({
   onUpdate,
   onToggleCookieEditor,
   onPickCookieFile,
+  canPickCookieFile = true,
   onClearData
 }: ProfileDataTabProps) {
   return (
@@ -35,7 +38,13 @@ export function ProfileDataTab({
           <Button size="sm" variant="secondary" onClick={onToggleCookieEditor}>
             {showCookieEditor ? (t("settings.profile_data_tab.hide_editor") || 'Hide editor') : (t("settings.profile_data_tab.edit_cookies") || 'Edit cookies')}
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => void onPickCookieFile()}>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void onPickCookieFile()}
+            disabled={!canPickCookieFile}
+            title={!canPickCookieFile ? t('permissions.requiresAdmin') : undefined}
+          >
             <Upload size={14} className="mr-1" />{t("settings.profile_data_tab.import_file")}
           </Button>
           <Button size="sm" variant="secondary" onClick={onClearData}>{t("settings.profile_data_tab.clear_data")}

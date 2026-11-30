@@ -63,6 +63,8 @@ interface SyncPreviewPanelProps {
   previewing: boolean;
   applying: boolean;
   canApply: boolean;
+  /** Overrides the disabled hint (e.g. permission gate reason). */
+  applyDisabledHint?: string;
   conflictMismatches: ModelSyncShaMismatch[] | null;
   onPreview: () => void;
   onApply: () => void;
@@ -74,10 +76,12 @@ export function SyncPreviewPanel({
   previewing,
   applying,
   canApply,
+  applyDisabledHint,
   conflictMismatches,
   onPreview,
   onApply,
 }: SyncPreviewPanelProps) {
+  const disabledHint = applyDisabledHint ?? t('modelSync.preview.applyDisabled');
   const files = preview?.files || [];
   const warnings = preview?.warnings || [];
   const errors = preview?.errors || [];
@@ -115,7 +119,7 @@ export function SyncPreviewPanel({
             disabled={!canApply}
             isLoading={applying}
             leftIcon={<Play size={14} />}
-            title={!canApply ? t('modelSync.preview.applyDisabled') : undefined}
+            title={!canApply ? disabledHint : undefined}
             data-testid="model-sync-apply-button"
           >
             {applying ? t('modelSync.preview.applying') : t('modelSync.preview.apply')}
@@ -125,7 +129,7 @@ export function SyncPreviewPanel({
 
       <div className="mt-3">
         {!canApply ? (
-          <p className="text-[11px] text-slate-500">{t('modelSync.preview.applyDisabled')}</p>
+          <p className="text-[11px] text-slate-500">{disabledHint}</p>
         ) : (
           <p className="text-[11px] text-emerald-300">{t('modelSync.preview.ready')}</p>
         )}

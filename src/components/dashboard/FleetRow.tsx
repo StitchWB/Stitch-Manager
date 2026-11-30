@@ -6,6 +6,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { useAuthStore } from '@/stores/auth';
 
 import { Sparkline } from './Sparkline';
 import { TweenNumber } from './TweenNumber';
@@ -71,6 +72,8 @@ export function FleetRow({
 }: FleetRowProps) {
   const [editingTarget, setEditingTarget] = useState(false);
   const ring = statusRing(row);
+  // The target stepper persists via update_settings → section.settings.
+  const canEditTarget = useAuthStore(state => state.hasPermission('section.settings'));
 
   const clamp = (value: number) => Math.min(99, Math.max(0, value));
 
@@ -122,7 +125,7 @@ export function FleetRow({
         onClick={event => event.stopPropagation()}
         onBlur={() => setEditingTarget(false)}
       >
-        {editingTarget ? (
+        {editingTarget && canEditTarget ? (
           <span className="flex items-center gap-0.5">
             <ButtonBase
               type="button"
@@ -154,12 +157,20 @@ export function FleetRow({
           <>
             <TweenNumber value={row.active} className="text-[13px] text-white font-bold tabular-nums" />
             {row.target > 0 ? (
-              <Tooltip content={t('dashboard.cc.fleet.editTarget')} side="top">
+              <Tooltip
+                content={
+                  canEditTarget
+                    ? t('dashboard.cc.fleet.editTarget')
+                    : t('permissions.requiresPermission')
+                }
+                side="top"
+              >
                 <ButtonBase
                   type="button"
                   aria-label={t('dashboard.cc.fleet.editTarget')}
-                  onClick={() => setEditingTarget(true)}
-                  className="text-[10px] tabular-nums text-slate-500 hover:text-slate-300 transition-colors"
+                  onClick={() => canEditTarget && setEditingTarget(true)}
+                  disabled={!canEditTarget}
+                  className="text-[10px] tabular-nums text-slate-500 hover:text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   /{row.target}
                 </ButtonBase>
@@ -168,8 +179,10 @@ export function FleetRow({
               <ButtonBase
                 type="button"
                 aria-label={t('dashboard.cc.fleet.editTarget')}
-                onClick={() => setEditingTarget(true)}
-                className="text-[10px] tabular-nums text-slate-500 hover:text-slate-300 transition-colors"
+                title={!canEditTarget ? t('permissions.requiresPermission') : undefined}
+                onClick={() => canEditTarget && setEditingTarget(true)}
+                disabled={!canEditTarget}
+                className="text-[10px] tabular-nums text-slate-500 hover:text-slate-300 transition-colors disabled:cursor-not-allowed disabled:opacity-60"
               >
                 —
               </ButtonBase>

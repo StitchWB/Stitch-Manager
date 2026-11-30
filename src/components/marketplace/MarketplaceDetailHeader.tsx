@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/Button';
 import { TierBadge } from '@/components/ui/TierBadge';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { useServicePlugins } from '@/hooks/useServicePlugins';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
+import { useAuthStore } from '@/stores/auth';
 import { t } from '@/lib/i18n';
 import { hasPluginUpdate } from '@/lib/backend/modules/marketplace';
 import { isBundledProviderPlugin } from '@/constants/providerIds';
@@ -43,6 +45,12 @@ export function MarketplaceDetailHeader({
   const bundledLocal = item.bundled === true || isBundledProviderPlugin(item.id);
 
   const navigate = useNavigate();
+  // set_service_plugin_enabled is admin_only on the backend — the
+  // enable/disable toggle is disabled with a reason for non-admins. The
+  // Logs button navigates to /logs which requires section.logs — hide it
+  // when the key is missing.
+  const isAdmin = useEffectiveAdmin();
+  const canSeeLogs = useAuthStore(state => state.hasPermission('section.logs'));
   const servicePlugins = useServicePlugins();
   const servicePlugin = servicePlugins.find(p => p.id === item.id);
   const contributesPage =
@@ -220,7 +228,7 @@ export function MarketplaceDetailHeader({
             </Tooltip>
           ))}
 
-        {item.installed && (
+        {item.installed && canSeeLogs && (
           <Tooltip content={t('marketplace.logsTooltip')}>
             <span>
               <Button
@@ -247,7 +255,8 @@ export function MarketplaceDetailHeader({
                 variant="ghost"
                 data-testid="toggle-enabled"
                 onClick={() => onToggleEnabled(item, runtimeDisabled)}
-                disabled={busy}
+                disabled={busy || !isAdmin}
+                title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
                 leftIcon={<Power className="w-3.5 h-3.5" />}
               >
                 {runtimeDisabled

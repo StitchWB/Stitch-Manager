@@ -12,6 +12,7 @@ import {
 } from '@/components/ui';
 import { useLogsStore } from '../../../stores/logs';
 import { useAiGatewayStore } from '../../../stores/aiGateway';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import type { ProviderCapability, RequestTrace } from '../../../lib/backend/modules/aiProxy';
 import type { ProxySettings, ProxyStatus } from '../../../types/generated';
 
@@ -49,10 +50,14 @@ export function MonitorOverview({
   const logs = useLogsStore(state => state.logs);
   const gateway = useAiGatewayStore(state => state.routingStatus?.gateway ?? null);
   const fetchRoutingStatus = useAiGatewayStore(state => state.fetchRoutingStatus);
+  // get_ai_gateway_routing_status is admin_only — non-admins skip the poll
+  // and the gateway health row shows the reason instead of "checking".
+  const isAdmin = useEffectiveAdmin();
 
   useEffect(() => {
+    if (!isAdmin) return;
     void fetchRoutingStatus();
-  }, [fetchRoutingStatus]);
+  }, [fetchRoutingStatus, isAdmin]);
   const latestLimitLog = useMemo(
     () => logs.find(l => l.source === 'ai_proxy.limits' || l.source === 'ai_proxy.compat'),
     [logs]
@@ -108,12 +113,14 @@ export function MonitorOverview({
       {
         id: 'gateway',
         label: t('aiHub.proxy.gatewayLabel'),
-        value: gateway === null
-          ? t('aiHub.proxy.gatewayChecking')
-          : gateway.running
-            ? `${t('aiHub.proxy.gatewayEmbedded')} · ${gateway.baseUrl}`
-            : t('aiHub.proxy.stopped'),
-        tone: gateway === null ? 'default' : gateway.running ? 'success' : 'warning',
+        value: !isAdmin
+          ? t('permissions.requiresAdmin')
+          : gateway === null
+            ? t('aiHub.proxy.gatewayChecking')
+            : gateway.running
+              ? `${t('aiHub.proxy.gatewayEmbedded')} · ${gateway.baseUrl}`
+              : t('aiHub.proxy.stopped'),
+        tone: !isAdmin ? 'muted' : gateway === null ? 'default' : gateway.running ? 'success' : 'warning',
       },
       {
         id: 'status',
@@ -154,7 +161,7 @@ export function MonitorOverview({
     }
 
     return rows;
-  }, [proxyStatus, proxySettings, isExternallyRunning, gateway]);
+  }, [proxyStatus, proxySettings, isExternallyRunning, gateway, isAdmin]);
 
   const requestRows = useMemo(
     () => [

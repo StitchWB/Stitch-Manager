@@ -57,6 +57,7 @@ export interface ChatTranslations {
     setupRequestsToday: string;
     startProxy: string;
     statusConnected: string;
+    statusConnecting: string;
     statusDisconnected: string;
     stopGeneration: string;
     subtitle: string;
@@ -64,12 +65,20 @@ export interface ChatTranslations {
     suggestionHelpDebug: string;
     suggestionWriteFunction: string;
     systemPromptLabel: string;
+    systemPromptPlaceholder: string;
     temperatureLabel: string;
     thinking: string;
     title: string;
     unknownProvider: string;
     you: string;
     rename: string;
+    renameSessionLabel: string;
     inspector: string;
+    ideClientsHint: string;
+    setupNoModelsCheckProviders: string;
+    setupNeedProviders: string;
+    setupNoModelsFromProxy: string;
+    setupLoadFailed: string;
+    composerUnavailable: string;
   };
 }

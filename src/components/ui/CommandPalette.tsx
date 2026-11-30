@@ -12,21 +12,24 @@ import {
   Search,
 } from 'lucide-react';
 import { useAccountsStore } from '../../stores/accounts';
-import { useAuthStore, effectiveRole } from '../../stores/auth';
+import { useAuthStore } from '../../stores/auth';
+import { isDesktopApp } from '@/lib/backend/core/url';
 import { t } from '@/lib/i18n';
 
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const { refreshAllAccounts } = useAccountsStore();
-  const authEnabled = useAuthStore(state => state.enabled);
-  const authUser = useAuthStore(state => state.user);
+  const hasPermission = useAuthStore(state => state.hasPermission);
 
-  // When auth is disabled, show everything (desktop mode). When enabled,
-  // only admins see admin-only destinations; non-admins see the user set.
-  // Uses the EFFECTIVE role so an admin previewing a non-admin role loses
-  // admin-only destinations until they exit the preview.
-  const isAdmin = !authEnabled || effectiveRole(authUser) === 'admin';
+  // Gate palette destinations on the same section.* keys the Sidebar uses
+  // (hasPermission fails open on desktop / not-yet-loaded). The patcher is
+  // a desktop-only surface in the Sidebar, so it mirrors that check.
+  const canAutoreg = hasPermission('section.autoreg');
+  const canAiHub = hasPermission('section.ai_hub');
+  const canSettings = hasPermission('section.settings');
+  const canLogs = hasPermission('section.logs');
+  const desktop = isDesktopApp();
 
   // Toggle on Cmd+K / Ctrl+K
   useEffect(() => {
@@ -90,7 +93,7 @@ export function CommandPalette() {
               >
                 {t('sidebar.accounts')}
               </CommandItem>
-              {isAdmin && (
+              {canAutoreg && (
                 <CommandItem
                   icon={<RefreshCw />}
                   onSelect={() => runCommand(() => navigate('/autoreg'))}
@@ -98,17 +101,17 @@ export function CommandPalette() {
                   {t('sidebar.autoReg')}
                 </CommandItem>
               )}
-              {isAdmin && (
+              {desktop && (
                 <CommandItem icon={<Code />} onSelect={() => runCommand(() => navigate('/patcher'))}>
                   {t('sidebar.idePatch')}
                 </CommandItem>
               )}
-              {isAdmin && (
+              {canAiHub && (
                 <CommandItem icon={<Key />} onSelect={() => runCommand(() => navigate('/ai/providers'))}>
                   {t('commandPalette.apiKeys')}
                 </CommandItem>
               )}
-              {isAdmin && (
+              {canSettings && (
                 <CommandItem
                   icon={<Settings />}
                   onSelect={() => runCommand(() => navigate('/settings'))}
@@ -116,7 +119,7 @@ export function CommandPalette() {
                   {t('sidebar.settings')}
                 </CommandItem>
               )}
-              {isAdmin && (
+              {canLogs && (
                 <CommandItem icon={<FileText />} onSelect={() => runCommand(() => navigate('/logs'))}>
                   {t('sidebar.logs')}
                 </CommandItem>

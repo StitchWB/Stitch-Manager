@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Layers3, Power, RefreshCw, RotateCcw } from 'lucide-react';
+import { Layers3, Lock, Power, RefreshCw, RotateCcw } from 'lucide-react';
 
 import { Badge, Button, EmptyState, GlassCard, SkeletonLoader } from '@/components/ui';
 import type { BadgeProps } from '@/components/ui';
@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useAiGatewayStore } from '@/stores/aiGateway';
 import { useAppStore } from '@/stores/app';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 const ROLE_VARIANTS: Record<RoleRoutingState, BadgeProps['variant']> = {
   active: 'success',
@@ -231,12 +232,16 @@ export function RoleChainBoard() {
   const language = useAppStore(state => state.language);
   const locale = language === 'ru' ? 'ru-RU' : 'en-US';
   const [pendingEntryId, setPendingEntryId] = useState<string | null>(null);
+  // get_ai_gateway_routing_status is admin_only on the backend — non-admins
+  // get a clean no-access card instead of a raw 403 error banner.
+  const isAdmin = useEffectiveAdmin();
 
   useEffect(() => {
+    if (!isAdmin) return;
     void fetchRoutingStatus();
     const timer = window.setInterval(() => void fetchRoutingStatus(), 30_000);
     return () => window.clearInterval(timer);
-  }, [fetchRoutingStatus]);
+  }, [fetchRoutingStatus, isAdmin]);
 
   const runEntryAction = (entryId: string, action: () => Promise<void>) => {
     if (pendingEntryId) return;
@@ -266,6 +271,19 @@ export function RoleChainBoard() {
     if (!entryId) return;
     runEntryAction(entryId, () => resetRoleChainEntry(entryId));
   };
+
+  if (!isAdmin) {
+    return (
+      <GlassCard className="p-4" data-testid="role-chain-board">
+        <EmptyState
+          icon={Lock}
+          title={t('permissions.noAccessTitle')}
+          description={t('permissions.noAccessDescription')}
+          compact
+        />
+      </GlassCard>
+    );
+  }
 
   if (loading && !routingStatus) {
     return (

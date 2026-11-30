@@ -192,6 +192,7 @@ export const ai: AiTranslations = {
         noEndpoints: "Нет доступных провайдеров. Сначала создайте провайдер в AI Gateway.",
       },
       selectGroup: "Выберите группу",
+      selectGroupHint: "Выберите группу, чтобы увидеть её общие ключи и участников.",
       settings: {
         nameLabel: "Название группы",
         save: "Сохранить",

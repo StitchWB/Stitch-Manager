@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Plus, Repeat, Settings as SettingsIcon } from 'lucide-react';
+import { ArrowRight, Plus, Repeat, Settings as SettingsIcon } from 'lucide-react';
 
 import Header from '../components/layout/Header';
 import { AutomationTopTabs, resolveAutomationTab } from '../components/automation/AutomationTopTabs';
@@ -19,6 +19,7 @@ import type { ScheduledTask, SettingsData } from '../types/generated';
 
 import Scheduler from './Scheduler';
 import Scenarios from './Scenarios';
+import { CreateTaskModal } from './Scheduler/components/CreateTaskModal';
 import { AutomationTab } from '../components/registration/AutomationTab';
 
 function formatNextRun(epochSeconds: number | null): string {
@@ -48,6 +49,10 @@ export default function Automation() {
     settings: null,
     bgConfig: null,
   });
+  // Manual-create path for the embedded Scheduler: the create modal is
+  // store-backed (create_task refreshes the shared task list), so hosting it
+  // here gives the schedule tab the same modal without an embedded-only fork.
+  const [showCreateTask, setShowCreateTask] = useState(false);
 
   const refreshKpis = useCallback(async () => {
     const [tasksResult, settingsResult, bgResult] = await Promise.allSettled([
@@ -137,10 +142,16 @@ export default function Automation() {
     return {
       description: t('automation.schedule.subtitle'),
       actions: (
-        <Button variant="primary" onClick={() => navigate('/scheduler')}>
-          <Plus size={16} />
-          {t('sidebar.scheduler')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="primary" onClick={() => setShowCreateTask(true)}>
+            <Plus size={16} />
+            {t('scheduler.addTask')}
+          </Button>
+          <Button variant="secondary" onClick={() => navigate('/scheduler')}>
+            <ArrowRight size={16} />
+            {t('sidebar.scheduler')}
+          </Button>
+        </div>
       ) as React.ReactNode,
     };
   }, [currentTab, navigate]);
@@ -168,6 +179,15 @@ export default function Automation() {
           </div>
         )}
       </div>
+
+      {showCreateTask && (
+        <CreateTaskModal
+          onClose={() => {
+            setShowCreateTask(false);
+            void refreshKpis();
+          }}
+        />
+      )}
     </div>
   );
 }

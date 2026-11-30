@@ -62,6 +62,7 @@ import { users } from './ru/users';
 import { ai } from './ru/ai';
 import { modelSync } from './ru/modelSync';
 import { admin } from './ru/admin';
+import { permissions } from './ru/permissions';
 import { velly } from './ru/velly';
 
 export const ru: Translations = {
@@ -128,5 +129,6 @@ export const ru: Translations = {
   ...ai,
   ...modelSync,
   ...admin,
+  ...permissions,
   ...velly,
 };

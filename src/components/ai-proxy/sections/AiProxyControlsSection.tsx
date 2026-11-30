@@ -3,6 +3,7 @@ import { Copy, Power, RefreshCw } from 'lucide-react';
 import { cn } from '../../../lib/utils';
 import type { ProxySettings, ProxyStatus } from '../../../types/generated';
 import { t } from '@/lib/i18n';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
   Button,
   GlassCard,
@@ -96,6 +97,9 @@ export function AiProxyControlsSection({
   showConfigActions = true,
   showRuntimeActions = true,
 }: AiProxyControlsSectionProps) {
+  // update_proxy_settings and start/stop_kiro_proxy are admin_only on the
+  // backend — non-admins get the save/start-stop buttons disabled.
+  const isAdmin = useEffectiveAdmin();
   if (!visible) return null;
   const isExternallyRunning = Boolean(proxyStatus?.running && !proxyStatus?.managedByApp);
   const running = Boolean(proxyStatus?.running);
@@ -265,7 +269,8 @@ export function AiProxyControlsSection({
                 variant="ghost"
                 size="sm"
                 onClick={onResetDraft}
-                disabled={!isProxyDraftDirty || proxySaving || proxyBusy}
+                disabled={!isProxyDraftDirty || proxySaving || proxyBusy || !isAdmin}
+                title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
               >
                 {t('aiHub.actions.reset')}
               </Button>
@@ -273,7 +278,8 @@ export function AiProxyControlsSection({
                 variant="primary"
                 size="sm"
                 onClick={onSaveSettings}
-                disabled={proxySaving || !proxyDraft || !isProxyDraftDirty || proxyBusy}
+                disabled={proxySaving || !proxyDraft || !isProxyDraftDirty || proxyBusy || !isAdmin}
+                title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
               >
                 {proxySaving ? t('aiHub.actions.saving') : t('aiHub.actions.saveSettings')}
               </Button>
@@ -286,7 +292,8 @@ export function AiProxyControlsSection({
                 variant={running ? 'danger' : 'primary'}
                 size="sm"
                 onClick={onStartStopProxy}
-                disabled={proxyBusy || proxySaving}
+                disabled={proxyBusy || proxySaving || !isAdmin}
+                title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
                 leftIcon={<Power size={14} />}
               >
                 {proxyBusy

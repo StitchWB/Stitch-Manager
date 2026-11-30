@@ -13,6 +13,7 @@ import {
   type AuthImportResult,
 } from '../../lib/backend/modules/aiProxy';
 import { useLocalChatToken } from '../../hooks/useLocalChatToken';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { useOverlayChrome } from '../../hooks/useOverlayChrome';
 import { proxyKeysList } from '../../lib/backend/modules/aiGateway';
 import { fetchProxyStatusNow } from '../../stores/aiProxy';
@@ -78,6 +79,8 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
   const [copyStatus, setCopyStatus] = useState<string | null>(null);
   const [autoImportInProgress, setAutoImportInProgress] = useState(false);
   const [autoImportResult, setAutoImportResult] = useState<AuthImportResult | null>(null);
+  // start_kiro_proxy is admin_only on the backend.
+  const isAdmin = useEffectiveAdmin();
   const localToken = useLocalChatToken();
 
   const detectIDEs = useCallback(async () => {
@@ -786,7 +789,8 @@ export function IdeConfigWizard({ isOpen, onClose }: IdeConfigWizardProps) {
                   <Button
                     variant="secondary"
                     onClick={handleStartProxyFromWizard}
-                    disabled={isLoading || autoCheckInProgress}
+                    disabled={isLoading || autoCheckInProgress || !isAdmin}
+                    title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
                   >
                     {t('aiHub.actions.startProxy')}
                   </Button>

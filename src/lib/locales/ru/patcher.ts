@@ -22,7 +22,7 @@ export const patcher: PatcherTranslations = {
     loadingBackups: "Загрузка бэкапов...",
     noBackups: "Нет бэкапов",
     noIdesDetected: "IDE не обнаружены.",
-    noIdesDetectedDescription: "No Ides Detected Description",
+    noIdesDetectedDescription: "На этом компьютере не найдено поддерживаемых IDE.",
     patched: "Патчен",
     canPatch: "Готов",
     running: "Запущен",

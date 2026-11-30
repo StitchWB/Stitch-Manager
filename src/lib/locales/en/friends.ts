@@ -49,7 +49,7 @@ export const friends: FriendsTranslations = {
       colActions: "Actions",
       statusActive: "Active",
       statusInactive: "Inactive",
-      fieldTitle: "Title",
+      fieldTitle: "Name",
       fieldUrl: "URL",
       fieldDescription: "Description",
       fieldType: "Type",

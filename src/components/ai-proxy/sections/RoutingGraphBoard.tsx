@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
 import { useAppStore } from '@/stores/app';
 import { useAiGatewayStore } from '@/stores/aiGateway';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 // ponytail: CSS-only routing graph — no ReactFlow, no deps, just divs
 
@@ -214,10 +215,15 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
   const gateway = useAiGatewayStore(state => state.routingStatus?.gateway ?? null);
   const fetchRoutingStatus = useAiGatewayStore(state => state.fetchRoutingStatus);
   const running = Boolean(props.proxyStatus?.running);
+  // get_ai_gateway_routing_status and start/stop_kiro_proxy are admin_only —
+  // non-admins skip the fetch (gateway cell hidden) and the proxy node's
+  // start/stop action is disabled.
+  const isAdmin = useEffectiveAdmin();
 
   useEffect(() => {
+    if (!isAdmin) return;
     void fetchRoutingStatus();
-  }, [fetchRoutingStatus]);
+  }, [fetchRoutingStatus, isAdmin]);
 
   const c = {
     sources: t('aiProxy.routingBoard.sources'),
@@ -295,7 +301,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
       statusLabel: running ? c.run : c.stop,
       actionLabel: running ? c.stop2 : c.start,
       actionVariant: running ? 'danger' : 'primary',
-      onAction: props.onStartStopProxy, actionDisabled: props.proxyBusy,
+      onAction: props.onStartStopProxy, actionDisabled: props.proxyBusy || !isAdmin,
       action2Label: c.set, onAction2: props.onOpenProxy,
     },
     {
@@ -327,12 +333,14 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <div className="rounded-md border border-indigo-400/20 bg-indigo-500/[0.08] px-2 py-1 text-right">
-            <div className="text-2xs uppercase tracking-wide text-indigo-200">{c.gateway}</div>
-            <div className="font-mono text-[10px] text-slate-300">
-              {gateway === null ? c.checking : gateway.running ? gateway.baseUrl : c.stop}
+          {isAdmin ? (
+            <div className="rounded-md border border-indigo-400/20 bg-indigo-500/[0.08] px-2 py-1 text-right">
+              <div className="text-2xs uppercase tracking-wide text-indigo-200">{c.gateway}</div>
+              <div className="font-mono text-[10px] text-slate-300">
+                {gateway === null ? c.checking : gateway.running ? gateway.baseUrl : c.stop}
+              </div>
             </div>
-          </div>
+          ) : null}
           <StatusBadge status={running ? 'active' : 'inactive'} size="sm" withDot>
             {c.legacyPrefix}{running ? c.run : c.stop}
           </StatusBadge>

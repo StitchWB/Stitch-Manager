@@ -96,7 +96,7 @@ async def cmd_model_sync_opencode_credential_repair(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("model_sync_restore")
+@register_command("model_sync_restore", admin_only=True)
 async def cmd_model_sync_restore(params: dict) -> dict:
     """Restore one or more files from backups written by apply."""
     try:

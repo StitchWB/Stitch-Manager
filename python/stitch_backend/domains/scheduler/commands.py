@@ -171,7 +171,7 @@ async def cmd_delete_task(params: dict) -> dict:
     return result
 
 
-@register_command("toggle_scheduled_task")
+@register_command("toggle_scheduled_task", admin_only=True)
 async def cmd_toggle_task(params: dict) -> dict:
     """Toggle a task's enabled state."""
     task_id = int(params.get("taskId", params.get("task_id", 0)))
@@ -233,7 +233,7 @@ async def cmd_get_executions(db: AsyncSession, params: dict) -> list[dict]:
 # ── Scheduler service control ─────────────────────────────────────────────────
 
 
-@register_command("start_scheduler")
+@register_command("start_scheduler", admin_only=True)
 async def cmd_start_scheduler(params: dict) -> dict:
     """Start the scheduler worker."""
     worker = get_worker()
@@ -241,7 +241,7 @@ async def cmd_start_scheduler(params: dict) -> dict:
     return {"running": True}
 
 
-@register_command("stop_scheduler")
+@register_command("stop_scheduler", admin_only=True)
 async def cmd_stop_scheduler(params: dict) -> dict:
     """Stop the scheduler worker."""
     worker = get_worker()
@@ -266,7 +266,7 @@ async def cmd_get_templates(db: AsyncSession, params: dict) -> list[dict]:
     return [template_to_dict(t) for t in templates]
 
 
-@command("create_scheduler_template")
+@command("create_scheduler_template", admin_only=True)
 async def cmd_create_template(db: AsyncSession, params: dict) -> int:
     """Create a new scheduler template."""
     name = str(params.get("name", ""))
@@ -278,7 +278,7 @@ async def cmd_create_template(db: AsyncSession, params: dict) -> int:
     return await create_template(db, name, description, task_type, schedule, config)
 
 
-@command("update_scheduler_template")
+@command("update_scheduler_template", admin_only=True)
 async def cmd_update_template(db: AsyncSession, params: dict) -> dict:
     """Update an existing scheduler template."""
     tmpl_data = params.get("template", params)
@@ -302,7 +302,7 @@ async def cmd_update_template(db: AsyncSession, params: dict) -> dict:
     return template_to_dict(existing)
 
 
-@command("delete_scheduler_template")
+@command("delete_scheduler_template", admin_only=True)
 async def cmd_delete_template(db: AsyncSession, params: dict) -> dict:
     """Delete a scheduler template."""
     template_id = int(params.get("templateId", params.get("template_id", 0)))
@@ -311,7 +311,7 @@ async def cmd_delete_template(db: AsyncSession, params: dict) -> dict:
     return {"deleted": template_id}
 
 
-@register_command("create_scheduled_task_from_template")
+@register_command("create_scheduled_task_from_template", admin_only=True)
 async def cmd_create_from_template(params: dict) -> int:
     """Create a scheduled task from a template."""
     template_id = int(params.get("templateId", params.get("template_id", 0)))

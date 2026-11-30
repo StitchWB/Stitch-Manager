@@ -168,7 +168,7 @@ export const settings: SettingsTranslations = {
       title: "Browser Extension"
     },
     failedToSave: "Failed",
-    formatLabel: "Format Label",
+    formatLabel: "Format",
     general: {
       appearance: "Appearance",
       appearanceDescription: "Choose theme.",
@@ -239,8 +239,8 @@ export const settings: SettingsTranslations = {
       title: "Patcher"
     },
     profile_add_proxy_modal: {
-      http: "Http",
-      socks5: "Socks5"
+      http: "HTTP",
+      socks5: "SOCKS5"
     },
     profile_data_tab: {
       clear_data: "Clear data",
@@ -294,30 +294,30 @@ export const settings: SettingsTranslations = {
     },
     proxySettingsSection: {
       example: "Example",
-      hostLabel: "Host Label",
-      loginLabel: "Login Label",
-      passwordLabel: "Password Label",
-      portLabel: "Port Label",
-      proxyReady: "Proxy Ready",
-      proxyRecognizedSuccess: "Proxy Recognized Success",
-      proxyTypeLabel: "Proxy Type Label",
-      proxyUrlLabel: "Proxy Url Label",
-      proxyUrlPlaceholder: "Proxy Url Placeholder",
-      statusLabel: "Status Label",
-      supportedFormats: "Supported Formats",
-      typeLabel: "Type Label",
-      useProxyListLabel: "Use Proxy List Label",
-      withAuth: "With Auth",
-      withoutAuth: "Without Auth"
+      hostLabel: "Host",
+      loginLabel: "Login",
+      passwordLabel: "Password",
+      portLabel: "Port",
+      proxyReady: "Proxy ready",
+      proxyRecognizedSuccess: "Proxy recognized",
+      proxyTypeLabel: "Proxy type",
+      proxyUrlLabel: "Proxy URL",
+      proxyUrlPlaceholder: "host:port or scheme://user:pass@host:port",
+      statusLabel: "Status",
+      supportedFormats: "Supported formats",
+      typeLabel: "Type",
+      useProxyListLabel: "Use proxy list",
+      withAuth: "With auth",
+      withoutAuth: "Without auth"
     },
     proxy_library_section: {
-      http: "Http",
+      http: "HTTP",
       line: "Line",
-      socks5: "Socks5"
+      socks5: "SOCKS5"
     },
     proxy_settings_section: {
-      http: "Http",
-      socks5: "Socks5"
+      http: "HTTP",
+      socks5: "SOCKS5"
     },
     proxy_settings_section_v2: {
       description: "A single proxy for all operations when you don't need the library.",
@@ -394,7 +394,7 @@ export const settings: SettingsTranslations = {
       uninstallFailed: "Failed to uninstall plugin",
       archived: "archived",
       archivedHint: "Archived by maintainer",
-      upstreamLabel: "upstream",
+      upstreamLabel: "Upstream",
       installedTitle: "Installed Community Plugins",
       installedDescription: "Community packages currently installed locally.",
       installedEmpty: "No community plugins installed.",

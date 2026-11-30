@@ -29,6 +29,7 @@ import {
   type ModelSyncStatusResponse,
   type ModelSyncTarget,
 } from '@/lib/backend/modules/modelSync';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '@/lib/i18n';
 
 function emptyRoleSelections(): Record<string, OmpRoleSelection> {
@@ -139,7 +140,11 @@ export default function ModelSync() {
   }, []);
 
   useEffect(() => {
-    void load(true);
+    // queueMicrotask keeps the synchronous setState inside `load` out of the
+    // effect body (react-hooks/set-state-in-effect).
+    queueMicrotask(() => {
+      void load(true);
+    });
   }, [load]);
 
   const buildPlanParams = useCallback((): ModelSyncPlanParams => {
@@ -302,8 +307,12 @@ export default function ModelSync() {
     }
   }, []);
 
+  // model_sync_apply / model_sync_restore are admin_only on the backend —
+  // non-admins get the buttons disabled with a reason.
+  const isAdmin = useEffectiveAdmin();
+
   const canApply = Boolean(
-    preview?.ok && previewIsFresh && !previewing && !applying && status?.gatewayRunning,
+    isAdmin && preview?.ok && previewIsFresh && !previewing && !applying && status?.gatewayRunning,
   );
 
   return (
@@ -435,6 +444,7 @@ export default function ModelSync() {
                 previewing={previewing}
                 applying={applying}
                 canApply={canApply}
+                applyDisabledHint={!isAdmin ? t('permissions.requiresAdmin') : undefined}
                 conflictMismatches={conflictMismatches}
                 onPreview={() => void handlePreview()}
                 onApply={() => void handleApply()}
@@ -445,6 +455,7 @@ export default function ModelSync() {
                 restoringPath={restoringPath}
                 restoreMessage={restoreMessage}
                 restoreError={restoreError}
+                canRestore={isAdmin}
                 onRestore={file => void handleRestore(file)}
               />
             </section>

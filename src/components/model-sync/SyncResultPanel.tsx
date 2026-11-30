@@ -13,6 +13,8 @@ interface SyncResultPanelProps {
   restoringPath: string | null;
   restoreMessage: string | null;
   restoreError: string | null;
+  /** model_sync_restore is admin_only — false disables the restore button. */
+  canRestore?: boolean;
   onRestore: (file: ModelSyncApplyFileResult) => void;
 }
 
@@ -21,6 +23,7 @@ export function SyncResultPanel({
   restoringPath,
   restoreMessage,
   restoreError,
+  canRestore = true,
   onRestore,
 }: SyncResultPanelProps) {
   if (!result) return null;
@@ -118,6 +121,8 @@ export function SyncResultPanel({
                     size="xs"
                     onClick={() => onRestore(file)}
                     isLoading={restoringPath === file.path}
+                    disabled={!canRestore}
+                    title={!canRestore ? t('permissions.requiresAdmin') : undefined}
                     leftIcon={<RotateCcw size={12} />}
                   >
                     {restoringPath === file.path
