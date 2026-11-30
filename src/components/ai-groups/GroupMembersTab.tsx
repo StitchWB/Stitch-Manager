@@ -240,7 +240,10 @@ export function GroupMembersTab({ groupId, isOwner, currentUserId, onLeft }: Gro
 
   const listboxId = 'invite-user-listbox';
 
-  const pendingSection = invites.length > 0 ? (
+  // Pending invites are owner-visible only: the backend allows revoke only
+  // for the owner (or the inviter — but only owners can invite here), so
+  // members never see the section.
+  const pendingSection = isOwner && invites.length > 0 ? (
     <div className="border-t border-white/[0.06] pt-3 mt-3">
       <div className="text-[10px] uppercase tracking-wider text-slate-500 mb-2">
         {t('ai.groups.invite.pending')}

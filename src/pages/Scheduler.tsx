@@ -38,6 +38,7 @@ import {
 import { formatDistanceToNow } from 'date-fns';
 import { ru as dateFnsRu } from 'date-fns/locale';
 import type { SchedulerTemplate } from '../lib/backend/modules/scheduler';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { formatDateTime } from '@/lib/utils';
 import { Button, ConfirmActionButton, EmptyState, GlassCard, IconButton, Modal, PageHeader, ProgressBar, StatCard, StatusBadge, Toggle } from '@/components/ui';
 
@@ -196,6 +197,10 @@ interface SchedulerProps {
 
 export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
+  // All scheduler mutations (task CRUD/toggle/run-now, template CRUD,
+  // create-from-template, worker start/stop) are admin_only on the backend.
+  const isAdmin = useEffectiveAdmin();
+  const adminGateTitle = !isAdmin ? t('permissions.requiresAdmin') : undefined;
   const {
     tasks,
     templates,
@@ -523,7 +528,13 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
           description={t('scheduler.pageDescription')}
           actions={
             <div className="flex items-center gap-2">
-              <Button variant={isRunning ? 'danger' : 'secondary'} size="sm" onClick={handleToggleScheduler}>
+              <Button
+                variant={isRunning ? 'danger' : 'secondary'}
+                size="sm"
+                onClick={handleToggleScheduler}
+                disabled={!isAdmin}
+                title={adminGateTitle}
+              >
                 {isRunning ? (
                   <>
                     <Pause size={14} />
@@ -537,7 +548,13 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
                 )}
               </Button>
 
-              <Button variant="primary" size="sm" onClick={() => openCreateTaskModal('manual', null)}>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => openCreateTaskModal('manual', null)}
+                disabled={!isAdmin}
+                title={adminGateTitle}
+              >
                 <Plus size={14} />
                 {t('scheduler.addTask')}
               </Button>
@@ -600,11 +617,21 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <Button variant="secondary" onClick={openCreateTemplate}>
+              <Button
+                variant="secondary"
+                onClick={openCreateTemplate}
+                disabled={!isAdmin}
+                title={adminGateTitle}
+              >
                 <Plus size={16} />
 {t('scheduler.newTemplateButton')}
               </Button>
-              <Button variant="secondary" onClick={() => openCreateTaskModal('template', null)}>
+              <Button
+                variant="secondary"
+                onClick={() => openCreateTaskModal('template', null)}
+                disabled={!isAdmin}
+                title={adminGateTitle}
+              >
                 <Plus size={16} />
                 {t('scheduler.newFromTemplateButton')}
               </Button>
@@ -634,18 +661,24 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <IconButton
-                          title={t('scheduler.createTaskFromTemplateTooltip')}
+                          title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.createTaskFromTemplateTooltip')}
+                          disabled={!isAdmin}
                           onClick={() => openCreateTaskModal('template', tpl.id)}
                         >
                           <CopyPlus size={16} />
                         </IconButton>
-                        <IconButton title={t('scheduler.editTemplateTooltip')} onClick={() => openEditTemplate(tpl)}>
+                        <IconButton
+                          title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.editTemplateTooltip')}
+                          disabled={!isAdmin}
+                          onClick={() => openEditTemplate(tpl)}
+                        >
                           <Pencil size={16} />
                         </IconButton>
                         <ConfirmActionButton
                           iconOnly
-                          title={t('scheduler.titleDeleteTemplate')}
+                          title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.titleDeleteTemplate')}
                           variant="danger"
+                          disabled={!isAdmin}
                           isLoading={templateDeleteLoading}
                           armedLabel={<Trash2 size={16} />}
                           onConfirm={() => void confirmDeleteTemplate(tpl)}
@@ -685,6 +718,8 @@ export default function Scheduler({ embedded = false }: SchedulerProps = {}) {
                           label=""
                           checked={task.enabled}
                           onChange={enabled => handleToggleTask(task.id, enabled)}
+                          disabled={!isAdmin}
+                          tooltip={adminGateTitle}
                         />
                         <h3 className="text-sm font-semibold text-vsc-text">{task.name}</h3>
                         <StatusBadge status={task.enabled ? 'active' : 'inactive'} withDot />
@@ -758,19 +793,28 @@ label={t('scheduler.successRateLabel')}
                     </div>
 
                     <div className="flex items-center gap-2 ml-4">
-                      <IconButton onClick={() => handleExecuteNow(task.id)} title={t('scheduler.titleRunNow')}>
+                      <IconButton
+                        onClick={() => handleExecuteNow(task.id)}
+                        title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.titleRunNow')}
+                        disabled={!isAdmin}
+                      >
                         <Play size={16} />
                       </IconButton>
                       <IconButton onClick={() => setViewingHistory(task.id)} title={t('scheduler.titleViewHistory')}>
                         <Clock size={16} />
                       </IconButton>
-                      <IconButton onClick={() => setEditingTask(task.id)} title={t('scheduler.titleEdit')}>
+                      <IconButton
+                        onClick={() => setEditingTask(task.id)}
+                        title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.titleEdit')}
+                        disabled={!isAdmin}
+                      >
                         <Edit size={16} />
                       </IconButton>
                       <ConfirmActionButton
                         iconOnly
-                        title={t('scheduler.titleDelete')}
+                        title={!isAdmin ? t('permissions.requiresAdmin') : t('scheduler.titleDelete')}
                         variant="danger"
+                        disabled={!isAdmin}
                         armedLabel={<Trash2 size={16} />}
                         onConfirm={() => void handleDeleteTask(task.id)}
                       >

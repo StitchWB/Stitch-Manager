@@ -49,7 +49,7 @@ def _get_proxy_port() -> int:
         return 5580
 
 
-@register_command("start_kiro_proxy")
+@register_command("start_kiro_proxy", admin_only=True)
 async def cmd_start_kiro_proxy(params: dict) -> dict:
     """Start the Kiro proxy server.
 
@@ -105,7 +105,7 @@ async def cmd_start_kiro_proxy(params: dict) -> dict:
     }
 
 
-@register_command("stop_kiro_proxy")
+@register_command("stop_kiro_proxy", admin_only=True)
 async def cmd_stop_kiro_proxy(params: dict) -> dict:
     """Stop the Kiro proxy server.
 

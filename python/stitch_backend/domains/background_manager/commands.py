@@ -52,7 +52,7 @@ async def cmd_get_background_manager_config(params: dict) -> dict:
     return config.model_dump(mode="json", by_alias=True)
 
 
-@command("update_background_manager_config")
+@command("update_background_manager_config", admin_only=True)
 async def cmd_update_background_manager_config(db: AsyncSession, params: dict) -> None:
     """Persist frontend ``{config}`` envelopes and legacy raw config bodies."""
     raw_config = params.get("config", params)

@@ -192,6 +192,7 @@ export const ai: AiTranslations = {
         noEndpoints: "No providers available. Create a provider in AI Gateway first.",
       },
       selectGroup: "Select group",
+      selectGroupHint: "Pick a group to see its shared keys and members.",
       settings: {
         nameLabel: "Group name",
         save: "Save",

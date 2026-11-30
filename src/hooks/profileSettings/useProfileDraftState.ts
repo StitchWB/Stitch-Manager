@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { toast } from 'sonner';
 import { openFileDialog } from '@/lib/fileDialog';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '@/lib/i18n';
 import {
   getProfileSettings,
@@ -44,6 +45,9 @@ export function useProfileDraftState({
   const [existingAliases, setExistingAliases] = useState<string[]>([]);
   const initialDraftRef = useRef<ProfileSettingsV1>(defaultSettings);
   const initialAliasRef = useRef('');
+  // open_file_dialog is admin_only on the backend — the cookie-file picker
+  // button is disabled for non-admins and the handler early-returns.
+  const canUseFileDialogs = useEffectiveAdmin();
 
   const proxyEnabled = Boolean(draft.network.proxy?.enabled);
   const proxyLibraryId = draft.network.proxy?.proxyLibraryId?.trim() || '';
@@ -415,6 +419,7 @@ export function useProfileDraftState({
   };
 
   const handlePickCookieFile = async () => {
+    if (!canUseFileDialogs) return;
     try {
       const selected = await openFileDialog({
         filters: [{ name: 'Cookie files', extensions: ['json', 'txt'] }],
@@ -437,6 +442,7 @@ export function useProfileDraftState({
   };
 
   return {
+    canUseFileDialogs,
     draft,
     aliasDraft,
     loading,

@@ -4,17 +4,17 @@ export const accounts: AccountsTranslations = {
   accounts: {
     account: "Account",
     accountRelations: {
-      noRows: "No Rows",
+      noRows: "No relations yet",
       presets: "Presets",
       save: "Save",
-      title: "Title"
+      title: "Account relations"
     },
     account_auth_links_section: {
-      account_auth_links_accountauthlinks: "Account auth links accountauthlinks",
-      no_accountauthlinks_rows_yet: "No accountauthlinks rows yet",
+      account_auth_links_accountauthlinks: "Account auth links",
+      no_accountauthlinks_rows_yet: "No auth links yet",
       primary: "Primary",
       profile: "Profile",
-      use_channelbrowser_for_codex_browser_auth: "Use channelbrowser for codex browser auth"
+      use_channelbrowser_for_codex_browser_auth: "Use ChannelBrowser for Codex browser auth"
     },
     account_quota_cell: {
       checking: "Checking",
@@ -47,12 +47,12 @@ export const accounts: AccountsTranslations = {
     addAccount: "Add Account",
     addFirstAccount: "Add your first account",
     addFirstAccountToStart: "Add your first account to get started",
-    addNotesPlaceholder: "Add Notes Placeholder",
-    addTagPlaceholder: "Add Tag Placeholder",
+    addNotesPlaceholder: "Add a note…",
+    addTagPlaceholder: "Add a tag…",
     addingAccount: "Adding...",
     advancedData: "Advanced Data",
     allProviders: "All providers",
-    apiKey: "Api Key",
+    apiKey: "API key",
     drawer: {
       credentials: "Credentials",
       sessionProfile: "Session & Profile",
@@ -118,14 +118,14 @@ export const accounts: AccountsTranslations = {
       passwordCopied: "Password copied",
     },
     apiKeyLabel: "Pass",
-    authToken: "Auth Token",
+    authToken: "Auth token",
     auth_methods_section: {
-      auth_methods_authmethods: "Auth methods authmethods",
-      no_authmethods_rows_yet: "No authmethods rows yet",
-      preset_codex_api: "Preset codex api",
-      preset_codex_browser: "Preset codex browser",
-      quick_fill_from_selected_identity: "Quick fill from selected identity",
-      store_secret_references_only_never_raw_api_keys: "Store secret references only never raw api keys"
+      auth_methods_authmethods: "Auth methods",
+      no_authmethods_rows_yet: "No auth methods yet",
+      preset_codex_api: "Codex API preset",
+      preset_codex_browser: "Codex browser preset",
+      quick_fill_from_selected_identity: "Quick-fill from the selected identity",
+      store_secret_references_only_never_raw_api_keys: "Store secret references only — never raw API keys"
     },
     autoRefreshDisabled: "Auto Refresh Disabled",
     autoRefreshEnabled: "Auto Refresh Enabled",
@@ -193,7 +193,7 @@ export const accounts: AccountsTranslations = {
     entityAccountsShort: "Accts",
     entityBrowserProfiles: "Browser profiles",
     entityProfiles: "Profiles",
-    errorsLabel: "Errors Label",
+    errorsLabel: "Errors",
     expiredCountLabel: "Expired accounts",
     exportCsv: "Export",
     hide: "Hide",
@@ -202,7 +202,7 @@ export const accounts: AccountsTranslations = {
       links: "Links",
       loading: "Loading",
       noIdentities: "No Identities",
-      noIdentitiesDesc: "No Identities Desc",
+      noIdentitiesDesc: "No identities configured",
       toasts: {
         connectionRequired: "Set Spreadsheet ID and Service Account JSON first.",
         schemaInitWarnings: "Schema initialized with warnings: {warning}",
@@ -272,9 +272,9 @@ export const accounts: AccountsTranslations = {
       links_writeback: "Links writeback"
     },
     identity_graph_panel: {
-      accounttoauthmethod: "Accounttoauthmethod",
-      authaware_edges_in_graph_now_include: "Authaware edges in graph now include",
-      authmethodtoprofile: "Authmethodtoprofile",
+      accounttoauthmethod: "Account → auth method",
+      authaware_edges_in_graph_now_include: "Auth-aware edges in the graph now include",
+      authmethodtoprofile: "Auth method → profile",
       edges: "Edges",
       nodes: "Nodes",
       showing: "Showing"
@@ -326,10 +326,10 @@ export const accounts: AccountsTranslations = {
     profileOpenSuccess: "Profile opened",
     profileOpenUrlPlaceholder: "https://example.com",
     profileRelations: {
-      noRows: "No Rows",
+      noRows: "No relations yet",
       presets: "Presets",
       save: "Save",
-      title: "Title"
+      title: "Profile relations"
     },
     profileSession: "Profile Session",
     profileSessionClear: "Clear",
@@ -385,8 +385,8 @@ export const accounts: AccountsTranslations = {
     refreshAll: "Refresh All",
     refreshAllExpired: "Refresh All Expired",
     refreshToken: "Refresh Token",
-    registeredLabel: "Registered Label",
-    registrationInfo: "Registration Info",
+    registeredLabel: "Registered",
+    registrationInfo: "Registration info",
     registrationMethod: "Method",
     registrationMethodAuto: "Auto",
     registrationMethodImport: "Import",

@@ -20,6 +20,7 @@ import {
 import type { BrowserEngineId } from '@/lib/browser/engines';
 import { authorizeKiroAccount } from '@/lib/backend';
 import { useAccountsStore } from '../stores/accounts';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '../lib/i18n';
 import {
   normalizeJsonAccounts,
@@ -341,8 +342,12 @@ export function useAccountsActions({
     await fetchAccounts();
   }, [fetchAccounts]);
 
+  // open_file_dialog is admin_only on the backend — the toolbar button is
+  // disabled for non-admins; this early return is the backstop.
+  const isAdmin = useEffectiveAdmin();
+
   const handleImportAccounts = useCallback(async () => {
-    if (isImporting) return;
+    if (isImporting || !isAdmin) return;
     setIsImporting(true);
 
     try {
@@ -370,7 +375,7 @@ export function useAccountsActions({
     } finally {
       setIsImporting(false);
     }
-  }, [importFromText, isImporting, setIsImporting]);
+  }, [importFromText, isImporting, isAdmin, setIsImporting]);
 
   const handleImportFromClipboard = useCallback(async () => {
     if (isImporting) return;

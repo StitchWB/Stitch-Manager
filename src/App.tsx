@@ -21,6 +21,7 @@ import { useAiProxyStore } from './stores/aiProxy';
 import { CommandPalette } from '@/components/ui/CommandPalette';
 import { ConfirmDialogHost } from '@/components/ui/ConfirmDialogHost';
 import { AdminRoute } from './components/auth/AdminRoute';
+import { SectionRoute } from './components/auth/SectionRoute';
 import { LEGACY_REDIRECTS, LegacyRedirectRoutes } from './components/ai-proxy/LegacyRedirects';
 import { startGatewayFailoverNotifications } from './lib/events/gatewayFailover';
 import { resolveRestoreRoute } from './lib/routing/restoreRoute';
@@ -617,7 +618,7 @@ function App() {
             {/* Public plugin catalog — same page the logged-out gate serves */}
             <Route path="/store" element={<CatalogPage authenticated={Boolean(authUser)} />} />
             {/* Product surface — open to any authenticated user */}
-            <Route path="/autoreg" element={<AutoReg />} />
+            <Route path="/autoreg" element={<SectionRoute section="section.autoreg"><AutoReg /></SectionRoute>} />
             {/* AI Hub — vertical rail layout shared by all /ai/* pages */}
             <Route element={<AiHubLayout />}>
               <Route path="/ai" element={<AiOverview />} />
@@ -639,15 +640,17 @@ function App() {
             </Route>
             {LegacyRedirectRoutes('top-level')}
             <Route path="/patcher" element={isDesktopApp() ? <Patcher /> : <Navigate to="/app" replace />} />
-            <Route path="/scheduler" element={<Scheduler />} />
-            <Route path="/automation" element={<Automation />} />
-            <Route path="/automation/:tab" element={<Automation />} />
-            <Route path="/mail" element={<Mail />} />
-            <Route path="/settings" element={<Settings />} />
-            <Route path="/logs" element={<Logs />} />
+            {/* The standalone /scheduler page is a sibling of /automation
+                (Scheduler embeds there); it shares the automation key. */}
+            <Route path="/scheduler" element={<SectionRoute section="section.automation"><Scheduler /></SectionRoute>} />
+            <Route path="/automation" element={<SectionRoute section="section.automation"><Automation /></SectionRoute>} />
+            <Route path="/automation/:tab" element={<SectionRoute section="section.automation"><Automation /></SectionRoute>} />
+            <Route path="/mail" element={<SectionRoute section="section.mail"><Mail /></SectionRoute>} />
+            <Route path="/settings" element={<SectionRoute section="section.settings"><Settings /></SectionRoute>} />
+            <Route path="/logs" element={<SectionRoute section="section.logs"><Logs /></SectionRoute>} />
             <Route path="/scenarios" element={<Scenarios />} />
             <Route path="/tools" element={<Tools />} />
-            <Route path="/totp" element={<Totp />} />
+            <Route path="/totp" element={<SectionRoute section="section.totp"><Totp /></SectionRoute>} />
             {/* Admin zone — guarded by AdminRoute */}
             <Route path="/admin" element={<AdminRoute><AdminOverview /></AdminRoute>} />
             <Route path="/admin/groups" element={<AdminRoute><GroupsAdmin /></AdminRoute>} />

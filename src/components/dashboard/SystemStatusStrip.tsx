@@ -36,6 +36,8 @@ import {
 } from '../../stores/scheduler';
 import { useSettingsStore } from '../../stores/settings';
 import { useAiGatewayStore } from '../../stores/aiGateway';
+import { useAuthStore } from '../../stores/auth';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 function formatNextRun(unixSeconds: number | null): string {
   if (!unixSeconds) return t('dashboard.systemStrip.scheduler.noNextRun');
@@ -121,6 +123,13 @@ export function SystemStatusStrip() {
   const [proxyBusy, setProxyBusy] = useState(false);
   const [schedulerBusy, setSchedulerBusy] = useState(false);
 
+  // Gate-aware controls:
+  //  - gateway status poll / proxy & scheduler start-stop / auto-switch are
+  //    admin_only commands → admin role required.
+  //  - the replenish toggle writes update_settings → section.settings key.
+  const isAdmin = useEffectiveAdmin();
+  const canEditSettings = useAuthStore(state => state.hasPermission('section.settings'));
+
   const proxyRunning = proxyStatus?.running ?? false;
   const proxyPort = proxyStatus?.port ?? null;
   const gatewayRunning = gatewayStatus?.running ?? false;
@@ -141,6 +150,15 @@ export function SystemStatusStrip() {
     startProxyStatusPolling();
     startSchedulerStatusPolling();
     startTaskPolling();
+    // get_ai_gateway_routing_status is admin_only — skip the poll entirely
+    // for non-admins so the cell shows a neutral state, not 403 spam.
+    if (!isAdmin) {
+      return () => {
+        stopProxyStatusPolling();
+        stopSchedulerStatusPolling();
+        stopTaskPolling();
+      };
+    }
     void fetchRoutingStatus();
     const gatewayTimer = window.setInterval(() => void fetchRoutingStatus(), 30_000);
     return () => {
@@ -149,7 +167,7 @@ export function SystemStatusStrip() {
       stopTaskPolling();
       window.clearInterval(gatewayTimer);
     };
-  }, [fetchRoutingStatus]);
+  }, [fetchRoutingStatus, isAdmin]);
 
   const handleToggleProxy = useCallback(async () => {
     setProxyBusy(true);
@@ -215,6 +233,7 @@ export function SystemStatusStrip() {
   }, [isRunning, startScheduler, stopScheduler]);
 
   const gatewayValue = useMemo(() => {
+    if (!isAdmin) return t('permissions.requiresAdmin');
     if (!gatewayStatus) return t('dashboard.systemStrip.gateway.checking');
     if (gatewayRunning) {
       return gatewayPort
@@ -222,7 +241,7 @@ export function SystemStatusStrip() {
         : t('dashboard.systemStrip.stateOn');
     }
     return t('dashboard.systemStrip.gateway.stopped');
-  }, [gatewayStatus, gatewayRunning, gatewayPort]);
+  }, [isAdmin, gatewayStatus, gatewayRunning, gatewayPort]);
 
   const proxyValue = useMemo(() => {
     if (proxyBusy) return t('common.loading');
@@ -270,16 +289,18 @@ export function SystemStatusStrip() {
           active={proxyRunning}
           loading={proxyBusy}
           tooltip={
-            proxyRunning
-              ? t('dashboard.systemStrip.proxy.tooltipStop')
-              : t('dashboard.systemStrip.proxy.tooltipStart')
+            !isAdmin
+              ? t('permissions.requiresAdmin')
+              : proxyRunning
+                ? t('dashboard.systemStrip.proxy.tooltipStop')
+                : t('dashboard.systemStrip.proxy.tooltipStart')
           }
           control={
             <IconButton
               size="sm"
               variant={proxyRunning ? 'danger' : 'success'}
               onClick={handleToggleProxy}
-              disabled={proxyBusy}
+              disabled={proxyBusy || !isAdmin}
               aria-label={
                 proxyRunning
                   ? t('dashboard.systemStrip.proxy.tooltipStop')
@@ -302,12 +323,17 @@ export function SystemStatusStrip() {
               : t('dashboard.systemStrip.stateOff')
           }
           active={autoReplenishEnabled}
-          tooltip={t('dashboard.systemStrip.replenish.tooltip')}
+          tooltip={
+            !canEditSettings
+              ? t('permissions.requiresPermission')
+              : t('dashboard.systemStrip.replenish.tooltip')
+          }
           control={
             <Toggle
               label=""
               checked={autoReplenishEnabled}
               onChange={handleToggleReplenish}
+              disabled={!canEditSettings}
             />
           }
         />
@@ -325,16 +351,18 @@ export function SystemStatusStrip() {
           active={Boolean(bgConfig?.autoSwitchEnabled)}
           warning={Boolean(bgConfig?.autoSwitchEnabled) && !proxyRunning}
           tooltip={
-            proxyRunning
-              ? t('dashboard.systemStrip.autoSwitch.tooltip')
-              : t('dashboard.systemStrip.autoSwitch.tooltipDisabled')
+            !isAdmin
+              ? t('permissions.requiresAdmin')
+              : proxyRunning
+                ? t('dashboard.systemStrip.autoSwitch.tooltip')
+                : t('dashboard.systemStrip.autoSwitch.tooltipDisabled')
           }
           control={
             <Toggle
               label=""
               checked={Boolean(bgConfig?.autoSwitchEnabled)}
               onChange={handleToggleAutoSwitch}
-              disabled={!bgConfig || !proxyRunning}
+              disabled={!bgConfig || !proxyRunning || !isAdmin}
             />
           }
         />
@@ -349,16 +377,18 @@ export function SystemStatusStrip() {
           warning={statusError !== null}
           loading={schedulerBusy}
           tooltip={
-            isRunning
-              ? t('dashboard.systemStrip.scheduler.tooltipStop')
-              : t('dashboard.systemStrip.scheduler.tooltipStart')
+            !isAdmin
+              ? t('permissions.requiresAdmin')
+              : isRunning
+                ? t('dashboard.systemStrip.scheduler.tooltipStop')
+                : t('dashboard.systemStrip.scheduler.tooltipStart')
           }
           control={
             <IconButton
               size="sm"
               variant={isRunning ? 'danger' : 'success'}
               onClick={handleToggleScheduler}
-              disabled={schedulerBusy}
+              disabled={schedulerBusy || !isAdmin}
               aria-label={
                 isRunning
                   ? t('dashboard.systemStrip.scheduler.tooltipStop')

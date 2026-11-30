@@ -8,6 +8,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { t } from '@/lib/i18n';
 import { openFileDialog } from '@/lib/fileDialog';
 import { isDesktopApp } from '@/lib/backend/core/url';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { submitPlugin, previewRelease, type GateReport } from '@/lib/backend/modules/submissions';
 import { DomainTagsInput, DOMAIN_RE } from '@/components/marketplace/DomainTagsInput';
 
@@ -36,6 +37,9 @@ export function SubmitPluginModal({ isOpen, onClose, onSubmitted }: SubmitPlugin
   const [gateReport, setGateReport] = useState<GateReport | null>(null);
 
   const desktop = isDesktopApp();
+  // open_file_dialog is admin_only on the backend — the zip picker stays
+  // visible but disabled with a reason for non-admins.
+  const canPickZip = useEffectiveAdmin();
 
   const reset = useCallback(() => {
     setTab('release');
@@ -57,6 +61,7 @@ export function SubmitPluginModal({ isOpen, onClose, onSubmitted }: SubmitPlugin
   }, [submitting, reset, onClose]);
 
   const handlePickZip = useCallback(async () => {
+    if (!canPickZip) return;
     setZipError(null);
     try {
       const selected = await openFileDialog({
@@ -68,7 +73,7 @@ export function SubmitPluginModal({ isOpen, onClose, onSubmitted }: SubmitPlugin
     } catch (err) {
       setZipError(err instanceof Error ? err.message : String(err));
     }
-  }, []);
+  }, [canPickZip]);
 
   const handleFetchSha = useCallback(async () => {
     const url = sourceUrl.trim();
@@ -266,7 +271,8 @@ export function SubmitPluginModal({ isOpen, onClose, onSubmitted }: SubmitPlugin
                 variant="secondary"
                 size="sm"
                 onClick={() => void handlePickZip()}
-                disabled={submitting || !desktop}
+                disabled={submitting || !desktop || !canPickZip}
+                title={!canPickZip ? t('permissions.requiresAdmin') : undefined}
               >
                 {t('marketplace.submit.pickZip')}
               </Button>
@@ -274,6 +280,11 @@ export function SubmitPluginModal({ isOpen, onClose, onSubmitted }: SubmitPlugin
             {!desktop && (
               <p className="text-xs text-amber-300/80">
                 {t('marketplace.submit.zipDesktopOnly')}
+              </p>
+            )}
+            {desktop && !canPickZip && (
+              <p className="text-xs text-amber-300/80">
+                {t('permissions.requiresAdmin')}
               </p>
             )}
             {zipError && <p className="text-xs text-red-300">{zipError}</p>}

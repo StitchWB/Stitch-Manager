@@ -495,6 +495,20 @@ export default function Totp() {
               icon={KeyRound}
               title={t('totp.emptyTitle')}
               description={t('totp.emptyDescription')}
+              action={
+                <Button
+                  variant="primary"
+                  size="sm"
+                  leftIcon={<Plus size={14} />}
+                  onClick={() => {
+                    setShowAddForm(true);
+                    setForm(EMPTY_FORM);
+                    setFormError('');
+                  }}
+                >
+                  {t('totp.addKey')}
+                </Button>
+              }
             />
           </div>
         ) : filteredSortedKeys.length === 0 ? (

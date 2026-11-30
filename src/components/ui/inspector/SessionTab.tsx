@@ -10,6 +10,7 @@ import { ButtonBase } from '@/components/ui/ButtonBase';
 import { AccountProxySection } from '@/components/ui/AccountProxySection';
 import { AccountProfileSessionSection } from '@/components/ui/account-details/AccountProfileSessionSection';
 import { openInFileManager } from '@/lib/backend';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import type { Account } from '@/types/generated';
 import type { useAccountRowData } from '@/hooks/useAccountRow';
 
@@ -42,6 +43,8 @@ export function SessionTab({
   onCaptureWebCookies,
   onRefresh,
 }: SessionTabProps) {
+  // open_in_file_manager is admin_only on the backend.
+  const isAdmin = useEffectiveAdmin();
   const formatSessionJSON = (jsonString: string | null): string => {
     if (!jsonString) return t('accounts.notAvailable');
     try {
@@ -69,8 +72,9 @@ export function SessionTab({
                   <span className="text-[10px] text-slate-300 font-mono truncate max-w-[180px]" title={account.browserProfilePath}>
                     {account.browserProfilePath.split(/[/\\]/).slice(-2).join('/')}
                   </span>
-                  <Tooltip content={t('accounts.drawer.openFolder')}>
+                  <Tooltip content={isAdmin ? t('accounts.drawer.openFolder') : t('permissions.requiresAdmin')}>
                     <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
+                      disabled={!isAdmin}
                       onClick={() => { void openInFileManager({ path: account.browserProfilePath! }); }}>
                       <FolderOpen size={10} />
                     </IconButton>

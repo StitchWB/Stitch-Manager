@@ -9,6 +9,9 @@ export interface ActionButton {
   label: string;
   onClick: () => void;
   disabled?: boolean;
+  /** Tooltip shown instead of `label` when the action is disabled (e.g. a
+   *  permission gate reason). Same pattern as OverflowMenu's disabledReason. */
+  disabledReason?: string;
   loading?: boolean;
   variant?: 'default' | 'danger' | 'success' | 'ghost';
   className?: string;
@@ -52,7 +55,10 @@ export const ActionButtonGroup: React.FC<ActionButtonGroupProps> = ({
       {actions.map((action, index) => {
         const Icon = action.icon;
         return (
-          <Tooltip key={index} content={action.label}>
+          <Tooltip
+            key={index}
+            content={action.disabled && action.disabledReason ? action.disabledReason : action.label}
+          >
             <IconButton
               onClick={action.onClick}
               disabled={action.disabled || action.loading}

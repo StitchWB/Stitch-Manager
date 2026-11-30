@@ -25,7 +25,7 @@ export const proxyLibrary: ProxyLibraryTranslations = {
     importedEnabled: "Imported enabled",
     importedStat: "Imported",
     importing: "Importing…",
-    label: "Label",
+    label: "Name",
     loadError: "Failed to load proxy library",
     loading: "Loading…",
     noEntries: "No proxies in library.",

@@ -240,11 +240,11 @@ export const autoReg: AutoRegTranslations = {
       sectionDescription: "Полученные письма",
       deleteButton: "Удалить",
       deleteTooltip: "Удалить сообщение",
-      emptyDescription: "Сообщений пока нет",
-      emptyTitle: "Пусто",
+      emptyDescription: "Здесь появятся полученные письма.",
+      emptyTitle: "Пока пусто",
       from: "От",
       markAsReadTooltip: "Отметить как прочитанное",
-      noSubject: "Без темы",
+      noSubject: "(без темы)",
       readButton: "Открыть"
     },
     inboxProviderSection: {
@@ -265,8 +265,8 @@ export const autoReg: AutoRegTranslations = {
       connectTooltip: "Подключиться к почтовому сервису",
       disconnectTooltip: "Отключиться от почтового сервиса"
     },
-    launchContextProfile: "Профиль запуска",
-    launchContextTarget: "Цель запуска",
+    launchContextProfile: "Профиль: {alias}",
+    launchContextTarget: "Цель: {provider}",
     launchContextTitle: "Контекст запуска",
     launch_pad: {
       python: "Python",
@@ -290,12 +290,12 @@ export const autoReg: AutoRegTranslations = {
     port: "Порт",
     providerReplenishmentSection: {
       accountUnit: "шт.",
-      activeSummary: "Активные аккаунты",
+      activeSummary: "активных",
       description: "Провайдеры, участвующие в автопополнении, и их активные аккаунты.",
       minReserveLabel: "Минимальный резерв",
-      minTooltip: "Минимальный порог активных аккаунтов",
+      minTooltip: "Минимум активных аккаунтов для {label}",
       strategyLabel: "Стратегия",
-      strategyTooltip: "Стратегия пополнения"
+      strategyTooltip: "Стратегия пополнения {label}: держать минимум {minActive} активных аккаунтов (сейчас {current})"
     },
     proxy: "Прокси",
     ready: "Готово",
@@ -308,15 +308,15 @@ export const autoReg: AutoRegTranslations = {
     selectAwsAccount: "Выберите AWS аккаунт",
     soundsTab: {
       alertSoundLabel: "Звук уведомления",
-      captchaSoundTooltip: "Звук при capcha",
-      enableCaptchaSound: "Включить звук capcha",
+      captchaSoundTooltip: "Проигрывать звук при обнаружении капчи",
+      enableCaptchaSound: "Включить звук капчи",
       minUnit: "мин",
       selectSoundPlaceholder: "Выберите звук",
       testButton: "Тест",
       timeoutLabel: "Таймаут",
-      timeoutTitle: "Таймаут capcha",
-      timeoutTooltip: "Сколько ждать решения capcha",
-      title: "Заголовок"
+      timeoutTitle: "Таймаут капчи",
+      timeoutTooltip: "Сколько ждать решения капчи",
+      title: "Звуковые оповещения"
     },
     start: "СТАРТ",
     stop: "СТОП",

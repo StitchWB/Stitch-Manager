@@ -44,6 +44,7 @@ async def cmd_get_log_stats(db: AsyncSession, params: dict) -> dict:
 
     Returns: ``LogStats`` {total, byLevel, bySource, byChannel}
     """
+    await ensure_permission(params, "section.logs")
     from stitch_backend.domains.logging.service import LoggingService
 
     return await LoggingService(db).get_stats()
@@ -88,6 +89,7 @@ async def cmd_clear_logs(db: AsyncSession, params: dict) -> int:
     Params: ``beforeDate`` (ISO 8601 string, optional)
     Returns: number of deleted rows
     """
+    await ensure_permission(params, "section.logs")
     from stitch_backend.domains.logging.service import LoggingService
 
     before_date = params.get("beforeDate")
@@ -109,6 +111,7 @@ async def cmd_export_logs(db: AsyncSession, params: dict) -> str:
     Params: ``filter`` (LogFilter dict), ``format`` ('json'|'csv'|'txt')
     Returns: formatted string
     """
+    await ensure_permission(params, "section.logs")
     from stitch_backend.domains.logging.service import LoggingService
 
     filter_ = params.get("filter")

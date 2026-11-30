@@ -5,6 +5,7 @@ import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { useMarketplaceStore } from '@/stores/marketplace';
 import type { ServicePluginInfo } from '@/lib/backend/modules/servicePlugins';
 
@@ -33,6 +34,9 @@ export function ServiceRow({ plugin, index, restarting, onRestart, onLogs }: Ser
   const icon = useMarketplaceStore(
     state => state.items.find(item => item.id === plugin.id)?.icon ?? null,
   );
+  // restart_service_plugin / get_service_plugin_logs are admin_only on the
+  // backend — non-admins get disabled buttons with a reason tooltip.
+  const isAdmin = useEffectiveAdmin();
 
   return (
     <motion.div
@@ -74,22 +78,31 @@ export function ServiceRow({ plugin, index, restarting, onRestart, onLogs }: Ser
       </span>
 
       <span className="flex items-center justify-end gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-        <Tooltip content={t('dashboard.cc.services.restart')} side="top">
+        <Tooltip
+          content={isAdmin ? t('dashboard.cc.services.restart') : t('permissions.requiresAdmin')}
+          side="top"
+        >
           <ButtonBase
             type="button"
             aria-label={t('dashboard.cc.services.restart')}
             className={ACTION_BUTTON}
-            disabled={restarting}
+            disabled={restarting || !isAdmin}
+            title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
             onClick={() => onRestart(plugin.id)}
           >
             <RotateCw size={12} className={restarting ? 'animate-spin' : undefined} />
           </ButtonBase>
         </Tooltip>
-        <Tooltip content={t('dashboard.cc.services.logs')} side="top">
+        <Tooltip
+          content={isAdmin ? t('dashboard.cc.services.logs') : t('permissions.requiresAdmin')}
+          side="top"
+        >
           <ButtonBase
             type="button"
             aria-label={t('dashboard.cc.services.logs')}
             className={ACTION_BUTTON}
+            disabled={!isAdmin}
+            title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
             onClick={() => onLogs(plugin.id)}
           >
             <ScrollText size={12} />

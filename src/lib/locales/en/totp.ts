@@ -16,7 +16,7 @@ export const totp: TotpTranslations = {
     emptyTitle: "No 2FA keys yet",
     emptyDescription: "Add a TOTP secret key to start generating codes",
     formTitle: "New TOTP key",
-    labelLabel: "Label",
+    labelLabel: "Name",
     labelPlaceholder: "e.g. My Kiro account",
     issuerLabel: "Issuer",
     issuerPlaceholder: "e.g. Kiro, GitHub (optional)",

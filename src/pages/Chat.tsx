@@ -34,11 +34,18 @@ import {
   getLocalChatToken,
 } from '@/lib/backend/modules/aiProxy';
 import { listCredentials, listPublicModels } from '@/lib/backend/modules/aiGateway';
-import { Button, ButtonBase, Checkbox, EmptyState, Input, LoadingSpinner, Select, StatusBadge, Textarea, Tooltip } from '@/components/ui';
+import { Button, ButtonBase, Checkbox, EmptyState, Input, LoadingSpinner, Modal, Select, StatusBadge, Textarea, Tooltip } from '@/components/ui';
 
 interface ChatModelInfo extends ModelInfo {
   name: string;
   protocol?: string;
+}
+
+/** Human label for a chat model's route source (`aiProxy` | `freemodel` | `aiGateway`). */
+function chatModelSourceLabel(source: string | undefined): string {
+  if (source === 'aiGateway') return 'AI Gateway';
+  if (source === 'freemodel') return 'FreeModel';
+  return 'AI Proxy';
 }
 
 interface SetupSnapshot {
@@ -105,6 +112,8 @@ export default function Chat() {
   const [costEstimate, setCostEstimate] = useState<number | null>(null);
   const [inspectorMessageId, setInspectorMessageId] = useState<string | null>(null);
   const [errorDismissed, setErrorDismissed] = useState(false);
+  const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
   // Per-install chat token fetched from the backend (get_local_chat_token).
   // Empty until loaded — send is disabled while unset so no request goes out
   // without the per-install credential.
@@ -220,13 +229,13 @@ export default function Chat() {
       setAiProxyModels([...roleModels, ...legacyCatalogModels]);
 
       if (availableModels.length === 0 && hasAnyConfiguredKey) {
-        setSetupError('No models available yet. Check provider accounts.');
+        setSetupError(t('chat.setupNoModelsCheckProviders'));
       }
       setRequestLogs(history);
       setDailyStats(stats);
       setCostEstimate(cost);
     } catch (err) {
-      setSetupError(err instanceof Error ? err.message : 'Failed to load provider setup');
+      setSetupError(err instanceof Error ? err.message : t('chat.setupLoadFailed'));
       if (!background) {
         setAiProxyModels([]);
         setRequestLogs([]);
@@ -243,10 +252,16 @@ export default function Chat() {
   const hasModels = modelList.length > 0;
 
   const setupBlockReason = !hasProviderSetup
-    ? 'Set up providers or API keys in AI Proxy to enable debug chat.'
+    ? t('chat.setupNeedProviders')
     : !hasModels
-      ? 'No models available from the current AI Proxy setup.'
+      ? t('chat.setupNoModelsFromProxy')
       : null;
+
+  // The status badge mirrors what the composer can actually do: a usable
+  // route exists only once models are loaded, the last setup fetch did not
+  // fail, and the per-install chat token has arrived.
+  const chatConnected = hasModels && setupError === null && chatToken !== '';
+  const chatConnecting = !chatConnected && setupLoading;
 
   // Fetch AI Proxy setup on mount
   useEffect(() => {
@@ -294,6 +309,9 @@ export default function Chat() {
   );
 
   const selectedModel = modelList.find(m => m.id === model);
+  const composerDisabled = !!setupBlockReason || !selectedModel || !chatToken;
+  const composerDisabledReason = setupBlockReason
+    ?? (!chatToken ? t('chat.composerUnavailable') : !selectedModel ? t('chat.noModels') : null);
   const selectedModelSupportsVision = useMemo(() => {
     if (!selectedModel) return false;
     const id = selectedModel.id.toLowerCase();
@@ -320,7 +338,7 @@ export default function Chat() {
         icon={<MessageSquare size={18} />}
         actions={
           <div className="flex items-center gap-2">
-            <Tooltip content="Settings">
+            <Tooltip content={t('chat.settings')}>
               <Button
                 onClick={() => setShowSettings(!showSettings)}
                 variant="secondary"
@@ -331,7 +349,7 @@ export default function Chat() {
                 {t('chat.settings') || 'Settings'}
               </Button>
             </Tooltip>
-            <Tooltip content="Clear chat">
+            <Tooltip content={t('chat.clear')}>
               <Button
                 onClick={handleClearChat}
                 disabled={messages.length === 0}
@@ -374,7 +392,11 @@ export default function Chat() {
                 <div className="hidden group-hover:flex items-center gap-0.5">
                   <ButtonBase
                     type="button"
-                    onClick={e => { e.stopPropagation(); renameSession(s.id, prompt(t('chat.rename')) || s.title); }}
+                    onClick={e => {
+                      e.stopPropagation();
+                      setRenameTarget(s);
+                      setRenameDraft(s.title);
+                    }}
                     className="p-0.5 rounded hover:bg-vsc-hover text-vsc-text-muted hover:text-vsc-text transition-colors"
                     title={t('chat.rename')}
                   >
@@ -513,7 +535,7 @@ export default function Chat() {
                       rows={2}
                       className="bg-vsc-input border-vsc-border text-xs text-vsc-text"
                       shellClassName="bg-vsc-input border-vsc-border"
-                      placeholder="Optional debug system prompt"
+                      placeholder={t('chat.systemPromptPlaceholder')}
                     />
                   </div>
                   <div className="mt-3 border-t border-vsc-border pt-3 grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -568,7 +590,7 @@ export default function Chat() {
                         {apiUrl}
                       </div>
                       <p className="text-2xs text-vsc-text-muted mt-1">
-                        {'IDE/CLI clients should use the AI Proxy settings pages for setup.'}
+                        {t('chat.ideClientsHint')}
                       </p>
                     </div>
                     <div>
@@ -799,12 +821,16 @@ export default function Chat() {
             <div className="px-4 py-2 border-b border-white/5">
               <div className="max-w-4xl mx-auto flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <StatusBadge
-                  status="active"
+                  status={chatConnected ? 'active' : chatConnecting ? 'pending' : 'inactive'}
                   withDot
-                  withPulse
+                  withPulse={chatConnected}
                   size="sm"
                 >
-                  {t('chat.statusConnected')}
+                  {chatConnected
+                    ? t('chat.statusConnected')
+                    : chatConnecting
+                      ? t('chat.statusConnecting')
+                      : t('chat.statusDisconnected')}
                 </StatusBadge>
                 <span className="text-xs text-vsc-text-muted">{t('chat.model') || 'Model'}:</span>
                 <div className="relative" ref={modelDropdownAnchorRef}>
@@ -861,7 +887,7 @@ export default function Chat() {
                             >
                               <span className="flex items-center justify-between gap-3">
                                 <span>{m.name}</span>
-                                <span className="text-2xs text-vsc-text-muted">{'AI Proxy'}</span>
+                                <span className="text-2xs text-vsc-text-muted">{chatModelSourceLabel(m.source)}</span>
                               </span>
                             </ButtonBase>
                           ))}
@@ -892,18 +918,58 @@ export default function Chat() {
               </div>
             </div>
 
-            {/* Chat Input */}
-            <ChatInput
-              onSend={sendMessage}
-              onStop={stopGeneration}
-              isLoading={isLoading}
-              disabled={!!setupBlockReason || !selectedModel || !chatToken}
-              allowImageAttachments={selectedModelSupportsVision}
-              placeholder={t('chat.placeholder') || 'Type a message...'}
-            />
+            {/* Chat Input — the title explains why the composer is disabled
+                (no setup banner is visible while the settings panel is closed) */}
+            <div title={composerDisabled ? (composerDisabledReason ?? undefined) : undefined}>
+              <ChatInput
+                onSend={sendMessage}
+                onStop={stopGeneration}
+                isLoading={isLoading}
+                disabled={composerDisabled}
+                allowImageAttachments={selectedModelSupportsVision}
+                placeholder={t('chat.placeholder') || 'Type a message...'}
+              />
+            </div>
           </div>
         </div>{/* end chat area */}
       </div>{/* end flex-row (sidebar + chat) */}
+
+      {/* Rename session dialog — replaces the native prompt() so the rename
+          uses the app's modal/input pattern and guards empty names. */}
+      <Modal
+        isOpen={renameTarget !== null}
+        onClose={() => setRenameTarget(null)}
+        title={t('chat.rename')}
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setRenameTarget(null)}>
+              {t('common.cancel')}
+            </Button>
+            <Button
+              size="sm"
+              disabled={renameDraft.trim() === ''}
+              onClick={() => {
+                if (!renameTarget) return;
+                const next = renameDraft.trim();
+                if (next === '') return;
+                renameSession(renameTarget.id, next);
+                setRenameTarget(null);
+              }}
+            >
+              {t('common.save')}
+            </Button>
+          </>
+        }
+      >
+        <Input
+          label={t('chat.renameSessionLabel')}
+          value={renameDraft}
+          onChange={e => setRenameDraft(e.target.value)}
+          className="bg-vsc-input border-vsc-border text-sm text-vsc-text"
+          shellClassName="bg-vsc-input border-vsc-border"
+        />
+      </Modal>
     </div>
   );
 }

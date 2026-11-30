@@ -8,6 +8,7 @@ export interface ScenariosTranslations {
     editScenario: string;
     emptyDescription: string;
     emptyTitle: string;
+    emptyAction: string;
     favoritesOnly: string;
     healthScore: string;
     lastDurationValue: string;

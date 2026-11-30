@@ -152,6 +152,17 @@ export function AiProxySettings() {
       setError(null);
       await safeInvoke<void>('update_proxy_settings', { settings: localSettings });
       setSettings(localSettings);
+      // quota-only mode has no listener — the running proxy is stopped only
+      // once the mode change is actually saved, not while the user is still
+      // editing the select.
+      if (localSettings.appMode === 'quota-only' && status?.running) {
+        try {
+          const newStatus = await safeInvoke<ProxyStatus>('stop_kiro_proxy');
+          setStatus(newStatus);
+        } catch (stopError) {
+          toast.error(stopError instanceof Error ? stopError.message : t('common.error'));
+        }
+      }
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Failed to save settings');
     } finally {
@@ -279,19 +290,10 @@ export function AiProxySettings() {
         <Select
           id="ai-proxy-mode"
           value={localSettings.appMode}
-          onChange={async (e) => {
-            const newMode = e.target.value;
-            setLocalSettings({ ...localSettings, appMode: newMode });
-
-            // If switching to quota-only mode and proxy is running, stop it
-            if (newMode === 'quota-only' && status?.running) {
-              try {
-                const newStatus = await safeInvoke<ProxyStatus>('stop_kiro_proxy');
-                setStatus(newStatus);
-              } catch (error) {
-                toast.error(error instanceof Error ? error.message : t('common.error'));
-              }
-            }
+          onChange={(e) => {
+            // Only stage the mode — the stop for quota-only runs in
+            // handleSaveSettings so the proxy stays up until Save.
+            setLocalSettings({ ...localSettings, appMode: e.target.value });
           }}>
 
           <option value="disabled">{t("settings.ai_proxy_settings.disabled_mode")}</option>
@@ -317,9 +319,13 @@ export function AiProxySettings() {
           id="ai-proxy-port"
           type="number"
           value={localSettings.proxyPort.toString()}
-          onChange={(e) =>
-          setLocalSettings({ ...localSettings, proxyPort: parseInt(e.target.value) })
-          }
+          onChange={(e) => {
+            const parsed = Number.parseInt(e.target.value, 10);
+            // Ignore blank/non-numeric input (keeps the last valid port) and
+            // clamp to the valid TCP range so NaN can never reach the save.
+            if (Number.isNaN(parsed)) return;
+            setLocalSettings({ ...localSettings, proxyPort: Math.min(65535, Math.max(1, parsed)) });
+          }}
           min={1024}
           max={65535}
           className="bg-vsc-input text-vsc-text border-vsc-border"

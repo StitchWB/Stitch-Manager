@@ -129,8 +129,8 @@ export function ProfileSettingsModal({
             </div>
 
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <Button size="xs" variant="secondary" leftIcon={<Download size={12} />} onClick={() => void vm.handleExportProfile()} disabled={vm.loading || vm.saving || vm.exportingBundle} isLoading={vm.exportingBundle}>{t("profiles.profile_settings_modal.export") || 'Export'}</Button>
-              <Button size="xs" variant="secondary" leftIcon={<FileUp size={12} />} onClick={() => void vm.handleImportProfile()} disabled={vm.loading || vm.saving || vm.importingBundle} isLoading={vm.importingBundle}>{t("profiles.profile_settings_modal.import") || 'Import'}</Button>
+              <Button size="xs" variant="secondary" leftIcon={<Download size={12} />} onClick={() => void vm.handleExportProfile()} disabled={vm.loading || vm.saving || vm.exportingBundle || !vm.canUseFileDialogs} isLoading={vm.exportingBundle} title={!vm.canUseFileDialogs ? t('permissions.requiresAdmin') : undefined}>{t("profiles.profile_settings_modal.export") || 'Export'}</Button>
+              <Button size="xs" variant="secondary" leftIcon={<FileUp size={12} />} onClick={() => void vm.handleImportProfile()} disabled={vm.loading || vm.saving || vm.importingBundle || !vm.canUseFileDialogs} isLoading={vm.importingBundle} title={!vm.canUseFileDialogs ? t('permissions.requiresAdmin') : undefined}>{t("profiles.profile_settings_modal.import") || 'Import'}</Button>
               <div className="h-4 w-px bg-white/10 mx-1" />
               <Button size="xs" variant="secondary" leftIcon={<RotateCcw size={12} />} onClick={vm.handleResetCurrentTab} disabled={vm.loading || vm.saving}>{t("profiles.profile_settings_modal.reset_tab") || 'Reset tab'}</Button>
               <ConfirmActionButton size="xs" variant="secondary" onConfirm={vm.handleResetAllToDefaults} disabled={vm.loading || vm.saving}>{t("profiles.profile_settings_modal.reset_all") || 'Reset all'}</ConfirmActionButton>
@@ -158,7 +158,7 @@ export function ProfileSettingsModal({
             <ProfileGeoTab draft={vm.draft} showAdvanced={vm.showAdvanced} hasManualGeo={vm.hasManualGeo} localeManual={vm.localeManual} timezoneManual={vm.timezoneManual} onUpdate={vm.update} onClearGeo={vm.handleClearGeo} onToggleAdvanced={() => vm.setShowAdvanced((v) => !v)} />
             }
             {!vm.loading && vm.activeTab === 'data' &&
-            <ProfileDataTab draft={vm.draft} showCookieEditor={vm.showCookieEditor} cookiesHint={vm.summary.cookiesHint} onUpdate={vm.update} onToggleCookieEditor={() => vm.setShowCookieEditor((v) => !v)} onPickCookieFile={vm.handlePickCookieFile} onClearData={vm.handleClearData} />
+            <ProfileDataTab draft={vm.draft} showCookieEditor={vm.showCookieEditor} cookiesHint={vm.summary.cookiesHint} onUpdate={vm.update} onToggleCookieEditor={() => vm.setShowCookieEditor((v) => !v)} onPickCookieFile={vm.handlePickCookieFile} canPickCookieFile={vm.canUseFileDialogs} onClearData={vm.handleClearData} />
             }
           </div>
 
