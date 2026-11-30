@@ -66,7 +66,6 @@ export default function AiProvidersPage() {
     proxySettings,
     proxyBusy,
     proxySaving,
-    baseUrl,
     refreshProxyInfo,
     handleStartStopProxy,
   } = controller;
@@ -501,7 +500,6 @@ export default function AiProvidersPage() {
           compact
           proxyStatus={proxyStatus}
           proxySettings={proxySettings}
-          baseUrl={baseUrl}
           clientApiKey={clientApiKey}
           proxyBusy={proxyBusy}
           proxySaving={proxySaving}

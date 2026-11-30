@@ -429,15 +429,12 @@ export const aiHub: AiHubTranslations = {
     proxy: {
       activePortLabel: "Active port",
       autoStart: "Auto start",
-      baseUrl: "Base URL",
       clientApiKey: "Client API key",
       error: "Proxy error",
       gatewayLabel: "AI gateway",
       gatewayEmbedded: "Embedded gateway",
       gatewayChecking: "Checking gateway…",
       legacyProxyLabel: "Legacy proxy",
-      legacyBaseUrl: "Legacy base URL",
-      legacyClientApiKey: "Legacy client key",
       legacyOnly: "legacy compatibility path",
       errors: {
         emptyManagementKey: "Management key cannot be empty",

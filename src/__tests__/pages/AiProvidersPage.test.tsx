@@ -85,7 +85,6 @@ jest.mock('../../lib/backend/modules/aiGateway', () => ({
   rotateCredentialSecret: jest.fn(),
   createUpstreamModel: jest.fn(),
   updateUpstreamModel: jest.fn(),
-  deleteUpstreamModel: jest.fn(),
   upsertCredentialModelAccess: jest.fn(),
   deleteCredentialModelAccess: jest.fn(),
   createPublicModel: jest.fn(),

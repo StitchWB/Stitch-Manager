@@ -61,7 +61,6 @@ interface AiGatewayState {
 
   createUpstreamModel: (params: Parameters<typeof api.createUpstreamModel>[0]) => Promise<UpstreamModel>;
   updateUpstreamModel: (params: Parameters<typeof api.updateUpstreamModel>[0]) => Promise<UpstreamModel | null>;
-  deleteUpstreamModel: (id: string) => Promise<void>;
 
 
   createPublicModel: (params: Parameters<typeof api.createPublicModel>[0]) => Promise<PublicModel>;
@@ -255,11 +254,6 @@ export const useAiGatewayStore = create<AiGatewayState>((set, get) => ({
       set(s => ({ upstreamModels: s.upstreamModels.map(m => m.id === model.id ? model : m) }));
     }
     return model;
-  },
-
-  deleteUpstreamModel: async (id) => {
-    await api.deleteUpstreamModel(id);
-    set(s => ({ upstreamModels: s.upstreamModels.filter(m => m.id !== id) }));
   },
 
   createPublicModel: async (params) => {

@@ -419,10 +419,6 @@ export async function updateUpstreamModel(params: {
   return safeInvoke('update_upstream_model', params);
 }
 
-export async function deleteUpstreamModel(id: string): Promise<{ success: boolean }> {
-  return safeInvoke('delete_upstream_model', { id });
-}
-
 // ═══════════════════════════════════════════════════════════════════════════
 // CredentialModelAccess API
 // ═══════════════════════════════════════════════════════════════════════════

@@ -427,15 +427,12 @@ export interface AiHubTranslations {
     proxy: {
       activePortLabel: string;
       autoStart: string;
-      baseUrl: string;
       clientApiKey: string;
       error: string;
       gatewayLabel: string;
       gatewayEmbedded: string;
       gatewayChecking: string;
       legacyProxyLabel: string;
-      legacyBaseUrl: string;
-      legacyClientApiKey: string;
       legacyOnly: string;
       errors: {
         emptyManagementKey: string;

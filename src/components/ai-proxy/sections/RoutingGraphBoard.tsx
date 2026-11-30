@@ -187,7 +187,6 @@ interface RoutingGraphBoardProps {
   accounts: AiProxyAccount[];
   proxyStatus: ProxyStatus | null;
   proxySettings: ProxySettings | null;
-  baseUrl: string;
   autoSwitchEnabled: boolean | null;
   proxyBusy: boolean;
   onOpenProviders: () => void;
@@ -276,7 +275,7 @@ export function RoutingGraphBoard(props: RoutingGraphBoardProps) {
     // Row 2 (L→R)
     {
       label: c.proxy, subtitle: running ? c.run : c.stop,
-      detail: props.baseUrl,
+      detail: props.proxyStatus?.port ? `127.0.0.1:${props.proxyStatus.port}` : '—',
       icon: <Power size={16} />, color: 'emerald', active: running,
       statusLabel: running ? c.run : c.stop,
       actionLabel: running ? c.stop2 : c.start,

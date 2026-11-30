@@ -21,7 +21,6 @@ interface AiProxyControlsSectionProps {
   proxyBusy: boolean;
   proxySaving: boolean;
   proxyError: string | null;
-  baseUrl: string;
   clientApiKey: string;
   isProxyDraftDirty: boolean;
   maskKey: (value: string) => string;
@@ -82,7 +81,6 @@ export function AiProxyControlsSection({
   proxyBusy,
   proxySaving,
   proxyError,
-  baseUrl,
   clientApiKey,
   isProxyDraftDirty,
   maskKey,
@@ -132,12 +130,6 @@ export function AiProxyControlsSection({
 
         {/* Read-only copy fields */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          <CopyField
-            label={t('aiHub.proxy.baseUrl')}
-            value={baseUrl}
-            onCopy={onCopy}
-            copyLabel={t('aiHub.actions.copy')}
-          />
           <CopyField
             label={t('aiHub.proxy.clientApiKey')}
             value={clientApiKey}

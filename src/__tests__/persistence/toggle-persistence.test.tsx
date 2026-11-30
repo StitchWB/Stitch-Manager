@@ -38,7 +38,6 @@ jest.mock('@/lib/backend/modules/aiGateway', () => ({
   rotateCredentialSecret: jest.fn(),
   createUpstreamModel: jest.fn(),
   updateUpstreamModel: jest.fn(),
-  deleteUpstreamModel: jest.fn(),
   upsertCredentialModelAccess: jest.fn(),
   deleteCredentialModelAccess: jest.fn(),
   createPublicModel: jest.fn(),
@@ -196,7 +195,6 @@ function ProxyControlsHarness() {
       proxyBusy={controller.proxyBusy}
       proxySaving={controller.proxySaving}
       proxyError={controller.proxyError}
-      baseUrl={controller.baseUrl}
       clientApiKey="test-client-key"
       isProxyDraftDirty={controller.isProxyDraftDirty}
       maskKey={maskKey}
