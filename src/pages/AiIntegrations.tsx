@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Check, Copy, Download, FileJson, Gauge, Terminal, Upload, Zap } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { AiTransferModal } from '@/components/ai-proxy/modals/AiTransferModal';
@@ -30,6 +30,7 @@ interface AiIntegrationsProps {
 
 export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiIntegrationsProps) {
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const language = useAppStore(state => state.language);
   const [copied, setCopied] = useState<'url' | 'key' | null>(null);
   const [localToken, setLocalToken] = useState('');
@@ -37,6 +38,14 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
   const [gatewayRunning, setGatewayRunning] = useState(true);
   const [transferMode, setTransferMode] = useState<'import' | 'export' | null>(null);
   const controller = useAiProvidersController();
+
+  useEffect(() => {
+    const transfer = searchParams.get('transfer');
+    if (transfer === 'import' || transfer === 'export') {
+      setTransferMode(transfer);
+      setSearchParams({}, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   useEffect(() => {
     let disposed = false;
@@ -350,7 +359,7 @@ export function AiIntegrations({ baseUrl: baseUrlOverride, clientApiKey }: AiInt
           isOpen
           onClose={() => setTransferMode(null)}
           transferMode={transferMode}
-          showAuthScanActions={false}
+          showAuthScanActions
           importDescription={copy.importModalDescription}
           authScan={authScan}
           authScanLoading={authScanLoading}

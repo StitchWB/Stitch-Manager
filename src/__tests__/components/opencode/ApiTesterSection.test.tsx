@@ -20,9 +20,11 @@ jest.mock('@/lib/backend/modules/apiKeys', () => ({
   setOpenAIApiKeys: jest.fn(async () => undefined),
 }));
 jest.mock('@/lib/backend/modules/aiGateway', () => ({
-  createCredential: jest.fn(async () => ({ id: 'cred-1' })),
-  createProviderEndpoint: jest.fn(async () => ({ id: 'ep-new' })),
-  listProviderEndpoints: jest.fn(async () => []),
+  saveConnection: jest.fn(async () => ({
+    endpoint: { id: 'ep-new' },
+    credentialsCreated: 1,
+    credentialsExisting: 0,
+  })),
 }));
 jest.mock('@/components/ui', () => ({
   GlassCard: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
@@ -82,9 +84,7 @@ import { ApiTesterSection } from '@/components/opencode/ApiTesterSection';
 import { bulkTestOpenCodeApi } from '@/lib/backend/modules/opencodeConfig';
 import { setOpenAIApiKeys } from '@/lib/backend/modules/apiKeys';
 import {
-  createCredential,
-  createProviderEndpoint,
-  listProviderEndpoints,
+  saveConnection,
 } from '@/lib/backend/modules/aiGateway';
 import { toast } from 'sonner';
 
@@ -116,47 +116,37 @@ beforeEach(() => {
 });
 
 describe('ApiTesterSection bulk import', () => {
-  it('creates a gateway endpoint and credentials for working keys, not a legacy store write', async () => {
+  it('imports working keys through the atomic save_connection path', async () => {
     await renderWithBulkResults();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'opencode.ui.importWorking' }));
     });
 
-    await waitFor(() => expect(createCredential).toHaveBeenCalledTimes(1));
-    expect(listProviderEndpoints).toHaveBeenCalledTimes(1);
-    expect(createProviderEndpoint).toHaveBeenCalledWith({
+    await waitFor(() => expect(saveConnection).toHaveBeenCalledTimes(1));
+    expect(saveConnection).toHaveBeenCalledWith({
+      endpointId: null,
       name: 'api.example.com',
       adapterType: 'openai_compatible',
       baseUrl: 'https://api.example.com/v1',
       enabled: true,
-    });
-    expect(createCredential).toHaveBeenCalledWith({
-      providerEndpointId: 'ep-new',
-      authType: 'api_key',
-      secret: 'sk-working',
+      auth: { type: 'api_key', secrets: ['sk-working'] },
     });
     expect(setOpenAIApiKeys).not.toHaveBeenCalled();
     expect(toast.success).toHaveBeenCalledWith('Imported 1 keys');
   });
 
-  it('reuses an existing endpoint matching the base URL ignoring trailing slashes', async () => {
-    (listProviderEndpoints as jest.Mock).mockResolvedValue([
-      { id: 'ep-existing', baseUrl: 'https://api.example.com/v1/' },
-    ]);
+  it('passes endpointId null so the backend match-or-creates by base URL', async () => {
     await renderWithBulkResults();
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'opencode.ui.importWorking' }));
     });
 
-    await waitFor(() => expect(createCredential).toHaveBeenCalledTimes(1));
-    expect(createProviderEndpoint).not.toHaveBeenCalled();
-    expect(createCredential).toHaveBeenCalledWith({
-      providerEndpointId: 'ep-existing',
-      authType: 'api_key',
-      secret: 'sk-working',
-    });
+    await waitFor(() => expect(saveConnection).toHaveBeenCalledTimes(1));
+    expect(saveConnection).toHaveBeenCalledWith(
+      expect.objectContaining({ endpointId: null }),
+    );
     expect(setOpenAIApiKeys).not.toHaveBeenCalled();
   });
 });
