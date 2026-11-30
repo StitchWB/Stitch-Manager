@@ -93,13 +93,12 @@ describe('useAiProvidersController page fetch gating', () => {
     expect(aiProxyFns.getRequestHistory).not.toHaveBeenCalled();
   });
 
-  it('routing page fetches accounts, mappings, capabilities and models but not quotas or history', async () => {
+  it('routing page fetches accounts, capabilities and models but not quotas or history', async () => {
     renderHook(() => useAiProvidersController('routing'));
 
     await waitFor(() => {
-      expect(aiProxyFns.getProviderModelMappings).toHaveBeenCalled();
+      expect(aiProxyFns.getAvailableModelsSafe).toHaveBeenCalled();
     });
-    expect(aiProxyFns.getAvailableModelsSafe).toHaveBeenCalled();
     expect(aiProxyFns.getProviderCapabilities).toHaveBeenCalled();
     expect(aiProxyFns.getAiProxyAccounts).toHaveBeenCalled();
     expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
@@ -128,7 +127,6 @@ describe('useAiProvidersController page fetch gating', () => {
     });
     expect(aiProxyFns.getAiProxyAccounts).toHaveBeenCalled();
     expect(aiProxyFns.fetchAllQuotasSafe).toHaveBeenCalled();
-    expect(aiProxyFns.getProviderModelMappings).toHaveBeenCalled();
     expect(aiProxyFns.getProxySettings).toHaveBeenCalled();
   });
 });

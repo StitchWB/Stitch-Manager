@@ -7,8 +7,6 @@ import {
   debugRunAiProxyMigration,
   getAvailableModelsSafe,
   getProviderCapabilities,
-  getProviderModelMappings,
-  setProviderModelMappings,
   testProviderConnection,
   getRequestHistory,
   type RequestTrace,
@@ -23,7 +21,6 @@ import {
   fetchKiroAccountQuotasSafe,
   scanAuthFiles as scanAuthFilesCmd,
   type ProviderCapability,
-  type ProviderModelMapping,
 } from '@/lib/backend/modules/aiProxy';
 import type { AiProxyAccount, AuthFile, ProxySettings } from '../../types/generated';
 import { isPublicModelFallback } from '../requestFallbackClassification';
@@ -56,7 +53,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     []
   );
   const [providerCapabilities, setProviderCapabilities] = useState<ProviderCapability[]>([]);
-  const [modelMappings, setModelMappings] = useState<ProviderModelMapping[]>([]);
   const proxyStatus = useAiProxyStore(state => state.status);
   const [proxySettings, setProxySettings] = useState<ProxySettings | null>(null);
   const [proxyDraft, setProxyDraft] = useState<ProxySettings | null>(null);
@@ -92,10 +88,9 @@ export function useAiProvidersController(page?: AiHubPage) {
   }, []);
 
   const fetchCapabilitiesAndModels = useCallback(async () => {
-    const [modelsResult, capabilitiesResult, mappingsResult] = await Promise.allSettled([
+    const [modelsResult, capabilitiesResult] = await Promise.allSettled([
       getAvailableModelsSafe(),
       getProviderCapabilities(),
-      getProviderModelMappings(),
     ]);
 
     if (modelsResult.status === 'fulfilled') {
@@ -112,11 +107,6 @@ export function useAiProvidersController(page?: AiHubPage) {
       setProviderCapabilities([]);
     }
 
-    if (mappingsResult.status === 'fulfilled') {
-      setModelMappings(mappingsResult.value);
-    } else {
-      setModelMappings([]);
-    }
   }, []);
 
   const fetchHistorySummary = useCallback(async () => {
@@ -466,33 +456,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     }
   }, []);
 
-  const upsertMapping = useCallback((index: number, patch: Partial<ProviderModelMapping>) => {
-    setModelMappings(prev => prev.map((m, i) => (i === index ? { ...m, ...patch } : m)));
-  }, []);
-
-  const addMapping = useCallback(() => {
-    setModelMappings(prev => [...prev, { modelPattern: '', provider: 'openai', modelId: null }]);
-  }, []);
-
-  const removeMapping = useCallback((index: number) => {
-    setModelMappings(prev => prev.filter((_, i) => i !== index));
-  }, []);
-
-  const handleSaveMappings = useCallback(async () => {
-    try {
-      await setProviderModelMappings(modelMappings);
-      appToast.success(t('aiHub.controller.toasts.mappingsSaved'));
-      return true;
-    } catch (e) {
-      appToast.error(
-        t('aiHub.controller.errors.saveMappingsFailed', {
-          msg: e instanceof Error ? e.message : String(e),
-        })
-      );
-      return false;
-    }
-  }, [modelMappings]);
-
   const downloadText = useCallback((fileName: string, text: string, mime: string) => {
     try {
       const blob = new Blob([text], { type: mime });
@@ -708,8 +671,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     setProviderFilter,
     availableModels,
     providerCapabilities,
-    modelMappings,
-    setModelMappings,
     proxyStatus,
     proxySettings,
     proxyDraft,
@@ -748,10 +709,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     handleToggleEnabled,
     handleDebugMigration,
     handleTestConnection,
-    upsertMapping,
-    addMapping,
-    removeMapping,
-    handleSaveMappings,
     downloadText,
     buildExportFileName,
     handleGenerateExport,

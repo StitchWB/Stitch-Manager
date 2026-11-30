@@ -29,7 +29,6 @@ import {
   getProxySettings,
   startAiProxy,
   getProviderCapabilities,
-  getProviderModelMappings,
   getRequestHistorySafe,
   type RequestTrace,
   getDailyStatsSafe,
@@ -50,7 +49,6 @@ interface SetupSnapshot {
   freemodelKey: boolean;
   enabledProviderAccounts: number;
   totalProviderAccounts: number;
-  mappingCount: number;
 }
 
 /**
@@ -100,7 +98,6 @@ export default function Chat() {
     freemodelKey: false,
     enabledProviderAccounts: 0,
     totalProviderAccounts: 0,
-    mappingCount: 0,
   });
 
   const [aiProxyModels, setAiProxyModels] = useState<ChatModelInfo[]>([]);
@@ -177,10 +174,9 @@ export default function Chat() {
         getProxySettings(),
       ]);
 
-      const [credentials, capabilities, mappings, publicModels] = await Promise.all([
+      const [credentials, capabilities, publicModels] = await Promise.all([
         listCredentials(),
         getProviderCapabilities(),
-        getProviderModelMappings(),
         listPublicModels().catch(() => []),
       ]);
 
@@ -210,7 +206,6 @@ export default function Chat() {
         freemodelKey: !!proxySettings.freemodelApiKey,
         enabledProviderAccounts,
         totalProviderAccounts,
-        mappingCount: mappings.length,
       });
 
       const legacyCatalogModels = availableModels.map(m => ({
@@ -239,7 +234,7 @@ export default function Chat() {
 
       if (availableModels.length === 0 && (proxyStatus?.running ?? false) && hasAnyConfiguredKey) {
         setSetupError(
-          'Proxy is running but returned no models yet. Check provider mappings/accounts or restart AI Proxy.'
+          'Proxy is running but returned no models yet. Check provider accounts or restart AI Proxy.'
         );
       }
       setRequestLogs(history);
@@ -640,7 +635,6 @@ export default function Chat() {
                         <div>
                           {t('chat.setupProviderAccounts', { active: setup.enabledProviderAccounts, total: setup.totalProviderAccounts })}
                         </div>
-                        <div>{t('chat.setupModelMappings', { count: setup.mappingCount })}</div>
                         <div>{t('chat.setupProxyMode', { mode: proxyMode })}</div>
                         {dailyStats && (
                           <div>

@@ -51,7 +51,6 @@ export interface ChatTranslations {
     settings: string;
     setupGatewayKeys: string;
     setupEstimatedCost: string;
-    setupModelMappings: string;
     setupProviderAccounts: string;
     setupProxyMode: string;
     setupRequestsToday: string;

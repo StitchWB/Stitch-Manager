@@ -317,7 +317,6 @@ export const aiHub: AiHubTranslations = {
         loadAccountsFailed: "Failed to load accounts: {msg}",
         migrationFailed: "Migration failed: {msg}",
         noScanResultsToImport: "No scan results to import",
-        saveMappingsFailed: "Failed to save mappings: {msg}",
         updateAccountFailed: "Failed to update account: {msg}"
       },
       importValidation: {
@@ -335,7 +334,6 @@ export const aiHub: AiHubTranslations = {
         exportGenerated: "Export generated",
         importedAccounts: "Imported {count} account(s)",
         importedAccountsWithSkipped: "Imported {imported} account(s), skipped {skipped} duplicate(s)",
-        mappingsSaved: "Provider model mappings saved",
         migrationCompleted: "Migration completed! Check console for details.",
         migrationRunning: "Running migration...",
         preparedImportFromScan: "Prepared import JSON from scan (review then import)",
@@ -849,7 +847,6 @@ export const aiHub: AiHubTranslations = {
     tabs: {
       board: "Routing",
       compression: "Compression",
-      mappings: "Mappings",
       models: "Models",
       proxy: "Legacy proxy",
       rotation: "Rotation",

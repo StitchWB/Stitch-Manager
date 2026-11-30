@@ -53,7 +53,6 @@ export const chat: ChatTranslations = {
     settings: "Настройки",
     setupGatewayKeys: "Учётные данные шлюза: {count}",
     setupEstimatedCost: "Оценка стоимости",
-    setupModelMappings: "Настроить сопоставления моделей",
     setupProviderAccounts: "Настроить аккаунты провайдеров",
     setupProxyMode: "Настроить режим прокси",
     setupRequestsToday: "Запросы сегодня",

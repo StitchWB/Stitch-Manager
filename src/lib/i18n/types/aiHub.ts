@@ -315,7 +315,6 @@ export interface AiHubTranslations {
         loadAccountsFailed: string;
         migrationFailed: string;
         noScanResultsToImport: string;
-        saveMappingsFailed: string;
         updateAccountFailed: string;
       }
       importValidation: {
@@ -333,7 +332,6 @@ export interface AiHubTranslations {
         exportGenerated: string;
         importedAccounts: string;
         importedAccountsWithSkipped: string;
-        mappingsSaved: string;
         migrationCompleted: string;
         migrationRunning: string;
         preparedImportFromScan: string;
@@ -847,7 +845,6 @@ export interface AiHubTranslations {
     tabs: {
       board: string;
       compression: string;
-      mappings: string;
       models: string;
       proxy: string;
       rotation: string;
