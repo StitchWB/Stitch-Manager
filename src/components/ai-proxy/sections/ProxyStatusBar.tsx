@@ -11,7 +11,6 @@ import { useAiGatewayStore } from '../../../stores/aiGateway';
 export interface ProxyStatusBarProps {
   proxyStatus: ProxyStatus | null;
   proxySettings: ProxySettings | null;
-  baseUrl: string;
   clientApiKey: string;
   proxyBusy: boolean;
   proxySaving: boolean;
@@ -57,7 +56,6 @@ function InlineCopyField({
 export function ProxyStatusBar({
   proxyStatus,
   proxySettings,
-  baseUrl,
   clientApiKey,
   proxyBusy,
   proxySaving,
@@ -212,9 +210,8 @@ export function ProxyStatusBar({
         </div>
         {detailsOpen && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-white/[0.06] pt-1.5">
-            <InlineCopyField label={t('aiHub.proxy.legacyBaseUrl')} value={baseUrl} onCopy={onCopy} />
             <InlineCopyField
-              label={t('aiHub.proxy.legacyClientApiKey')}
+              label={t('aiHub.proxy.clientApiKey')}
               value={clientApiKey}
               onCopy={onCopy}
             />
@@ -245,9 +242,8 @@ export function ProxyStatusBar({
         </span>
       )}
 
-      <InlineCopyField label={t('aiHub.proxy.legacyBaseUrl')} value={baseUrl} onCopy={onCopy} />
       <InlineCopyField
-        label={t('aiHub.proxy.legacyClientApiKey')}
+        label={t('aiHub.proxy.clientApiKey')}
         value={clientApiKey}
         onCopy={onCopy}
       />

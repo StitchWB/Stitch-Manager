@@ -7,7 +7,6 @@ import {
   debugRunAiProxyMigration,
   getAvailableModelsSafe,
   getProviderCapabilities,
-  testProviderConnection,
   getRequestHistory,
   type RequestTrace,
   startAiProxy,
@@ -24,7 +23,7 @@ import {
 } from '@/lib/backend/modules/aiProxy';
 import type { AiProxyAccount, AuthFile, ProxySettings } from '../../types/generated';
 import { isPublicModelFallback } from '../requestFallbackClassification';
-import type { ConnectionStateMap, HistorySummary } from '../../components/ai-proxy/sections/types';
+import type { HistorySummary } from '../../components/ai-proxy/sections/types';
 import { useAiProxyStore, refreshProxyStatus, startProxyStatusPolling, stopProxyStatusPolling } from '../../stores/aiProxy';
 import { startCatalogEvents, stopCatalogEvents } from '../../stores/aiGateway';
 import { t } from '../../lib/i18n';
@@ -61,7 +60,6 @@ export function useAiProvidersController(page?: AiHubPage) {
   const [proxyError, setProxyError] = useState<string | null>(null);
   const [authScan, setAuthScan] = useState<AuthFile[] | null>(null);
   const [authScanLoading, setAuthScanLoading] = useState(false);
-  const [connectionState, setConnectionState] = useState<ConnectionStateMap>({});
   const [historySummary, setHistorySummary] = useState<HistorySummary>({ total: 0, errors: 0, failovers: 0 });
   const [recentFailovers, setRecentFailovers] = useState<RequestTrace[]>([]);
   const [exportFormat, setExportFormat] = useState<'json' | 'csv'>('json');
@@ -345,12 +343,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     };
   }, [accounts, openAiAccountQuotasMap]);
 
-  const baseUrl = useMemo(() => {
-    const port = proxySettings?.proxyPort || proxyStatus?.port;
-    if (!port) return 'http://127.0.0.1:—/v1';
-    return `http://127.0.0.1:${port}/v1`;
-  }, [proxySettings?.proxyPort, proxyStatus?.port]);
-
   const isProxyDraftDirty = useMemo(() => {
     if (!proxyDraft || !proxySettings) return false;
     return (
@@ -430,31 +422,6 @@ export function useAiProvidersController(page?: AiHubPage) {
       );
     }
   }, [fetchAccounts]);
-
-  const handleTestConnection = useCallback(async (account: AiProxyAccount) => {
-    if (!account.id) return;
-    setConnectionState(prev => ({ ...prev, [account.id as number]: { status: 'loading' } }));
-    try {
-      const result = await testProviderConnection(account.provider);
-      setConnectionState(prev => ({
-        ...prev,
-        [account.id as number]: {
-          status: result.success ? 'ok' : 'error',
-          message: result.message,
-        },
-      }));
-      if (result.success)
-        appToast.success(t('aiHub.controller.toasts.connectionOk', { provider: account.provider }));
-      else appToast.error(result.message);
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      setConnectionState(prev => ({
-        ...prev,
-        [account.id as number]: { status: 'error', message: msg },
-      }));
-      appToast.error(t('aiHub.controller.errors.connectionTestFailed', { msg }));
-    }
-  }, []);
 
   const downloadText = useCallback((fileName: string, text: string, mime: string) => {
     try {
@@ -680,7 +647,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     proxyError,
     authScan,
     authScanLoading,
-    connectionState,
     historySummary,
     recentFailovers,
     exportFormat,
@@ -696,7 +662,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     filteredAccounts,
     providerCounts,
     accountReadiness,
-    baseUrl,
     isProxyDraftDirty,
     effectiveExportIncludeSecrets,
     fetchAccounts,
@@ -708,7 +673,6 @@ export function useAiProvidersController(page?: AiHubPage) {
     handleDelete,
     handleToggleEnabled,
     handleDebugMigration,
-    handleTestConnection,
     downloadText,
     buildExportFileName,
     handleGenerateExport,

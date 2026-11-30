@@ -3,7 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowUpRight, Check, Copy, Download, KeyRound, Play, Plug, RefreshCw, Search, Shield, Square } from 'lucide-react';
 import { Button, ButtonBase, Input } from '@/components/ui';
 import { askConfirm } from '@/components/ui/ConfirmDialogHost';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { safeInvoke } from '@/lib/backend/core/invoke';
+import { hasFetched } from '@/lib/backend/modules/servicePlugins';
+import { useServicePlugins } from '@/hooks/useServicePlugins';
+import { t } from '@/lib/i18n';
 import { useChatStore } from '@/stores/chat';
 
 interface Model {
@@ -15,10 +19,12 @@ interface Connection {
   accessTokenPresent: boolean; deviceKeyPresent: boolean;
 }
 type Tab = 'models' | 'connection' | 'tokens';
+const VELLY_PLUGIN_ID = 'stitch-velly';
 const invoke = <T,>(command: string, params: Record<string, unknown> = {}) => safeInvoke<T>(`plugin.stitch-velly.${command}`, params);
 
 export default function VellyPage() {
   const navigate = useNavigate();
+  const plugins = useServicePlugins();
   const [tab, setTab] = useState<Tab>('models');
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [connection, setConnection] = useState<Connection>();
@@ -77,6 +83,7 @@ export default function VellyPage() {
   const models = (snapshot?.rows || []).filter(model => (allModels || model.historicallyVerified)
     && `${model.name} ${model.id}`.toLowerCase().includes(query.toLowerCase()));
   const tabs: [Tab, string][] = [['models', 'Модели'], ['connection', 'Подключение'], ['tokens', 'Токены']];
+  const pluginMissing = hasFetched && !plugins.some(p => p.id === VELLY_PLUGIN_ID);
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-void-base">
@@ -95,6 +102,13 @@ export default function VellyPage() {
       </nav>
       <main className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4">
         <div className="mx-auto w-full min-w-0 max-w-5xl space-y-4">
+          {pluginMissing ? (
+            <EmptyState
+              icon={Plug}
+              title={t('pluginUi.pluginNotInstalled')}
+              description={t('pluginUi.pluginNotInstalledDescription')}
+            />
+          ) : (<>
           {(error || loadError || snapshot?.catalogError) && <div role="alert" className="break-words rounded-lg border border-red-400/20 bg-red-400/5 p-3 text-xs text-red-300">{error || loadError || snapshot?.catalogError}</div>}
           {notice && <div role="status" className="text-xs text-emerald-300">{notice}</div>}
           {exportPath && <div role="status" className="space-y-2 rounded-lg border border-emerald-400/20 bg-emerald-400/5 p-3"><p className="text-xs text-emerald-300">Файл сохранён</p><code className="block break-all text-xs text-slate-300">{exportPath}</code><Button size="xs" variant="ghost" onClick={() => { void copy(exportPath); }}>Копировать путь</Button></div>}
@@ -126,6 +140,7 @@ export default function VellyPage() {
             <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><KeyRound size={19} className="mt-0.5 shrink-0 text-indigo-300" /><div className="min-w-0 flex-1"><h2 className="text-sm font-medium text-white">Токен API</h2><p className="mt-1 text-xs text-slate-400">Для запросов к моделям. Читается из auth.bin.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.accessTokenPresent ? 'Найден в профиле Velly' : 'Не найден в профиле Velly'}</p><Button className="mt-3" size="sm" disabled={!!busy || !connection?.accessTokenPresent} leftIcon={<Download size={13} />} onClick={() => { void run('export_secrets', { includeDeviceKey: false }); }}>Сохранить токен в файл</Button></div></div></section>
             <section className="rounded-xl border border-white/[0.07] p-4"><div className="flex items-start gap-3"><Shield size={19} className="mt-0.5 shrink-0 text-slate-400" /><div><h2 className="text-sm font-medium text-white">Ключ устройства</h2><p className="mt-1 text-xs text-slate-400">Привязка компьютера. Для запросов моделей не нужен.</p><p className="mt-2 text-[11px] text-slate-500">{connection?.deviceKeyPresent ? 'Найден в secret-device-key.bin' : 'Не найден в профиле Velly'}</p></div></div></section>
           </div>}
+          </>)}
         </div>
       </main>
     </div>

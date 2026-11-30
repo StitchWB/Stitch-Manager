@@ -56,7 +56,6 @@ export default function AiRoutingPage() {
     proxyBusy,
     proxySaving,
     proxyError,
-    baseUrl,
     providerCapabilities,
     isProxyDraftDirty,
     refreshProxyInfo,
@@ -152,7 +151,6 @@ export default function AiRoutingPage() {
                 accounts={accounts}
                 proxyStatus={proxyStatus}
                 proxySettings={proxySettings}
-                baseUrl={baseUrl}
                 autoSwitchEnabled={boardStatus.autoSwitchEnabled}
                 proxyBusy={proxyBusy}
                 holoneEnabled={boardStatus.holoneEnabled}
@@ -185,7 +183,6 @@ export default function AiRoutingPage() {
                   proxyBusy={proxyBusy}
                   proxySaving={proxySaving}
                   proxyError={proxyError}
-                  baseUrl={baseUrl}
                   clientApiKey={clientApiKey}
                   isProxyDraftDirty={isProxyDraftDirty}
                   maskKey={maskKey}

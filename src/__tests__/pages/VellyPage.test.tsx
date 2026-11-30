@@ -11,10 +11,18 @@ const rows = [
   { id: 'other/model', name: 'Other', context: 131072, historicallyVerified: false, status: 'unknown' },
 ];
 
+const pluginList = [{ id: 'stitch-velly', version: '0.0.0', status: {} }];
+let failNextStatus = false;
+
 beforeEach(() => {
   jest.clearAllMocks();
+  failNextStatus = false;
   mockInvoke.mockImplementation(async (command: string) => {
-    if (command.endsWith('get_status')) return { running: true, rows };
+    if (command === 'list_service_plugins') return pluginList;
+    if (command.endsWith('get_status')) {
+      if (failNextStatus) { failNextStatus = false; throw new Error('Fixture startup failure'); }
+      return { running: true, rows };
+    }
     if (command.endsWith('get_connection')) return config;
     if (command.endsWith('export_secrets')) return { path: 'C:/Fixture/exports/velly.json', fields: ['access_token'] };
     return {};
@@ -57,7 +65,7 @@ it('prefills connection paths with detected values instead of empty fields', asy
 });
 
 it('clears a startup connection error after a successful refresh', async () => {
-  mockInvoke.mockRejectedValueOnce(new Error('Fixture startup failure'));
+  failNextStatus = true;
   open();
   expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Fixture startup failure');
   fireEvent.click(screen.getByRole('button', { name: 'Обновить' }));

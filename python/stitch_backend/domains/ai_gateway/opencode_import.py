@@ -259,8 +259,10 @@ async def import_opencode_providers(
             pub = await pub_svc.get_by_pk(model_id)
             if pub is None:
                 pub = await pub_svc.create_public_model(
-                    model_id, display_name=model_id, enabled=True, owner_id=None,
+                    model_id, display_name=model_id, enabled=True, owner_id=owner_id,
                 )
+            elif pub.owner_id != owner_id:
+                continue
             public_models.add(pub.id)
 
             existing_target = (
