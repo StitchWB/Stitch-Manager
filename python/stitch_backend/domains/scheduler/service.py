@@ -51,6 +51,11 @@ class TaskType:
     # creation / taskType-update time.  Executed only when the bytes on disk
     # still match; rows without a digest fail closed (see worker).
     script_sha256: str | None = None
+    # Dependency-closure manifest pinned at the same time as script_sha256.
+    # Each entry is {"path": <resolved path>, "sha256": <digest>}; the entry
+    # script is included as the first item so the worker can re-verify the
+    # complete local import closure rather than trusting only the entry file.
+    script_dependencies: list[dict[str, str]] | None = None
 
 
 @dataclass
@@ -141,6 +146,8 @@ def _serialize_task_type(t: TaskType) -> str:
         d["scriptPath"] = t.script_path
     if t.script_sha256 is not None:
         d["scriptSha256"] = t.script_sha256
+    if t.script_dependencies is not None:
+        d["scriptDependencies"] = t.script_dependencies
     return json.dumps(d)
 
 
@@ -153,6 +160,7 @@ def _deserialize_task_type(raw: str) -> TaskType:
         script_path=d.get("scriptPath"),
         # Absent in legacy rows -> None -> worker fails closed.
         script_sha256=d.get("scriptSha256"),
+        script_dependencies=d.get("scriptDependencies"),
     )
 
 
@@ -188,18 +196,58 @@ def compute_script_sha256(script_path: str) -> str | None:
         return None
 
 
+def compute_script_dependency_manifest(script_path: str) -> list[dict[str, str]] | None:
+    """Return the pinned manifest for a script's local dependency closure.
+
+    The entry file is the first entry; ``security_guard.approvals`` supplies
+    the same conservative static local-import closure used for approval
+    artifact binding.  Paths are resolved absolute paths because the manifest
+    is a machine-local execution binding, not a portable lockfile.  Any
+    validation/read failure returns None, which callers must treat as unbound.
+    """
+    try:
+        from stitch_backend.domains.python_jobs.sandbox import validate_python_script
+        from stitch_backend.domains.security_guard.approvals import _python_dependency_files
+
+        validated = validate_python_script(resolve_script_path(script_path))
+        entry = Path(validated).resolve()
+        files = [entry]
+        seen = {entry}
+        for dependency in _python_dependency_files(entry):
+            if dependency not in seen:
+                seen.add(dependency)
+                files.append(dependency)
+        manifest: list[dict[str, str]] = []
+        for path in files:
+            manifest.append(
+                {
+                    "path": str(path),
+                    "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                }
+            )
+        return manifest
+    except Exception:
+        return None
+
+
 def pin_script_digest(task_type: TaskType) -> None:
     """Pin ``script_sha256`` server-side for customScript task types.
 
     Always recomputed from the bytes on disk — a caller-supplied digest is
     never trusted, since it would let the binding be detached from content.
+    The dependency manifest is likewise recomputed rather than accepted from
+    task input.
     """
     if task_type.type != "customScript":
         return
     if not task_type.script_path:
         task_type.script_sha256 = None
+        task_type.script_dependencies = None
         return
     task_type.script_sha256 = compute_script_sha256(task_type.script_path)
+    task_type.script_dependencies = compute_script_dependency_manifest(
+        task_type.script_path
+    )
 
 
 def _calculate_next_run(schedule: Schedule, from_time: int | None = None) -> int:

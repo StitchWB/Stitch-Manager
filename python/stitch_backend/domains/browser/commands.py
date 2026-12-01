@@ -133,6 +133,42 @@ async def _authorize_browser_account(
 # ── Commands ───────────────────────────────────────────────────────────────
 
 
+async def _authorize_browser_secret_export(
+    db,
+    account_id: int | str,
+    *,
+    caller_uid: int | None,
+    caller_role: str | None,
+) -> None:
+    """Authorize raw cookie/session export separately from shared use.
+
+    Launching a shared browser profile server-side may be legitimate shared
+    use.  Returning durable cookies/localStorage is credential export and is
+    owner/admin-only whenever auth is enabled.  Desktop/no-auth remains the
+    legacy single-operator mode.
+    """
+    from fastapi import HTTPException, status
+
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled or caller_role == "admin":
+        return
+    if caller_uid is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Browser session export requires an authenticated owner or admin",
+        )
+    from stitch_backend.domains.accounts.service import AccountService
+
+    svc = AccountService(db)
+    account = await svc.get_account(str(account_id))
+    if account.owner_id != caller_uid:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Shared browser sessions may be used server-side but not exported",
+        )
+
+
 @register_command("save_browser_session", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_save_browser_session(params: dict) -> dict:
     """Save browser session data (profile path, cookies, session data) for an account."""
@@ -172,11 +208,19 @@ async def cmd_load_browser_session(params: dict) -> dict | None:
         return None
 
     async def _op(db):
+        caller_uid = params.get("_caller_user_id")
+        caller_role = params.get("_caller_role")
         await _authorize_browser_account(
             db,
             account_id,
-            caller_uid=params.get("_caller_user_id"),
-            caller_role=params.get("_caller_role"),
+            caller_uid=caller_uid,
+            caller_role=caller_role,
+        )
+        await _authorize_browser_secret_export(
+            db,
+            account_id,
+            caller_uid=caller_uid,
+            caller_role=caller_role,
         )
         return await _load_session(db, account_id)
 

@@ -63,14 +63,16 @@ ACTION_KEYS: tuple[str, ...] = (
 PERMISSION_KEYS: tuple[str, ...] = SECTION_KEYS + ACTION_KEYS
 
 #: Keys that are admin-only by default (denied for every other role).
-ADMIN_ONLY_KEYS: frozenset[str] = frozenset({"section.settings", "section.logs"})
+ADMIN_ONLY_KEYS: frozenset[str] = frozenset({"section.settings", "section.logs", "action.claim"})
 
 
 def default_allowed(role: str | None, key: str) -> bool:
     """Default permission when no stored row exists.
 
-    All keys allowed for all roles EXCEPT ``section.settings`` and
-    ``section.logs`` (admin-only).  The admin hard rule is applied
+    All keys allowed for all roles EXCEPT ``section.settings``, ``section.logs`` and
+    ``action.claim`` (admin-only).  Claiming a previously shared object
+    transfers control over pre-existing credential material, so it is a
+    privileged lifecycle operation rather than ordinary self-service.  The admin hard rule is applied
     separately in :func:`get_matrix` / :func:`effective_permissions`.
     """
     if key in ADMIN_ONLY_KEYS:
@@ -98,7 +100,13 @@ async def get_matrix(db: AsyncSession) -> dict[str, dict[str, bool]]:
             matrix[row.role] = {}
         matrix[row.role][row.key] = row.allowed
 
-    # Admin hard rule — admin is always fully allowed regardless of stored rows.
+    # Hard safety rules — admin is always fully allowed; claim is never a
+    # self-service non-admin capability.  Existing databases may contain a
+    # legacy seeded allow row for action.claim, so this must override stored
+    # rows rather than relying only on new-install defaults.
+    for role in SELECTABLE_ROLES:
+        if role != "admin" and role in matrix:
+            matrix[role]["action.claim"] = False
     matrix["admin"] = dict.fromkeys(PERMISSION_KEYS, True)
     return matrix
 
@@ -186,6 +194,8 @@ async def effective_permissions(user_or_role: User | str) -> set[str]:
 
 async def _is_allowed(db: AsyncSession, role: str | None, key: str) -> bool:
     """Check a single (role, key) against stored rows, falling back to defaults."""
+    if key == "action.claim" and role != "admin":
+        return False
     if role is not None:
         stmt = select(RolePermission).where(
             RolePermission.role == role, RolePermission.key == key

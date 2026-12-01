@@ -428,13 +428,18 @@ async def authenticate(db: AsyncSession, username: str, password: str) -> User:
 # ── Bootstrap ─────────────────────────────────────────────────────────────────
 
 
-async def bootstrap_admin(db: AsyncSession, password: str) -> User | None:
-    """Create the initial ``admin`` user (role=admin) if no users exist.
+async def bootstrap_admin(
+    db: AsyncSession, password: str, username: str = "admin"
+) -> User | None:
+    """Create the initial ``admin`` user (role=admin) if no admin exists.
 
-    Returns the created user, or ``None`` if users already exist (so the
-    bootstrap is idempotent — never overwrites an existing admin).
+    Returns the created user, or ``None`` if an admin already exists (so the
+    bootstrap is idempotent — never overwrites an existing admin).  Non-admin
+    pre-bootstrap rows (notably Telegram/OIDC users) do not block this local
+    operator bootstrap path.  ``username`` defaults to the historical
+    ``admin`` account name and exists for the operator CLI.
     """
-    if await count_users(db) > 0:
+    if await count_admins(db) > 0:
         return None
-    logger.info("Bootstrapping initial admin user (auth_enabled=True, no users)")
-    return await create_user(db, username="admin", password=password, role="admin")
+    logger.info("Bootstrapping initial admin user (auth_enabled=True, no admin)")
+    return await create_user(db, username=username, password=password, role="admin")

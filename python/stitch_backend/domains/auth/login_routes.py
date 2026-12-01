@@ -91,6 +91,23 @@ async def login(
             user=UserPublic(id=0, username="", role="user", created_at="")
         )
 
+    # Password login is an online guessing endpoint.  Reuse the persistent
+    # interprocess step-up throttle evidence, keyed separately per login name,
+    # rather than adding a parallel in-memory-only counter that disappears on
+    # restart or differs between backend/MCP processes.
+    from stitch_backend.domains.security_guard.commands import (
+        _clear_step_up_throttle,
+        _record_step_up_failure,
+        _step_up_locked,
+    )
+
+    throttle_identity = "login:" + body.username.strip().lower()
+    if _step_up_locked(throttle_identity):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Login is temporarily locked after repeated password failures",
+        )
+
     async def _op(session: AsyncSession):
         user = await auth_service.authenticate(session, body.username, body.password)
         raw_token, expires_at = await auth_service.create_session(session, user.id)
@@ -99,10 +116,12 @@ async def login(
     try:
         user, raw_token, expires_at = await run_in_session(_op)
     except StitchError as exc:
+        _record_step_up_failure(throttle_identity)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=exc.detail,
         ) from exc
+    _clear_step_up_throttle(throttle_identity)
 
     # Set cookie — single source of truth for cookie attributes.
     _set_session_cookie(response, request, raw_token, expires_at)

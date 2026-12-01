@@ -177,7 +177,7 @@ class PluginLoader:
                 if _engine_min_too_new(manifest, f"cache package {version_entry}"):
                     continue
                 try:
-                    ver_tuple = parse_semver(manifest.version)
+                    ver_tuple = semver_sort_key(manifest.version)
                 except ValueError:
                     continue
                 candidates.append(
@@ -185,21 +185,23 @@ class PluginLoader:
                 )
         if not candidates:
             return None
-        # Newest version wins; ties broken by plugin id for determinism.
-        candidates.sort(key=lambda c: (c[0], c[1]))
-        _, _plugin_id, _version, newest_dir = candidates[-1]
-        manifest = _try_read_manifest(newest_dir)
-        if manifest is None:
-            return None
-        # Cache packages ALWAYS require a valid signature, even in dev_mode.
-        ok, reason = self._verify_signed(newest_dir)
-        if ok:
-            return newest_dir
-        logger.warning(
-            "cache package %s has invalid signature (%s); skipping",
-            newest_dir,
-            reason,
-        )
+        # Newest valid signed version wins.  A corrupt/forged newer directory
+        # must not become a denial-of-service wedge that hides the last known
+        # good signed package still present in the versioned cache.
+        candidates.sort(key=lambda c: (c[0], c[1]), reverse=True)
+        for _ver, _plugin_id, _version, candidate_dir in candidates:
+            manifest = _try_read_manifest(candidate_dir)
+            if manifest is None:
+                continue
+            # Cache packages ALWAYS require a valid signature, even in dev_mode.
+            ok, reason = self._verify_signed(candidate_dir)
+            if ok:
+                return candidate_dir
+            logger.warning(
+                "cache package %s has invalid signature (%s); trying older version",
+                candidate_dir,
+                reason,
+            )
         return None
 
     # ── signature verification ─────────────────────────────────────────────

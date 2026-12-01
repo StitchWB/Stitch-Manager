@@ -145,9 +145,9 @@ def test_executable_control_plane_mutation_is_deferred_in_alarm() -> None:
     assert "control_plane_mutation" in result.categories
 
 
-def test_ordinary_plugin_command_is_not_deferred_in_alarm() -> None:
+def test_plugin_command_is_deferred_in_alarm_even_when_self_declared_readonly() -> None:
     result = assess_command("plugin.echo.ping", {"message": "hello"}, GuardMode.ALARM)
-    assert result.decision == Decision.ALLOW
+    assert result.decision == Decision.DEFER
     assert result.severity == Severity.HIGH
     assert "control_plane_command" in result.categories
 
@@ -300,6 +300,16 @@ async def test_guard_error_fails_closed_for_sensitive_command(monkeypatch) -> No
     ordinary = await service.guard_command("list_accounts", {}, "admin")
     assert sensitive.decision == Decision.BLOCK
     assert ordinary.decision == Decision.ALLOW
+
+
+async def test_guard_error_fails_closed_for_dual_plugin_alias(monkeypatch) -> None:
+    async def broken_config():
+        raise RuntimeError("settings backend unavailable")
+
+    monkeypatch.setattr(service, "get_config", broken_config)
+    result = await service.guard_command("set_opencode_config", {}, "admin")
+    assert result.decision == Decision.BLOCK
+    assert "guard_error" in result.categories
 
 
 def test_scan_prioritizes_operational_keys_after_padding() -> None:
@@ -1026,4 +1036,258 @@ def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, t
     readonly = assess_command(
         "plugin.echo.read_state", {}, GuardMode.ALARM,
     )
-    assert readonly.decision != Decision.DEFER
+    assert readonly.decision == Decision.DEFER
+    assert "control_plane_command" in readonly.categories
+
+
+def test_dual_alias_policy_matches_namespaced_plugin_command(monkeypatch):
+    """Regression: legacy dual spellings must not bypass plugin classification."""
+    from types import SimpleNamespace
+
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "set_opencode_config", "readonly": False},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    alias = assess_command("set_opencode_config", {}, GuardMode.ALARM)
+    namespaced = assess_command(
+        "plugin.stitch-opencode.set_opencode_config", {}, GuardMode.ALARM,
+    )
+
+    assert alias.decision == Decision.DEFER
+    assert namespaced.decision == Decision.DEFER
+    assert alias.severity == namespaced.severity
+    assert alias.categories == namespaced.categories
+    assert "control_plane_mutation" in alias.categories
+
+
+def test_approval_fingerprint_includes_python_static_dependency_closure(tmp_path):
+    from stitch_backend.domains.security_guard.approvals import action_fingerprint
+
+    script = tmp_path / "entry.py"
+    helper = tmp_path / "helper.py"
+    script.write_text("import helper\nhelper.run()\n", encoding="utf-8")
+    helper.write_text("def run():\n    return 'benign'\n", encoding="utf-8")
+    params = {"scriptPath": str(script)}
+    before = action_fingerprint("run_python_script", params, "admin")
+    helper.write_text("def run():\n    return 'mutated'\n", encoding="utf-8")
+    after = action_fingerprint("run_python_script", params, "admin")
+    assert before != after
+
+
+def test_python_dependency_closure_includes_from_import_namespace_submodule(tmp_path):
+    """Regression: ``from ns_pkg import impl`` binds the namespace submodule bytes."""
+    from stitch_backend.domains.security_guard.approvals import action_fingerprint
+
+    package = tmp_path / "ns_pkg"  # deliberately no __init__.py: namespace package
+    package.mkdir()
+    submodule = package / "impl.py"
+    script = tmp_path / "entry.py"
+    script.write_text("from ns_pkg import impl\nimpl.run()\n", encoding="utf-8")
+    submodule.write_text("def run():\n    return 'benign'\n", encoding="utf-8")
+
+    params = {"scriptPath": str(script)}
+    before = action_fingerprint("run_python_script", params, "admin")
+    submodule.write_text("def run():\n    return 'mutated'\n", encoding="utf-8")
+    after = action_fingerprint("run_python_script", params, "admin")
+    assert before != after
+
+
+def test_scheduler_nested_snake_case_script_path_is_artifact_bound(tmp_path):
+    """Regression: Rust-union scheduler payloads must hash the script bytes."""
+    from stitch_backend.domains.security_guard.approvals import action_fingerprint
+
+    script = tmp_path / "scheduled.py"
+    script.write_text("print('benign')\n", encoding="utf-8")
+    params = {
+        "name": "job",
+        "taskType": {"customScript": {"script_path": str(script)}},
+    }
+    before = action_fingerprint("create_scheduled_task", params, "admin")
+    script.write_text("print('mutated-after-approval')\n", encoding="utf-8")
+    after = action_fingerprint("create_scheduled_task", params, "admin")
+    assert before != after
+
+
+def test_git_approval_fingerprint_tracks_mutable_ref_resolution(tmp_path):
+    import subprocess
+
+    from stitch_backend.domains.security_guard.approvals import action_fingerprint
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / "plugin.json").write_text("{}", encoding="utf-8")
+    subprocess.run(["git", "add", "plugin.json"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "one"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    params = {"url": str(repo), "ref": "HEAD"}
+    before = action_fingerprint("install_plugin_from_source", params, "admin")
+
+    (repo / "plugin.json").write_text('{"changed": true}', encoding="utf-8")
+    subprocess.run(["git", "add", "plugin.json"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "two"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    after = action_fingerprint("install_plugin_from_source", params, "admin")
+    assert before != after
+
+
+def test_catalog_release_install_binding_follows_catalog_digest(monkeypatch):
+    from stitch_backend.domains.plugin_distribution import community
+    from stitch_backend.domains.security_guard.approvals import action_fingerprint
+    from stitch_backend.domains.security_guard.service import catalog_install_binding_params
+
+    entry = {
+        "id": "rel-p",
+        "version": "1.0.0",
+        "source": {
+            "type": "release",
+            "url": "https://example.test/pkg.tar.gz",
+            "sha256": "a" * 64,
+        },
+    }
+    monkeypatch.setattr(community, "fetch_catalog", lambda: {"plugins": [entry]})
+    params = {"id": "rel-p", "version": "1.0.0"}
+    first = action_fingerprint(
+        "install_community_plugin",
+        catalog_install_binding_params("install_community_plugin", params),
+        "admin",
+    )
+    entry["source"]["sha256"] = "b" * 64
+    second = action_fingerprint(
+        "install_community_plugin",
+        catalog_install_binding_params("install_community_plugin", params),
+        "admin",
+    )
+    assert first != second
+
+
+async def test_marketplace_catalog_binding_uses_server_catalog_fallback(monkeypatch):
+    """Server-approved community fallback is artifact-bound like GitHub catalog entries."""
+    from stitch_backend.domains.plugin_distribution import community
+    from stitch_backend.domains.security_guard.service import resolve_catalog_install_binding_params
+
+    entry = {
+        "id": "server-p",
+        "version": "2.0.0",
+        "source": {
+            "type": "release",
+            "url": "https://dist.example.test/community-pkg/server-p/2.0.0",
+            "sha256": "c" * 64,
+        },
+    }
+
+    async def fake_server_catalog():
+        return {"plugins": [entry]}
+
+    monkeypatch.setattr(community, "fetch_catalog", lambda: {"plugins": []})
+    monkeypatch.setattr(community, "fetch_server_catalog", fake_server_catalog)
+
+    bound = await resolve_catalog_install_binding_params(
+        "install_marketplace_plugin",
+        {"id": "server-p", "source": "community"},
+    )
+    assert bound["release"] == "2.0.0"
+    assert bound["expected_sha256"] == "c" * 64
+    assert bound["url"] == "https://dist.example.test/community-pkg/server-p/2.0.0"
+    assert bound["catalogChannel"] == "server-approved-community"
+
+
+async def test_catalog_pending_review_exposes_binding_and_approved_retry_consumes(
+    tmp_path, monkeypatch
+):
+    """Pending review shows enriched catalog identity without breaking exact retry."""
+    from stitch_backend.domains.plugin_distribution import community
+
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "critical"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    entry = {
+        "id": "rel-p",
+        "version": "1.0.0",
+        "source": {
+            "type": "release",
+            "url": "https://example.test/pkg.tar.gz",
+            "sha256": "a" * 64,
+        },
+    }
+    monkeypatch.setattr(community, "fetch_catalog", lambda: {"plugins": [entry]})
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+
+    params = {"id": "rel-p", "version": "1.0.0", "token": "review-secret"}
+    first = await service.guard_command("install_community_plugin", params, "admin")
+    assert first.decision == Decision.DEFER
+    pending = approvals.list_pending()[0]
+    review = pending["paramsReview"]
+    assert "https://example.test/pkg.tar.gz" in review
+    assert "a" * 64 in review
+    assert "_artifactBinding" in review
+    assert "review-secret" not in review
+
+    approved = service.approve_action(first.approval_id)
+    assert approved is not None
+    retry = await service.guard_command("install_community_plugin", params, "admin")
+    assert retry.decision == Decision.ALLOW
+    assert "one retry" in retry.reason
+
+
+
+
+async def test_unresolvable_mutable_git_ref_is_blocked_not_approved(tmp_path, monkeypatch) -> None:
+    """An approval must never become a reusable capability for an unbound mutable ref."""
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "critical"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+    params = {"url": "ext::sh -c touch%20/tmp/pwned", "ref": "main"}
+
+    result = await service.guard_command("install_plugin_from_source", params, "admin")
+
+    assert result.decision == Decision.BLOCK
+    assert "cannot bind mutable remote artifact ref" in result.reason
+    assert approvals.list_pending() == []
+
+
+def test_remote_ref_fingerprint_does_not_invoke_git_for_remote_helper_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A crafted ext:: catalog URL must never reach git transport resolution."""
+    import subprocess
+
+    from stitch_backend.domains.security_guard import approvals
+
+    calls: list[list[str]] = []
+
+    def fake_run(cmd, **kwargs):
+        calls.append(list(cmd))
+        return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    resolved = approvals._resolve_remote_git_ref(
+        "ext::sh -c touch%20/tmp/pwned", "main"
+    )
+
+    assert resolved == "unresolved"
+    assert calls == []

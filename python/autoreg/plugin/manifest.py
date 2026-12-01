@@ -345,6 +345,20 @@ def _validate_command_params(contributions: dict[str, Any]) -> None:
                 raise ManifestValidationError(field, "required must be a boolean")
 
 
+def validate_relative_entry_path(field: str, value: str) -> None:
+    """Require an entry file path to stay inside its package directory."""
+    if (
+        not value
+        or os.path.isabs(value)
+        or value.startswith(("\\", "//"))
+        or re.match(r"^[A-Za-z]:[\/]", value)
+    ):
+        raise ManifestValidationError(field, "must be a relative in-package path")
+    parts = value.replace("\\", "/").split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        raise ManifestValidationError(field, "must not contain empty, dot, or parent path segments")
+
+
 def _validate_entry_command(command: Any) -> None:
     """Type-check ``entry.command`` for a kind=service manifest.
 
@@ -496,6 +510,13 @@ def validate_manifest(raw: dict[str, Any]) -> PluginManifest:
                 raise ManifestValidationError(
                     f"entry.{key}", "required string missing"
                 )
+        if entry_raw.get("compiled"):
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", entry_raw["module"]):
+                raise ManifestValidationError(
+                    "entry.module", "compiled module must be a single Python module name"
+                )
+        else:
+            validate_relative_entry_path("entry.module", entry_raw["module"])
         entry = dict(entry_raw)
     elif kind == "service":
         # entry.module (python -m) or entry.command (explicit argv) — exactly one.
@@ -516,6 +537,10 @@ def validate_manifest(raw: dict[str, Any]) -> PluginManifest:
                 raise ManifestValidationError(
                     "entry.module", "must be a non-empty string"
                 )
+            if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*", entry_raw["module"]):
+                raise ManifestValidationError(
+                    "entry.module", "must be a dotted Python module name"
+                )
         else:
             _validate_entry_command(entry_raw["command"])
         entry = dict(entry_raw)
@@ -527,6 +552,7 @@ def validate_manifest(raw: dict[str, Any]) -> PluginManifest:
                 raise ManifestValidationError(
                     f"entry.{key}", "required string missing"
                 )
+            validate_relative_entry_path(f"entry.{key}", entry_raw[key])
         entry = dict(entry_raw)
     else:
         # Unknown kind — lenient entry validation (soft-skip, tolerant reader).

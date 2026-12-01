@@ -93,6 +93,16 @@ def _key_to_dict(
     return result
 
 
+def _secret_include_for_caller(key: TotpKey, params: dict) -> bool:
+    """Whether a mutation response may echo the seed to this caller."""
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled or params.get("_caller_role") == "admin":
+        return True
+    uid = _caller_uid(params)
+    return uid is not None and key.owner_id == uid
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 # list_totp_keys
 # ═════════════════════════════════════════════════════════════════════════════
@@ -222,7 +232,7 @@ async def cmd_update_totp_key(db: AsyncSession, params: dict) -> dict:
         key.enabled = bool(params["enabled"])
 
     await db.flush()
-    return _key_to_dict(key, include_secret=True)
+    return _key_to_dict(key, include_secret=_secret_include_for_caller(key, params))
 
 
 # ═════════════════════════════════════════════════════════════════════════════
@@ -278,13 +288,17 @@ async def cmd_link_totp_key(db: AsyncSession, params: dict) -> dict:
         raise ValueError(f"TOTP key not found: {key_id}")
     key.account_id = str(account_id) if account_id else None
     await db.flush()
-    return _key_to_dict(key, include_secret=True, uid=uid)
+    return _key_to_dict(key, include_secret=_secret_include_for_caller(key, params), uid=uid)
 
 
 # ── Claim ─────────────────────────────────────────────────────────────────────
 
 
-@register_command("claim_totp_key")
+@register_command(
+    "claim_totp_key",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_claim_totp_key(params: dict) -> dict:
     """Claim a shared (owner_id NULL) TOTP key for the caller.
 
@@ -310,7 +324,7 @@ async def cmd_claim_totp_key(params: dict) -> dict:
             raise ValueError("not shared")
         key.owner_id = uid
         await session.flush()
-        return _key_to_dict(key, include_secret=True, uid=uid)
+        return _key_to_dict(key, include_secret=False, uid=uid)
 
     return await run_in_session(_op)
 

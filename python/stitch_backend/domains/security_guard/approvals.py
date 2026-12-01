@@ -7,10 +7,12 @@ for the same caller identity; it never stores or re-exposes credential material.
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
 import shutil
+import subprocess
 import threading
 import uuid
 from contextlib import contextmanager
@@ -62,6 +64,95 @@ def _canonical_params(params: dict[str, Any]) -> str:
         return repr(sorted(stripped.items()))
 
 
+def _python_dependency_files(script_path: Path, *, max_depth: int = 6, max_files: int = 200) -> list[Path]:
+    """Best-effort static local-import closure for executable Python scripts.
+
+    Approval digests must cover more than the entry file: mutating a helper
+    module after approval is the same byte substitution attack as replacing
+    the script itself.  This resolver intentionally follows only imports that
+    resolve to repository/local files; stdlib/site-packages resolution is left
+    to interpreter pinning and environment isolation.
+    """
+    try:
+        entry = script_path.resolve()
+    except OSError:
+        return []
+    if entry.suffix.lower() != ".py" or not entry.is_file():
+        return []
+    try:
+        from stitch_backend.config import REPO_ROOT
+
+        roots = [entry.parent, Path(REPO_ROOT), Path(REPO_ROOT) / "python"]
+    except Exception:
+        roots = [entry.parent]
+
+    def candidates(module: str, base: Path) -> list[Path]:
+        parts = [part for part in module.split(".") if part]
+        if not parts:
+            return []
+        found: list[Path] = []
+        for root in [base, *roots]:
+            target = root.joinpath(*parts)
+            found.extend((target.with_suffix(".py"), target / "__init__.py"))
+        return found
+
+    def imports_for(path: Path) -> list[Path]:
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except (OSError, SyntaxError, ValueError):
+            return []
+        resolved: list[Path] = []
+        for node in ast.walk(tree):
+            module_names: list[str] = []
+            base = path.parent
+            if isinstance(node, ast.Import):
+                module_names.extend(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                if node.level:
+                    base = path.parent
+                    for _ in range(max(node.level - 1, 0)):
+                        base = base.parent
+                if node.module:
+                    module_names.append(node.module)
+                    # ``from package import submodule`` loads both the package
+                    # and the submodule.  Resolve the submodule explicitly; the
+                    # imported name may also be a plain symbol, in which case the
+                    # extra candidate simply does not exist.  This also covers
+                    # namespace packages (directories without ``__init__.py``),
+                    # where the package itself has no file to hash but the
+                    # concrete submodule file does.
+                    module_names.extend(
+                        f"{node.module}.{alias.name}"
+                        for alias in node.names
+                        if alias.name != "*"
+                    )
+                else:
+                    module_names.extend(alias.name for alias in node.names)
+            for module in module_names:
+                for candidate in candidates(module, base):
+                    try:
+                        if candidate.is_file():
+                            resolved.append(candidate.resolve())
+                    except OSError:
+                        continue
+        return resolved
+
+    seen = {entry}
+    ordered: list[Path] = []
+    queue: list[tuple[Path, int]] = [(entry, 0)]
+    while queue and len(ordered) < max_files:
+        current, depth = queue.pop(0)
+        if depth >= max_depth:
+            continue
+        for dependency in imports_for(current):
+            if dependency in seen:
+                continue
+            seen.add(dependency)
+            ordered.append(dependency)
+            queue.append((dependency, depth + 1))
+    return ordered
+
+
 def _artifact_digest(value: Any) -> str:
     """Hash a local artifact file/directory used as an approval subject.
 
@@ -81,9 +172,14 @@ def _artifact_digest(value: Any) -> str:
             return "missing"
         digest = hashlib.sha256()
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
+        if path.is_file() and path.suffix.lower() == ".py":
+            files.extend(_python_dependency_files(path))
         for file_path in files:
             try:
-                rel = str(file_path.relative_to(path if path.is_dir() else path.parent))
+                try:
+                    rel = str(file_path.relative_to(path if path.is_dir() else path.parent))
+                except ValueError:
+                    rel = str(file_path.resolve())
                 file_digest = hashlib.sha256()
                 with file_path.open("rb") as handle:
                     for chunk in iter(lambda: handle.read(1024 * 1024), b""):
@@ -100,7 +196,7 @@ def _artifact_digest(value: Any) -> str:
 def _canonical_artifact_value(key: str, value: Any, params: dict[str, Any]) -> Any:
     if not isinstance(value, str) or not value:
         return value
-    if key in {"pythonBinary", "binaryPath", "executablePath"}:
+    if key in {"pythonBinary", "python_binary", "binaryPath", "binary_path", "executablePath", "executable_path"}:
         env = params.get("env")
         path_env = None
         if isinstance(env, dict):
@@ -118,11 +214,60 @@ def _canonical_artifact_value(key: str, value: Any, params: dict[str, Any]) -> A
     return value
 
 
+def _looks_like_commit_sha(value: str) -> bool:
+    return len(value) == 40 and all(ch in "0123456789abcdef" for ch in value.lower())
+
+
+def _resolve_remote_git_ref(url: str, ref: str) -> str:
+    """Resolve a mutable git ref for approval fingerprint binding.
+
+    The resolution itself becomes part of the fingerprint: if ``main`` or a
+    movable tag points somewhere else at retry time, the approved fingerprint
+    no longer matches and the action remains deferred.  Lookup failure is a
+    single stable state rather than an oracle about the network/error text.
+    """
+    if _looks_like_commit_sha(ref):
+        return ref.lower()
+    from urllib.parse import urlsplit
+
+    scheme = urlsplit(url).scheme.lower()
+    windows_drive = len(scheme) == 1 and len(url) >= 2 and url[1] == ":"
+    scp_like_ssh = not scheme and "@" in url.split(":", 1)[0]
+    if (
+        not url
+        or not ref
+        or url.startswith("-")
+        or ref.startswith("-")
+        or "::" in url
+        or scp_like_ssh
+        or (scheme and not windows_drive and scheme not in {"https", "file"})
+        or any(ch.isspace() for ch in url)
+        or any(ch.isspace() for ch in ref)
+    ):
+        return "unresolved"
+    try:
+        proc = subprocess.run(
+            ["git", "ls-remote", "--", url, ref],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        first = proc.stdout.splitlines()[0].split()[0] if proc.returncode == 0 and proc.stdout.splitlines() else ""
+        resolved = first.lower() if _looks_like_commit_sha(first) else "unresolved"
+    except (OSError, subprocess.SubprocessError, IndexError):
+        resolved = "unresolved"
+    return resolved
+
+
 def _artifact_digests(params: dict[str, Any]) -> dict[str, str]:
     keys = {
-        "path", "pluginPath", "packagePath", "sourcePath", "archivePath", "artifactPath",
-        "scriptPath", "script", "pythonBinary", "binaryPath", "executablePath", "filePath",
-        "configPath", "inputFile", "csvPath",
+        "path", "pluginPath", "plugin_path", "packagePath", "package_path",
+        "sourcePath", "source_path", "archivePath", "archive_path",
+        "artifactPath", "artifact_path", "scriptPath", "script_path", "script",
+        "pythonBinary", "python_binary", "binaryPath", "binary_path",
+        "executablePath", "executable_path", "filePath", "file_path",
+        "configPath", "config_path", "inputFile", "input_file", "csvPath", "csv_path",
     }
     result: dict[str, str] = {}
 
@@ -144,17 +289,35 @@ def _artifact_digests(params: dict[str, Any]) -> dict[str, str]:
                     walk(item, f"{prefix}[{index}]", depth + 1)
 
     walk(params)
+
+    url = params.get("url")
+    if isinstance(url, str) and url:
+        ref_value = params.get("ref")
+        ref = str(ref_value) if ref_value is not None else "main"
+        is_release = params.get("release") is not None or (
+            ref_value is None and params.get("expected_sha256") is not None
+        )
+        if not is_release:
+            result["remoteArtifact.urlRef"] = _resolve_remote_git_ref(url, ref)
     return result
 
 
-def action_fingerprint(command: str, params: dict[str, Any], caller_role: str | None) -> str:
+def action_fingerprint(
+    command: str,
+    params: dict[str, Any],
+    caller_role: str | None,
+    *,
+    artifact_digests: dict[str, str] | None = None,
+) -> str:
     material = json.dumps(
         {
             "command": command,
             "callerRole": caller_role or "guest",
             "callerUserId": params.get("_caller_user_id"),
             "params": _canonical_params(params),
-            "artifactDigests": _artifact_digests(params),
+            "artifactDigests": (
+                _artifact_digests(params) if artifact_digests is None else artifact_digests
+            ),
         },
         ensure_ascii=False,
         sort_keys=True,
@@ -274,8 +437,16 @@ def queue_pending(
     params: dict[str, Any],
     caller_role: str | None,
     assessment: Assessment,
+    *,
+    review_extra: dict[str, Any] | None = None,
+    artifact_digests: dict[str, str] | None = None,
 ) -> dict[str, Any]:
-    fingerprint = action_fingerprint(command, params, caller_role)
+    fingerprint = action_fingerprint(
+        command,
+        params,
+        caller_role,
+        artifact_digests=artifact_digests,
+    )
     now = _iso(_utc_now())
     with _LOCK, _interprocess_state_lock():
         state = _read_state()
@@ -286,6 +457,9 @@ def queue_pending(
                 _write_state(state)
                 return dict(record)
         approval_id = str(uuid.uuid4())
+        review_source = dict(params)
+        if review_extra:
+            review_source["_artifactBinding"] = review_extra
         record = {
             "id": approval_id,
             "fingerprint": fingerprint,
@@ -297,7 +471,7 @@ def queue_pending(
             "categories": list(assessment.categories),
             "reason": assessment.reason,
             "paramsSummary": compact_params(params),
-            "paramsReview": review_params(params),
+            "paramsReview": review_params(review_source),
             "createdAt": now,
             "lastSeenAt": now,
             "attempts": 1,

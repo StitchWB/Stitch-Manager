@@ -146,13 +146,25 @@ def safe_extract_zip(zf: zipfile.ZipFile, dest: Path) -> None:
     below 3.12.  Call this instead of ``zf.extractall`` for untrusted archives.
     """
     dest = dest.resolve()
-    for info in zf.infolist():
+    infos = zf.infolist()
+    max_members = 2000
+    max_total_bytes = 256 * 1024 * 1024
+    max_file_bytes = 64 * 1024 * 1024
+    if len(infos) > max_members:
+        raise ValueError(f"zip has too many members: {len(infos)}")
+    total_size = 0
+    for info in infos:
         name = info.filename.replace("\\", "/")
         if name.startswith("/"):
             raise ValueError(f"absolute path in zip: {info.filename}")
         target = (dest / name).resolve()
         if target != dest and dest not in target.parents:
             raise ValueError(f"path traversal in zip: {info.filename}")
+        if info.file_size > max_file_bytes:
+            raise ValueError(f"zip member too large: {info.filename}")
+        total_size += info.file_size
+        if total_size > max_total_bytes:
+            raise ValueError("zip uncompressed size limit exceeded")
     zf.extractall(dest)
 
 
@@ -250,10 +262,22 @@ def _copy_tree(src: Path, dst: Path) -> None:
 
 
 def _reject_bytecode_caches(root: Path) -> None:
-    """Fail closed on unsigned executable bytecode artifacts."""
+    """Fail closed on unsigned executable/tooling artifacts.
+
+    The signature canonicalization excludes local tooling directories because
+    developers may create them *after installation*.  A distributed package
+    must therefore never contain those directories: otherwise unsigned bytes
+    could ride inside a signed artifact and be copied verbatim onto disk.
+    """
+    excluded_dirs = {
+        "__pycache__", ".git", ".pytest_cache", ".ruff_cache",
+        ".mypy_cache", ".venv", "node_modules",
+    }
     for path in root.rglob("*"):
-        if path.is_dir() and path.name == "__pycache__":
-            raise InstallError("unsigned_bytecode", f"package contains bytecode cache directory: {path}")
+        if path.is_dir() and path.name in excluded_dirs:
+            if path.name == "__pycache__":
+                raise InstallError("unsigned_bytecode", f"package contains bytecode cache directory: {path}")
+            raise InstallError("unsigned_package_content", f"package contains excluded tooling directory: {path}")
         if path.is_file() and path.suffix in {".pyc", ".pyo"}:
             raise InstallError("unsigned_bytecode", f"package contains bytecode artifact: {path}")
 

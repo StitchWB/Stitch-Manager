@@ -16,6 +16,7 @@ import io
 import json
 import logging
 import os
+import re
 import shutil
 import tempfile
 import time
@@ -26,7 +27,7 @@ from typing import Any
 import httpx
 
 from autoreg.plugin.install import safe_extract_zip
-from autoreg.plugin.manifest import parse_semver, validate_manifest
+from autoreg.plugin.manifest import _PLUGIN_ID_RE, semver_sort_key, validate_manifest
 from stitch_backend.core.shared_http import shared_ssl_context
 
 from .activation import ActivationService
@@ -41,6 +42,7 @@ _REPO_ZIP_URL = (
     "https://codeload.github.com/StitchWB/stitch-plugin-catalog/zip/refs/heads/main"
 )
 _CACHE_TTL_SECONDS = 60.0
+_MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
 
 _catalog_cache: dict[str, Any] | None = None
 _catalog_cache_ts: float = 0.0
@@ -54,8 +56,56 @@ def _community_root() -> Path:
     return data_dir() / "community"
 
 
+_VERSION_RE = re.compile(
+    r"^[0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?(?:\+[A-Za-z0-9.-]+)?$"
+)
+
+
+def _valid_catalog_identity(plugin_id: str, version: str) -> bool:
+    """Catalog id/version become filesystem paths; keep them strictly safe."""
+    return bool(_PLUGIN_ID_RE.fullmatch(plugin_id)) and bool(_VERSION_RE.fullmatch(version))
+
+
 def _package_dir(plugin_id: str, version: str) -> Path:
-    return _community_root() / plugin_id / version
+    if not _valid_catalog_identity(plugin_id, version):
+        raise ValueError("invalid community plugin id/version")
+    root = _community_root().resolve()
+    target = (root / plugin_id / version).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("invalid community plugin id/version")
+    return target
+
+
+def _safe_legacy_relpath(rel_path: str) -> bool:
+    if (
+        not rel_path
+        or rel_path.startswith(("/", "\\"))
+        or "\\" in rel_path
+        or ":" in rel_path
+        or any(ord(ch) < 32 for ch in rel_path)
+    ):
+        return False
+    parts = rel_path.split("/")
+    return all(part not in ("", ".", "..") for part in parts)
+
+
+async def _download_bytes_limited(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    headers: dict[str, str] | None = None,
+) -> bytes:
+    """Download an archive with a hard byte cap instead of unbounded memory use."""
+    chunks: list[bytes] = []
+    total = 0
+    async with client.stream("GET", url, headers=headers) as resp:
+        resp.raise_for_status()
+        async for chunk in resp.aiter_bytes(1024 * 1024):
+            total += len(chunk)
+            if total > _MAX_DOWNLOAD_BYTES:
+                raise ValueError("plugin archive exceeds download size limit")
+            chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _invalidate_cache() -> None:
@@ -132,29 +182,30 @@ async def install_community(
 
     Returns ``{"success": bool, "error"?: str}``; never raises.
     """
+    if not _valid_catalog_identity(plugin_id, version):
+        return {"success": False, "error": "invalid plugin id/version"}
     entry = _find_catalog_entry(fetch_catalog(), plugin_id, version)
     if entry is None:
         return {"success": False, "error": f"not in catalog: {plugin_id}@{version}"}
 
     expected_sha = entry.get("sha256", "")
     rel_path = entry.get("path", "")
-    if not expected_sha or not rel_path:
-        return {"success": False, "error": "catalog entry missing sha256/path"}
+    if not expected_sha or not rel_path or not _safe_legacy_relpath(str(rel_path)):
+        return {"success": False, "error": "catalog entry missing or unsafe sha256/path"}
 
     own_client = client is None
     if own_client:
         client = httpx.AsyncClient(timeout=30.0)
     try:
         try:
-            resp = await client.get(_REPO_ZIP_URL)  # type: ignore[union-attr]
-            resp.raise_for_status()
-        except httpx.HTTPError as exc:
+            archive_bytes = await _download_bytes_limited(client, _REPO_ZIP_URL)  # type: ignore[arg-type]
+        except (httpx.HTTPError, ValueError) as exc:
             return {"success": False, "error": f"download failed: {exc}"}
 
         tmp_dir = Path(tempfile.mkdtemp(prefix="stitch-community-"))
         try:
             try:
-                with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+                with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
                     safe_extract_zip(zf, tmp_dir)
             except (zipfile.BadZipFile, OSError, ValueError) as exc:
                 return {"success": False, "error": f"zip extract failed: {exc}"}
@@ -171,9 +222,11 @@ async def install_community(
                 return {"success": False, "error": "package missing plugin.json"}
             try:
                 raw = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
-                validate_manifest(raw)
+                manifest = validate_manifest(raw)
             except Exception as exc:  # noqa: BLE001 — manifest parse
                 return {"success": False, "error": f"manifest invalid: {exc}"}
+            if manifest.id != plugin_id or manifest.version != version:
+                return {"success": False, "error": "catalog id/version does not match package manifest"}
 
             actual_sha = _package_sha256(src_pkg)
             if actual_sha != expected_sha:
@@ -244,12 +297,12 @@ def _community_pkg_auth_token(url: str) -> str | None:
     return state.token if state is not None else None
 
 
-def _safe_semver(version: str) -> tuple[int, int, int]:
+def _safe_semver(version: str) -> tuple:
     """Parse semver, returning (0,0,0) on failure (sorts oldest)."""
     try:
-        return parse_semver(version)
+        return semver_sort_key(version)
     except ValueError:
-        return (0, 0, 0)
+        return (0, 0, 0, 0, ())
 
 
 # ── Source-index (v2 catalog entries) ─────────────────────────────────────────
@@ -365,6 +418,8 @@ async def install_community_plugin(
     Returns ``{"success": bool, "error"?: str}`` (or the install_from_source
     result dict on success); never raises.
     """
+    if not _valid_catalog_identity(plugin_id, version):
+        return {"success": False, "error": "invalid plugin id/version"}
     entry = _find_catalog_entry(fetch_catalog(), plugin_id, version)
     if entry is None:
         return {"success": False, "error": f"not in catalog: {plugin_id}@{version}"}
@@ -524,10 +579,8 @@ async def install_server_community(
     try:
         try:
             async with httpx.AsyncClient(timeout=30.0) as client:
-                resp = await client.get(url, headers=headers)
-                resp.raise_for_status()
-                data = resp.content
-        except httpx.HTTPError as exc:
+                data = await _download_bytes_limited(client, url, headers=headers)
+        except (httpx.HTTPError, ValueError) as exc:
             return {"success": False, "error": f"download failed: {exc}"}
 
         try:
@@ -540,11 +593,13 @@ async def install_server_community(
         if src_pkg is None:
             return {"success": False, "error": "package missing plugin.json"}
         try:
-            validate_manifest(
+            manifest = validate_manifest(
                 json.loads((src_pkg / "plugin.json").read_text(encoding="utf-8-sig"))
             )
         except Exception as exc:  # noqa: BLE001 — manifest parse
             return {"success": False, "error": f"manifest invalid: {exc}"}
+        if manifest.id != plugin_id or manifest.version != version:
+            return {"success": False, "error": "catalog id/version does not match package manifest"}
 
         # Integrity: the catalog sha256 is the canonical package hash (same
         # algorithm the server computed at approve), verified post-extract —

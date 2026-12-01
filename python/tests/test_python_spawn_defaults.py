@@ -16,6 +16,7 @@ from stitch_backend.domains.python_jobs.commands import (
     cmd_start_python_job,
 )
 from stitch_backend.domains.python_jobs.service import PythonJobManager
+from stitch_backend.domains.scheduler.service import compute_script_dependency_manifest
 from stitch_backend.domains.scheduler.worker import SchedulerWorker
 
 
@@ -93,7 +94,8 @@ async def test_scheduler_custom_script_uses_sys_executable(monkeypatch, tmp_path
     script = tmp_path / "scheduled.py"
     script.write_text("print(1)", encoding="utf-8")
     digest = hashlib.sha256(script.read_bytes()).hexdigest()
-    output = await SchedulerWorker()._execute_script(str(script), {}, digest)
+    dependencies = compute_script_dependency_manifest(str(script))
+    output = await SchedulerWorker()._execute_script(str(script), {}, digest, dependencies)
 
     assert output == "ok"
     assert captured

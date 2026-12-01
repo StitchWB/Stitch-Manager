@@ -678,7 +678,11 @@ async def cmd_check_kiro_account(db: AsyncSession, params: dict) -> dict:
 # ── Claim ─────────────────────────────────────────────────────────────────────
 
 
-@register_command("claim_account")
+@register_command(
+    "claim_account",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_claim_account(params: dict) -> Any:
     """Claim a shared (owner_id NULL) account for the caller.
 
@@ -706,7 +710,7 @@ async def cmd_claim_account(params: dict) -> Any:
         account.owner_id = uid
         await session.flush()
         svc = AccountService(session)
-        return svc.get_account_response(account_id)
+        return redact_account_response(await svc.get_account_response(account_id))
 
     return await run_in_session(_op)
 

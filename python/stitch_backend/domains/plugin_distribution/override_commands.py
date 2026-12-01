@@ -33,7 +33,7 @@ from autoreg.plugin.layout import (
     plugins_cache_dir,
     plugins_local_dir,
 )
-from autoreg.plugin.manifest import validate_manifest
+from autoreg.plugin.manifest import _PLUGIN_ID_RE, validate_manifest
 from autoreg.scenario.parse_v2 import ScenarioParseError, parse_scenario_v2
 from stitch_backend.core.command_registry import register_command
 
@@ -53,9 +53,24 @@ def _overrides_dir() -> Path:
     return _base_dir() / _OVERRIDE_SUBDIR
 
 
+def _valid_plugin_id(plugin_id: str) -> bool:
+    """Plugin ids are single safe path components, never traversal input."""
+    return bool(_PLUGIN_ID_RE.fullmatch(plugin_id))
+
+
+def _override_dir(plugin_id: str) -> Path:
+    if not _valid_plugin_id(plugin_id):
+        raise ValueError("invalid plugin id")
+    root = _overrides_dir().resolve()
+    target = (root / plugin_id).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("invalid plugin id")
+    return target
+
+
 def _override_path(plugin_id: str) -> Path:
     """Path to the override scenario for ``plugin_id``."""
-    return _overrides_dir() / plugin_id / "scenario.json"
+    return _override_dir(plugin_id) / "scenario.json"
 
 
 def _resolve_package_dir(plugin_id: str) -> Path | None:
@@ -237,7 +252,7 @@ async def cmd_list_overrides(params: dict) -> dict:
     return {"overrides": out}
 
 
-@register_command("create_override")
+@register_command("create_override", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_create_override(params: dict) -> dict:
     """Copy the currently resolved package's scenario.json into overrides.
 
@@ -245,8 +260,8 @@ async def cmd_create_override(params: dict) -> dict:
     Returns ``{"success", "path"}``.
     """
     plugin_id = str(params.get("plugin_id", ""))
-    if not plugin_id:
-        return {"success": False, "error": "plugin_id required"}
+    if not plugin_id or not _valid_plugin_id(plugin_id):
+        return {"success": False, "error": "valid plugin_id required"}
 
     override_path = _override_path(plugin_id)
     if override_path.is_file():
@@ -273,8 +288,8 @@ async def cmd_validate_override(params: dict) -> dict:
     Returns ``{"valid": bool, "error"?: str}``.
     """
     plugin_id = str(params.get("plugin_id", ""))
-    if not plugin_id:
-        return {"valid": False, "error": "plugin_id required"}
+    if not plugin_id or not _valid_plugin_id(plugin_id):
+        return {"valid": False, "error": "valid plugin_id required"}
 
     override_path = _override_path(plugin_id)
     valid, error = _validate_override_file(override_path)
@@ -284,14 +299,14 @@ async def cmd_validate_override(params: dict) -> dict:
     return result
 
 
-@register_command("clear_override")
+@register_command("clear_override", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_clear_override(params: dict) -> dict:
     """Remove the override dir for ``plugin_id``."""
     plugin_id = str(params.get("plugin_id", ""))
-    if not plugin_id:
-        return {"success": False, "error": "plugin_id required"}
+    if not plugin_id or not _valid_plugin_id(plugin_id):
+        return {"success": False, "error": "valid plugin_id required"}
 
-    override_dir = _overrides_dir() / plugin_id
+    override_dir = _override_dir(plugin_id)
     if not override_dir.is_dir():
         return {"success": False, "error": "no override to remove"}
     shutil.rmtree(override_dir, ignore_errors=True)
@@ -299,7 +314,7 @@ async def cmd_clear_override(params: dict) -> dict:
     return {"success": True}
 
 
-@register_command("submit_override")
+@register_command("submit_override", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_submit_override(params: dict) -> dict:
     """Submit the override scenario as a patch-candidate PR.
 
@@ -310,8 +325,8 @@ async def cmd_submit_override(params: dict) -> dict:
     """
     plugin_id = str(params.get("plugin_id", ""))
     token = str(params.get("github_token", ""))
-    if not plugin_id or not token:
-        return {"success": False, "error": "plugin_id and github_token required"}
+    if not plugin_id or not token or not _valid_plugin_id(plugin_id):
+        return {"success": False, "error": "valid plugin_id and github_token required"}
 
     override_path = _override_path(plugin_id)
     if not override_path.is_file():

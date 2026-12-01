@@ -19,7 +19,7 @@ from typing import Any
 import httpx
 
 from autoreg.plugin.layout import plugins_local_dir, resolve_link
-from autoreg.plugin.manifest import validate_manifest
+from autoreg.plugin.manifest import _PLUGIN_ID_RE, validate_manifest
 from stitch_backend.core.command_registry import register_command
 
 from .community import (
@@ -135,10 +135,13 @@ async def cmd_submit_for_review(params: dict) -> dict:
     """
     package_id = str(params.get("package_id", ""))
     token = str(params.get("github_token", ""))
-    if not package_id or not token:
-        return {"success": False, "error": "package_id and github_token required"}
+    if not package_id or not token or not _PLUGIN_ID_RE.fullmatch(package_id):
+        return {"success": False, "error": "valid package_id and github_token required"}
 
-    pkg_dir = plugins_local_dir() / package_id
+    root = plugins_local_dir().resolve()
+    pkg_dir = (root / package_id).resolve()
+    if not pkg_dir.is_relative_to(root):
+        return {"success": False, "error": "valid package_id required"}
     if not pkg_dir.is_dir():
         return {"success": False, "error": f"local package not found: {package_id}"}
 
@@ -163,12 +166,12 @@ async def cmd_submit_for_review(params: dict) -> dict:
     if manifest.kind == "service":
         # Service plugins ship code (.py, manifest, i18n bundles, etc.) —
         # include the whole package dir.  Skip __pycache__ and hidden files.
-        for root, dirnames, filenames in os.walk(pkg_dir):
+        for walk_root, dirnames, filenames in os.walk(pkg_dir):
             dirnames[:] = [d for d in dirnames if d != "__pycache__"]
             for fname in filenames:
                 if fname.startswith("."):
                     continue
-                fpath = Path(root) / fname
+                fpath = Path(walk_root) / fname
                 rel = fpath.relative_to(pkg_dir)
                 files.append((f"{rel_path}/{rel.as_posix()}", fpath.read_bytes()))
     else:

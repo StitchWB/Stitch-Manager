@@ -50,6 +50,10 @@ logger = logging.getLogger(__name__)
 _SOURCE_SIDECAR = ".source.json"
 _GIT_TIMEOUT = 60
 _HTTP_TIMEOUT = 60.0
+_MAX_DOWNLOAD_BYTES = 100 * 1024 * 1024
+_MAX_ARCHIVE_MEMBERS = 2000
+_MAX_ARCHIVE_TOTAL_BYTES = 256 * 1024 * 1024
+_MAX_ARCHIVE_MEMBER_BYTES = 64 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -260,6 +264,16 @@ async def _fetch_release(spec: PluginSourceSpec, dest_dir: Path) -> Path:
 
     dest_dir.mkdir(parents=True, exist_ok=True)
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as tf:
+        members = tf.getmembers()
+        if len(members) > _MAX_ARCHIVE_MEMBERS:
+            raise SourceError("archive_too_large", "release archive has too many members")
+        total_size = 0
+        for member in members:
+            if member.size > _MAX_ARCHIVE_MEMBER_BYTES:
+                raise SourceError("archive_too_large", f"release archive member too large: {member.name}")
+            total_size += member.size
+            if total_size > _MAX_ARCHIVE_TOTAL_BYTES:
+                raise SourceError("archive_too_large", "release archive uncompressed size limit exceeded")
         # SECURITY: PEP 706 ``data`` filter — refuses entries that escape
         # dest_dir (``../`` traversal, absolute paths) and strips dangerous
         # mode bits.  A crafted tarball must NOT be able to write outside
@@ -298,24 +312,33 @@ async def _download_or_read(url: str, auth_token: str | None = None) -> bytes:
     if is_local:
         if not _local_sources_allowed():
             raise ValueError(f"local source URLs are disabled: {url}")
-        return Path(url[7:] if url.startswith("file://") else url).read_bytes()
+        local_path = Path(url[7:] if url.startswith("file://") else url)
+        if local_path.stat().st_size > _MAX_DOWNLOAD_BYTES:
+            raise ValueError("local source archive exceeds download size limit")
+        return local_path.read_bytes()
     headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else None
     async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT) as client:
-        resp = await client.get(url, headers=headers)
-        try:
-            resp.raise_for_status()
-        except httpx.HTTPStatusError as exc:
-            logger.error(
-                "HTTP %d downloading plugin from %s: %s",
-                exc.response.status_code,
-                url,
-                exc.response.text[:500] if exc.response.text else "(no body)",
-            )
-            raise SourceError(
-                "download_failed",
-                f"server denied download ({exc.response.status_code})",
-            ) from exc
-        return resp.content
+        async with client.stream("GET", url, headers=headers) as resp:
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError as exc:
+                logger.error(
+                    "HTTP %d downloading plugin from %s",
+                    exc.response.status_code,
+                    url,
+                )
+                raise SourceError(
+                    "download_failed",
+                    f"server denied download ({exc.response.status_code})",
+                ) from exc
+            chunks: list[bytes] = []
+            total = 0
+            async for chunk in resp.aiter_bytes(1024 * 1024):
+                total += len(chunk)
+                if total > _MAX_DOWNLOAD_BYTES:
+                    raise ValueError("plugin archive exceeds download size limit")
+                chunks.append(chunk)
+            return b"".join(chunks)
 
 
 # ── shared helpers ───────────────────────────────────────────────────────────
