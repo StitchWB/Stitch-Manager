@@ -181,7 +181,12 @@ class SchedulerWorker:
         elif tt.type == "refreshTokenPool":
             return await self._execute_pool_refresh(tt.provider or "outlook", config)
         elif tt.type == "customScript":
-            return await self._execute_script(tt.script_path or "", config, tt.script_sha256)
+            return await self._execute_script(
+                tt.script_path or "",
+                config,
+                tt.script_sha256,
+                tt.script_dependencies,
+            )
         else:
             raise RuntimeError(f"unknown task type: {tt.type}")
 
@@ -251,14 +256,21 @@ class SchedulerWorker:
         except Exception as exc:
             raise RuntimeError(f"Token pool refresh failed: {exc}") from exc
 
-    async def _execute_script(self, script_path: str, config: dict, expected_sha256: str | None = None) -> str:
+    async def _execute_script(
+        self,
+        script_path: str,
+        config: dict,
+        expected_sha256: str | None = None,
+        expected_dependencies: list[dict[str, str]] | None = None,
+    ) -> str:
         """Run a scheduled customScript under the python_jobs sandbox semantics.
 
-        Fail-closed artifact binding: the digest pinned at creation/update time
-        must match the bytes on disk at execution time.  Legacy rows without a
-        pinned digest are refused — the worker runs with no operator context to
-        decide intent, so re-saving the task (which re-pins the digest through
-        the approval flow) is the only migration path.
+        Fail-closed artifact binding: both the entry-file digest and the local
+        dependency-closure manifest pinned at creation/update time must match
+        the bytes on disk at execution time.  Legacy rows without a pinned
+        digest/manifest are refused — the worker runs with no operator context
+        to decide intent, so re-saving the task (which re-pins through the
+        approval flow) is the only migration path.
         """
         import hashlib
         from pathlib import Path
@@ -278,6 +290,12 @@ class SchedulerWorker:
                 "customScript task has no pinned scriptSha256 — refusing to execute "
                 "an unbound artifact; re-save the task to pin the script digest"
             )
+        if not expected_dependencies:
+            raise RuntimeError(
+                "customScript task has no pinned scriptDependencies manifest — "
+                "refusing to execute an incompletely bound artifact; re-save the "
+                "task to pin the dependency closure"
+            )
         try:
             validated_script = validate_python_script(resolve_script_path(script_path))
             python_binary = validate_python_binary(sys.executable)
@@ -288,6 +306,14 @@ class SchedulerWorker:
             raise RuntimeError(
                 "script content does not match the digest pinned at scheduling time — "
                 "possible tampering; refusing to execute"
+            )
+        from stitch_backend.domains.scheduler.service import compute_script_dependency_manifest
+
+        actual_dependencies = compute_script_dependency_manifest(script_path)
+        if actual_dependencies != expected_dependencies:
+            raise RuntimeError(
+                "script dependency closure does not match the manifest pinned at "
+                "scheduling time — possible dependency tampering; refusing to execute"
             )
         try:
             proc = await asyncio.create_subprocess_exec(

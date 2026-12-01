@@ -21,6 +21,7 @@ import logging
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -103,6 +104,7 @@ class ServicePluginHost:
         memory_limit_mb: int | None = None,
         sidecar_name: str | None = None,
     ) -> None:
+        python_module_entry = command is None
         if command is None:
             if entry_module is None:
                 raise ValueError("either command or entry_module must be provided")
@@ -113,6 +115,15 @@ class ServicePluginHost:
         self._command = command
         self._cwd = str(package_dir) if package_dir else None
         self._env = dict(env) if env else {}
+        if python_module_entry:
+            # Python's normal import machinery would happily consume a planted
+            # __pycache__ entry even when package signatures deliberately exclude
+            # bytecode.  A fresh per-host cache prefix makes bytecode lookups
+            # independent of both package-local and pre-existing shared caches.
+            self._env.setdefault(
+                "PYTHONPYCACHEPREFIX",
+                tempfile.mkdtemp(prefix=f"stitch-plugin-pycache-{plugin_id}-"),
+            )
         self.data_dir = data_dir or (
             Path.home() / ".local" / "share" / "stitch-manager"
             / "data" / "plugins" / plugin_id

@@ -127,15 +127,20 @@ async def cmd_install_local_plugin(params: dict) -> dict:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-@register_command("uninstall_local_plugin", risk_categories=("control_plane_mutation",), approval_class="once")
+@register_command("uninstall_local_plugin", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_uninstall_local_plugin(params: dict) -> dict:
     """Remove a package from plugins-local (manual/dev installs)."""
     plugin_id = str(params.get("id", "")).strip()
-    if not plugin_id or "/" in plugin_id or "\\" in plugin_id:
+    from autoreg.plugin.manifest import _PLUGIN_ID_RE
+
+    if not _PLUGIN_ID_RE.fullmatch(plugin_id):
         return {"success": False, "error": "valid id required"}
     from autoreg.plugin.layout import plugins_local_dir
 
-    target = plugins_local_dir() / plugin_id
+    root = plugins_local_dir().resolve()
+    target = (root / plugin_id).resolve()
+    if not target.is_relative_to(root):
+        return {"success": False, "error": "valid id required"}
     if not target.is_dir():
         return {"success": False, "error": f"not installed locally: {plugin_id}"}
     shutil.rmtree(target)

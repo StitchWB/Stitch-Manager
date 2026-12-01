@@ -16,6 +16,18 @@ if TYPE_CHECKING:
 logger = logging.getLogger("autoreg.plugin.provider_adapter")
 
 
+def _entry_path(package_dir, rel: str):
+    """Resolve a manifest entry path, failing closed outside the package."""
+    from .manifest import validate_relative_entry_path
+
+    validate_relative_entry_path("entry", rel)
+    root = package_dir.resolve()
+    target = (root / rel).resolve()
+    if not target.is_relative_to(root):
+        raise ValueError("entry path escapes package directory")
+    return target
+
+
 def load_entry_files(self: PluginScenarioProvider) -> None:
     """Read scenario / selectors / profile from the package dir.
 
@@ -26,7 +38,7 @@ def load_entry_files(self: PluginScenarioProvider) -> None:
 
     # scenario parse failure propagates so the dispatch can fall back to built-in (plan §3.3 decision 9)
     scenario_rel = entry.get("scenario", "scenario.json")
-    scenario_path = self._package_dir / scenario_rel
+    scenario_path = _entry_path(self._package_dir, scenario_rel)
     scenario_raw = json.loads(scenario_path.read_text(encoding="utf-8"))
     self._scenario = parse_scenario_v2(scenario_raw)
 
@@ -38,7 +50,7 @@ def load_entry_files(self: PluginScenarioProvider) -> None:
 
     # selectors.json is read for the selector-pack channel; inline scenario candidates stay primary in v1
     selectors_rel = entry.get("selectors", "selectors.json")
-    selectors_path = self._package_dir / selectors_rel
+    selectors_path = _entry_path(self._package_dir, selectors_rel)
     if selectors_path.is_file():
         try:
             self._selectors = json.loads(
@@ -51,7 +63,7 @@ def load_entry_files(self: PluginScenarioProvider) -> None:
 
     # profile.json holds spoofer persona hints; read for future use, not applied in v1
     profile_rel = entry.get("profile", "profile.json")
-    profile_path = self._package_dir / profile_rel
+    profile_path = _entry_path(self._package_dir, profile_rel)
     if profile_path.is_file():
         try:
             self._profile = json.loads(

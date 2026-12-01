@@ -19,6 +19,7 @@ from stitch_backend.database import run_in_read_session, run_in_session
 from stitch_backend.domains.settings.service import SettingsService
 
 from .approvals import (
+    _artifact_digests,
     action_fingerprint,
     active_rejection,
     approve_pending,
@@ -36,6 +37,7 @@ from .policy import (
     Decision,
     GuardMode,
     Severity,
+    _canonical_policy_command_name,
     assess_command,
     compact_params,
     parse_mode,
@@ -254,6 +256,97 @@ async def record_event(
     return event
 
 
+def catalog_install_binding_params(
+    name: str,
+    params: dict[str, Any],
+    catalog: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Bind catalog-mediated installs to the currently selected remote artifact.
+
+    Marketplace/community install commands carry only ``id``/``version``.  Without
+    resolving the catalog entry, an approval would be for a mutable indirection
+    rather than for the artifact bytes/ref that will be installed.  The returned
+    copy is used only for fingerprinting; execution still uses the original
+    command parameters and must resolve to the same catalog state on retry.
+    """
+    if name not in {"install_marketplace_plugin", "install_community_plugin"}:
+        return params
+    try:
+        from stitch_backend.domains.plugin_distribution.community import (
+            _find_catalog_entry,
+            _parse_source,
+            _safe_semver,
+            fetch_catalog,
+        )
+
+        plugin_id = str(params.get("id", ""))
+        if not plugin_id:
+            return params
+        version = params.get("version")
+        if catalog is None:
+            catalog = fetch_catalog()
+        if name == "install_marketplace_plugin":
+            if str(params.get("source", "")) != "community":
+                return params
+            versions = [
+                str(e.get("version", ""))
+                for e in catalog.get("plugins", [])
+                if isinstance(e, dict) and str(e.get("id", "")) == plugin_id
+            ]
+            if not versions:
+                return params
+            version = max(versions, key=_safe_semver)
+        if version is None:
+            return params
+        entry = _find_catalog_entry(catalog, plugin_id, str(version))
+        if entry is None:
+            return params
+        parsed = _parse_source(entry)
+        bound = dict(params)
+        if parsed.get("kind") == "git":
+            bound["url"] = parsed["url"]
+            bound["ref"] = parsed["ref"]
+        elif parsed.get("kind") == "release":
+            bound["release"] = str(version)
+            bound["expected_sha256"] = parsed["sha256"]
+            bound["url"] = parsed["url"]
+        return bound
+    except Exception:
+        logger.debug("catalog artifact binding resolution failed for %s", name, exc_info=True)
+        return params
+
+
+async def resolve_catalog_install_binding_params(name: str, params: dict[str, Any]) -> dict[str, Any]:
+    """Resolve catalog install identity, including the server-catalog fallback.
+
+    ``install_marketplace_plugin(source='community')`` falls back at execution
+    time from the GitHub community catalog to the distribution server's
+    approved-community catalog.  The guard must resolve the same indirection;
+    otherwise an approval for that path is still just approval of a mutable
+    plugin id.  This lookup is async because the server catalog is an HTTP
+    resource.  Failure degrades to the GitHub-catalog/unbound result rather
+    than making ordinary guard evaluation network-critical.
+    """
+    bound = catalog_install_binding_params(name, params)
+    if (
+        bound is not params
+        or name != "install_marketplace_plugin"
+        or str(params.get("source", "")) != "community"
+    ):
+        return bound
+    try:
+        from stitch_backend.domains.plugin_distribution.community import fetch_server_catalog
+
+        server_catalog = await fetch_server_catalog()
+        server_bound = catalog_install_binding_params(name, params, catalog=server_catalog)
+        if server_bound is not params:
+            server_bound["catalogChannel"] = "server-approved-community"
+        return server_bound
+    except Exception:
+        logger.debug("server catalog binding resolution failed for %s", name, exc_info=True)
+        return bound
+
+
 async def guard_command(name: str, params: dict[str, Any], caller_role: str | None) -> Assessment:
     """Assess one command. Never raises; ordinary work must not break."""
     try:
@@ -263,7 +356,14 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
             return Assessment(Severity.LOW, (), "guard off", Decision.ALLOW)
         assessment = assess_command(name, params, mode)
         if assessment.decision == Decision.DEFER:
-            fingerprint = action_fingerprint(name, params, caller_role)
+            binding_params = await resolve_catalog_install_binding_params(name, params)
+            artifact_digests = _artifact_digests(binding_params)
+            fingerprint = action_fingerprint(
+                name,
+                binding_params,
+                caller_role,
+                artifact_digests=artifact_digests,
+            )
             rejection = active_rejection(fingerprint)
             if rejection is not None:
                 assessment = replace(
@@ -284,7 +384,38 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     reason=f"{assessment.reason}; approval inbox rate limit exceeded for caller",
                 )
             else:
-                pending = queue_pending(name, params, caller_role, assessment)
+                resolved_keys = (
+                    "id",
+                    "version",
+                    "source",
+                    "catalogChannel",
+                    "url",
+                    "ref",
+                    "release",
+                    "expected_sha256",
+                )
+                review_extra = {
+                    "resolvedInputs": {
+                        key: binding_params[key]
+                        for key in resolved_keys
+                        if key in binding_params
+                    },
+                    # Digests/ref resolutions are safe review metadata: they bind
+                    # bytes/commits without storing artifact contents or secrets.
+                    "artifactDigests": artifact_digests,
+                }
+                # Queue the enriched copy so the stored approval fingerprint is
+                # the same artifact-bound fingerprint later consumed on retry.
+                # The review projection additionally labels which inputs were
+                # resolved server-side instead of supplied verbatim by the caller.
+                pending = queue_pending(
+                    name,
+                    binding_params,
+                    caller_role,
+                    assessment,
+                    review_extra=review_extra,
+                    artifact_digests=artifact_digests,
+                )
                 assessment = replace(assessment, approval_id=str(pending["id"]))
                 await event_bus.emit(
                     "security.guard.approval_requested",
@@ -295,24 +426,25 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
         return assessment
     except Exception:
         logger.exception("security guard failed for command %s", name)
+        policy_name = _canonical_policy_command_name(name)
         try:
             from stitch_backend.core.command_registry import get_command_meta
 
-            meta = get_command_meta(name)
+            meta = get_command_meta(policy_name)
             sensitive = (
                 bool(meta.risk_categories)
                 or meta.admin_only
                 or not meta.readonly
-                or name in _CONTROL_PLANE_COMMANDS
-                or name in _SECRET_ACCESS_COMMANDS
-                or name in _SENSITIVE_FALLBACK_COMMANDS
+                or policy_name in _CONTROL_PLANE_COMMANDS
+                or policy_name in _SECRET_ACCESS_COMMANDS
+                or policy_name in _SENSITIVE_FALLBACK_COMMANDS
             )
         except Exception:
             sensitive = (
-                name in _SENSITIVE_FALLBACK_COMMANDS
-                or name in _CONTROL_PLANE_COMMANDS
-                or name in _SECRET_ACCESS_COMMANDS
-                or name.startswith(("plugin.", "security_guard_"))
+                policy_name in _SENSITIVE_FALLBACK_COMMANDS
+                or policy_name in _CONTROL_PLANE_COMMANDS
+                or policy_name in _SECRET_ACCESS_COMMANDS
+                or policy_name.startswith(("plugin.", "security_guard_"))
             )
         if sensitive:
             return Assessment(

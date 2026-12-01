@@ -70,10 +70,12 @@ async def setup(
     request: Request,
     response: Response,
 ) -> LoginResponse:
-    """Create the first admin user when zero users exist; 403 otherwise.
+    """Create the first admin user when no admin exists; 403 otherwise.
 
-    This is the unauthenticated bootstrap endpoint — it's only callable when
-    the user table is empty.  On success it sets a session cookie (same as
+    This is the unauthenticated bootstrap endpoint.  Historically it required
+    a completely empty user table; Telegram/OIDC provisioning may now create
+    non-admin pre-bootstrap users, so the security boundary is ``no admin``
+    rather than ``no users``.  On success it sets a session cookie (same as
     login) so the caller is immediately authenticated as the new admin.
     """
     settings = get_settings()
@@ -87,11 +89,20 @@ async def setup(
     # public signup.  Route it through the same guard journal/defer machinery
     # as other control-plane user mutations even though this endpoint is
     # intentionally unauthenticated on a zero-user install.
+    import hashlib
+
     from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "auth_user_create",
-        {"username": body.username, "role": "admin", "firstAdminSetup": True},
+        {
+            "username": body.username,
+            "role": "admin",
+            "firstAdminSetup": True,
+            # Bind the exact credential bytes without placing the password in
+            # the guard journal or approval-review surface.
+            "passwordSha256": hashlib.sha256(body.password.encode("utf-8")).hexdigest(),
+        },
         request=request,
     )
 
@@ -99,24 +110,39 @@ async def setup(
     # only acceptable proof for first-admin bootstrap.  Otherwise an agent on a
     # zero-user install could create an attacker-controlled admin and use that
     # account password to approve its own security-guard actions.
-    from stitch_backend.domains.auth.service import verify_password
-    from stitch_backend.domains.security_guard.commands import _operator_password_hash
+    from stitch_backend.domains.security_guard.commands import (
+        _operator_password_hash,
+        _verify_operator_step_up,
+    )
 
     stored_operator_hash = await _operator_password_hash()
-    if stored_operator_hash is not None and (
-        not body.operator_password or not verify_password(body.operator_password, stored_operator_hash)
-    ):
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Dedicated operator password is required for first-admin setup",
-        )
-
-    async def _op(session: AsyncSession):
-        count = await auth_service.count_users(session)
-        if count > 0:
+    if stored_operator_hash is not None:
+        # Setup is unauthenticated, so attribute its proof attempts to a
+        # dedicated persistent bucket.  This reuses the interprocess operator
+        # step-up throttle without letting a successful bootstrap erase the
+        # throttle evidence of ordinary approval callers in the global bucket.
+        try:
+            await _verify_operator_step_up(
+                {
+                    "operatorPassword": body.operator_password,
+                    "_caller_username": "setup-bootstrap",
+                }
+            )
+        except ValueError as exc:
+            detail = str(exc)
+            if "locked" not in detail:
+                detail = "Dedicated operator password is required for first-admin setup"
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Setup is only allowed when no users exist",
+                detail=detail,
+            ) from exc
+
+    async def _op(session: AsyncSession):
+        admin_count = await auth_service.count_admins(session)
+        if admin_count > 0:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Setup is only allowed when no admin exists",
             )
         user = await auth_service.create_user(
             session, username=body.username, password=body.password, role="admin"

@@ -577,7 +577,11 @@ async def cmd_parse_input(params: dict) -> dict:
 # ── Claim ─────────────────────────────────────────────────────────────────────
 
 
-@register_command("claim_proxy_library_entry")
+@register_command(
+    "claim_proxy_library_entry",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_claim_proxy_library_entry(params: dict) -> dict:
     """Claim a shared (owner_id NULL) proxy entry for the caller.
 

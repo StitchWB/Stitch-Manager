@@ -149,7 +149,9 @@ def _read_manifest(package_dir: Path) -> PluginManifest | None:
 def _load_scenario(package_dir: Path, manifest: PluginManifest) -> ScenarioV2:
     """Load + parse a dependency's scenario file via its manifest entry."""
     scenario_rel = manifest.entry.get("scenario", "scenario.json")
-    scenario_path = package_dir / scenario_rel
+    from .entry_files import _entry_path
+
+    scenario_path = _entry_path(package_dir, scenario_rel)
     raw = json.loads(scenario_path.read_text(encoding="utf-8"))
     return parse_scenario_v2(raw)
 

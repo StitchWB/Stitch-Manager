@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import importlib
 import json
 import re
 from dataclasses import dataclass
@@ -76,6 +77,7 @@ _CONTROL_PLANE_MUTATION_COMMANDS = set(_CONTROL_PLANE_COMMANDS)
 _DEFERRABLE_CATEGORIES = {
     "control_plane_write",
     "control_plane_mutation",
+    "control_plane_command",
     "security_weakening",
     "secret_access",
     "execution",
@@ -151,6 +153,20 @@ def _flatten_strings(value: Any, out: list[str], depth: int = 0, truncated: list
         return
     if isinstance(value, str):
         out.append(value)
+        # Nested configuration is often serialized as a JSON string inside the
+        # outer command payload.  Decode one structural layer when it really is
+        # JSON so unicode escapes/objects cannot hide operational strings from
+        # the scanner merely by being serialized twice.
+        stripped = value.strip()
+        if len(stripped) < 100_000 and stripped.startswith(("{", "[")):
+            try:
+                import json
+
+                nested = json.loads(stripped)
+            except (ValueError, TypeError):
+                nested = None
+            if isinstance(nested, (dict, list)):
+                _flatten_strings(nested, out, depth + 1, truncated)
     elif isinstance(value, dict):
         def priority(item: tuple[Any, Any]) -> tuple[int, str]:
             key = str(item[0])
@@ -260,6 +276,65 @@ def redact_value(value: Any, depth: int = 0, string_limit: int | None = 500) -> 
 
 
 
+#: Dispatcher dual-route tables.  These are legacy HTTP spellings for the
+#: same plugin command; policy classification must use the canonical
+#: ``plugin.<id>.<command>`` identity so the alias cannot bypass manifest
+#: risk/readonly classification.  TOTP is deliberately absent: its builtins
+#: remain registered commands with richer core metadata, and its plugin
+#: routing is handler-wrapped rather than dispatcher-routed.
+_DUAL_ROUTE_TABLES = (
+    (
+        "stitch_backend.domains.plugin_runtime.sheets_dual",
+        "SHEETS_DUAL",
+        "SHEETS_PLUGIN_ID",
+    ),
+    (
+        "stitch_backend.domains.plugin_runtime.mail_dual",
+        "MAIL_DUAL",
+        "MAIL_PLUGIN_ID",
+    ),
+    (
+        "stitch_backend.domains.plugin_runtime.opencode_dual",
+        "OPENCODE_DUAL",
+        "OPENCODE_PLUGIN_ID",
+    ),
+    (
+        "stitch_backend.domains.plugin_runtime.radar_dual",
+        "RADAR_DUAL",
+        "RADAR_PLUGIN_ID",
+    ),
+    (
+        "stitch_backend.domains.plugin_runtime.cards_dual",
+        "CARDS_DUAL",
+        "CARDS" + "_PLUGIN_ID",
+    ),
+)
+
+
+def _canonical_policy_command_name(name: str) -> str:
+    """Return the canonical plugin identity for dispatcher dual aliases.
+
+    Dispatcher dual routes take precedence over the command registry, so
+    these aliases are canonicalized unconditionally.  Import failures are
+    non-fatal: optional closed-zone dual modules may be absent from an
+    open-core tree.
+    """
+    if name.startswith("plugin."):
+        return name
+    for module_name, mapping_attr, plugin_id_attr in _DUAL_ROUTE_TABLES:
+        try:
+            module = importlib.import_module(module_name)
+            mapping = getattr(module, mapping_attr, {})
+            plugin_command = mapping.get(name) if isinstance(mapping, dict) else None
+            if isinstance(plugin_command, str) and plugin_command:
+                plugin_id = getattr(module, plugin_id_attr, "")
+                if isinstance(plugin_id, str) and plugin_id:
+                    return f"plugin.{plugin_id}.{plugin_command}"
+        except Exception:
+            continue
+    return name
+
+
 def _plugin_command_policy(name: str) -> tuple[bool | None, tuple[str, ...]]:
     """Resolve manifest-declared plugin command policy.
 
@@ -310,6 +385,7 @@ def _registered_risk_categories(name: str) -> tuple[str, ...]:
 
 
 def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assessment:
+    policy_name = _canonical_policy_command_name(name)
     operational_strings: list[str] = []
     _collect_operational_strings(params, operational_strings)
     strings: list[str] = []
@@ -333,7 +409,7 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
             categories.append(category)
         reasons.append(reason)
 
-    for category in _registered_risk_categories(name):
+    for category in _registered_risk_categories(policy_name):
         if category == "execution":
             raise_to(Severity.HIGH, "execution", "command executes caller-controlled code")
         elif category == "secret_access":
@@ -355,26 +431,26 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         raise_to(Severity.CRITICAL, "remote_code_execution", "download-and-execute shell pattern")
     elif _encoded_payload_hit(strings):
         raise_to(Severity.HIGH, "obfuscated_payload", "base64-encoded payload contains execution/control-plane/credential markers")
-    if name in _SECRET_ACCESS_COMMANDS:
+    if policy_name in _SECRET_ACCESS_COMMANDS:
         raise_to(Severity.HIGH, "secret_access", "command reads or exports credential-bearing data")
-    if name in _SECRET_BEARING_LISTING_COMMANDS and (
+    if policy_name in _SECRET_BEARING_LISTING_COMMANDS and (
         params.get("includeSecrets") or params.get("include_secrets")
     ):
         raise_to(Severity.HIGH, "secret_access", "listing explicitly requests credential-bearing fields")
-    if _SECURITY_DISABLE_RE.search(text) and name in {"update_settings", "security_guard_set_mode"}:
+    if _SECURITY_DISABLE_RE.search(text) and policy_name in {"update_settings", "security_guard_set_mode"}:
         raise_to(Severity.HIGH, "security_weakening", "attempt to change security/auth enforcement")
     if _CONTROL_PATH_RE.search(text):
         raise_to(Severity.HIGH, "control_plane_write", "agent/control-plane path appears in command parameters")
-    if name == "security_guard_set_operator_password":
+    if policy_name == "security_guard_set_operator_password":
         # Bootstrap cannot itself be deferred: on a fresh install there is no
         # operator proof yet, so deferral would deadlock first setup.  It is
         # nevertheless a high-severity security transition and must always be
         # journaled/UI-alerted instead of silently self-attested.
         raise_to(Severity.HIGH, "operator_bootstrap", "operator approval proof bootstrap or rotation")
-    if name in _CONTROL_PLANE_MUTATION_COMMANDS:
+    if policy_name in _CONTROL_PLANE_MUTATION_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_mutation", "command installs or mutates executable control-plane state")
-    elif name.startswith("plugin."):
-        plugin_readonly, plugin_risks = _plugin_command_policy(name)
+    elif policy_name.startswith("plugin."):
+        plugin_readonly, plugin_risks = _plugin_command_policy(policy_name)
         plugin_deferrable = False
         for category in plugin_risks:
             if category in {"execution", "secret_access", "control_plane_mutation", "security_weakening"}:
@@ -384,11 +460,11 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
             raise_to(Severity.HIGH, "control_plane_mutation", "plugin command mutates control-plane state")
         elif not plugin_deferrable:
             raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
-    elif name in _CONTROL_PLANE_COMMANDS:
+    elif policy_name in _CONTROL_PLANE_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
-    elif name.startswith(_HOST_TOUCHING_PREFIXES):
+    elif policy_name.startswith(_HOST_TOUCHING_PREFIXES):
         raise_to(Severity.HIGH, "host_execution", "command starts or controls host processes/browser state")
-    elif name in _NETWORK_HINT_COMMANDS or _URL_RE.search(text):
+    elif policy_name in _NETWORK_HINT_COMMANDS or _URL_RE.search(text):
         raise_to(Severity.MEDIUM, "network_egress", "command contains outbound URL/network configuration")
 
     # Provenance correlation is deliberately hash-only and conservative.  A
@@ -420,7 +496,7 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         try:
             from stitch_backend.core.command_registry import get_command_meta
 
-            meta = get_command_meta(name)
+            meta = get_command_meta(policy_name)
             write_like = (not meta.readonly) or bool(meta.risk_categories)
         except Exception:
             write_like = severity in {Severity.HIGH, Severity.CRITICAL}

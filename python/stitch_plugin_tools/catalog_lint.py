@@ -52,6 +52,7 @@ from pathlib import Path
 from typing import Any
 
 # Semver: MAJOR.MINOR.PATCH with optional -prerelease (simplified).
+_PLUGIN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 _SEMVER_RE = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 
 # ISO 8601 datetime (accepts ``2026-08-24T10:30:00[+/-]HH:MM`` and
@@ -242,6 +243,8 @@ def lint_entry(entry: Any) -> list[str]:
     eid = entry.get("id")
     if not eid or not isinstance(eid, str):
         errors.append("missing or non-string 'id'")
+    elif not _PLUGIN_ID_RE.fullmatch(eid):
+        errors.append(f"id {eid!r} is not a safe single path component")
     version = entry.get("version")
     if not version or not isinstance(version, str):
         errors.append("missing or non-string 'version'")
@@ -256,6 +259,12 @@ def lint_entry(entry: Any) -> list[str]:
         path = entry.get("path")
         if not path or not isinstance(path, str):
             errors.append("legacy entry requires 'path'")
+        elif (
+            path.startswith(("/", "\\"))
+            or "\\" in path
+            or any(part in ("", ".", "..") for part in path.split("/"))
+        ):
+            errors.append("legacy entry 'path' must be a safe relative POSIX path")
         sha256 = entry.get("sha256")
         if not sha256 or not isinstance(sha256, str):
             errors.append("legacy entry requires 'sha256'")

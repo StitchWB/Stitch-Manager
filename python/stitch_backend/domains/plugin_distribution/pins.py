@@ -333,6 +333,27 @@ def remove_scoped_pin(user_id: int, plugin_id: str) -> None:
         save_scoped_pins(pins)
 
 
+@contextlib.contextmanager
+def scoped_pin_reservation(
+    user_id: int,
+    plugin_id: str,
+    *,
+    new_sha: str,
+    url: str,
+    force: bool = False,
+):
+    """Hold the scoped pin lock across install; record only after success."""
+    with _pin_lock(_scoped_pins_file_path()):
+        ok, msg = check_scoped_pin(user_id, plugin_id, new_sha)
+        if not ok and not force:
+            raise PinMismatchError(msg)
+
+        def commit() -> None:
+            record_scoped_pin(user_id, plugin_id, sha=new_sha, url=url)
+
+        yield commit
+
+
 def check_and_record_scoped(
     user_id: int,
     plugin_id: str,

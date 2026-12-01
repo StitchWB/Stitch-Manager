@@ -74,22 +74,20 @@ async def _ensure_telegram_user(db: AsyncSession) -> User:
     """Return the local ``telegram`` user, creating it if absent.
 
     The password is a random 32-byte hex string — login is via TG code, not
-    password, so nobody needs to know it.  The FIRST user ever created gets
-    role ``admin`` (bootstrap, same spirit as ``/api/auth/setup``) so the
-    owner logging in via Telegram lands with full access; later TG logins
-    are regular users.
+    password, so nobody needs to know it.  Telegram provisioning NEVER
+    creates the first admin: first-admin creation is reserved for the
+    guarded local setup/bootstrap path, so pre-bootstrap Telegram users are
+    regular users even when the user table is empty.
     """
     user = await auth_service.get_user_by_username(db, _TELEGRAM_USERNAME)
     if user is not None:
         return user
     random_pw = secrets.token_hex(32)
-    # Compute the role at INSERT time (not before) so two concurrent first
-    # logins can't both observe count==0 and both become admin (race).
     return await auth_service.create_user(
         db,
         username=_TELEGRAM_USERNAME,
         password=random_pw,
-        role=await _bootstrap_role(db),
+        role=_TELEGRAM_ROLE,
     )
 
 
@@ -117,9 +115,10 @@ async def ensure_oidc_user(
     telegram_id, so this never touches foreign rows.
 
     The password is a random 32-byte hex string — login is via OIDC
-    ``id_token``, not password.  The FIRST user ever created gets role
-    ``admin`` (bootstrap, same spirit as ``/api/auth/setup``); later OIDC
-    logins are regular users.
+    ``id_token``, not password.  OIDC provisioning NEVER creates the first
+    admin: first-admin creation is reserved for the guarded local
+    setup/bootstrap path, so pre-bootstrap OIDC users are regular users even
+    when the user table is empty.
     """
     fallback = f"tg_{tg_id}"
     handle = (display_name or "").strip()[:64]
@@ -155,7 +154,7 @@ async def ensure_oidc_user(
             db,
             username=username,
             password=random_pw,
-            role=await _bootstrap_role(db),
+            role=_TELEGRAM_ROLE,
             telegram_id=tg_id,
         )
     except StitchError:
@@ -169,18 +168,9 @@ async def ensure_oidc_user(
             db,
             username=fallback,
             password=random_pw,
-            role=await _bootstrap_role(db),
+            role=_TELEGRAM_ROLE,
             telegram_id=tg_id,
         )
-
-
-async def _bootstrap_role(db: AsyncSession) -> str:
-    """``admin`` for the first user ever (bootstrap), else ``user``.
-
-    Computed at INSERT time (not before the adoption checks) so the
-    bootstrap window is as small as possible.
-    """
-    return "admin" if await auth_service.count_users(db) == 0 else _TELEGRAM_ROLE
 
 
 async def _exchange_activation_state(
@@ -294,12 +284,13 @@ async def exchange_telegram_deeplink(
 async def _sync_role_and_tier(user: User, tg_admin: bool, tier: str | None) -> User:
     """Sync the local user's role and tg_tier from the TG bot's signals.
 
-    Role sync rule (bootstrap + promote-only, never demotes):
-      - First user ever (bootstrap) → ``'admin'`` so a fresh instance
-        always has an owner-admin.
-      - ``tg_admin=True`` → promote to ``'admin'``.
+    Role sync rule (promote-only, never demotes):
+      - ``tg_admin=True`` → promote to ``'admin'`` only when at least one
+        admin already exists.  Telegram must not mint the first admin: that
+        transition belongs to the guarded local setup/bootstrap path.
       - Else if ``tier`` is in ROLE_LEVELS and above the current role →
-        promote to ``tier``.
+        promote to ``tier`` (subject to the same first-admin rule for the
+        ``admin`` tier).
       - Manual role changes via the Users page persist (no demotion on
         the next login).
 
@@ -316,11 +307,9 @@ async def _sync_role_and_tier(user: User, tg_admin: bool, tier: str | None) -> U
         u = await auth_service.get_user(db, user.id)
         if u is None:
             return user
-        total = await auth_service.count_users(db)
-        if total <= 1:
-            u.role = "admin"  # bootstrap: first user owns the instance
-        elif mirror and role_level(mirror) > role_level(u.role):
-            u.role = mirror
+        if mirror and role_level(mirror) > role_level(u.role):
+            if mirror != "admin" or await auth_service.count_admins(db) > 0:
+                u.role = mirror
         u.tg_tier = tier
         return u
 

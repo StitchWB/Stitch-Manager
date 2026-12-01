@@ -28,7 +28,8 @@ from autoreg.plugin.layout import sandbox_plugin_dir
 from autoreg.plugin.manifest import semver_sort_key
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.domains.plugin_distribution.pins import (
-    check_and_record_scoped,
+    PinMismatchError,
+    scoped_pin_reservation,
 )
 from stitch_backend.domains.plugin_distribution.sources import (
     PluginSourceSpec,
@@ -175,28 +176,29 @@ async def cmd_sandbox_install(params: dict[str, Any]) -> dict[str, Any]:
         else:
             pinned_sha = spec.expected_sha256 or ""
 
-        # TOFU pin check (scoped per user+plugin).  For release mode the
-        # pin is known upfront — check before copy.  For git mode the pin
-        # is known post-clone — check now (before copy to sandbox dir).
-        ok, msg = check_and_record_scoped(
-            caller_user_id,
-            plugin_id,
-            new_sha=pinned_sha,
-            url=url,
-            force=force,
-        )
-        if not ok:
-            return {"success": False, "error": msg, "reason": "pin_mismatch"}
+        # Copy package to the user's sandbox dir.  The scoped TOFU lock is
+        # held across the install, but the pin is committed only after the
+        # package and host setup succeed so a failed first install cannot
+        # poison first-use trust.
+        try:
+            with scoped_pin_reservation(
+                caller_user_id,
+                plugin_id,
+                new_sha=pinned_sha,
+                url=url,
+                force=force,
+            ) as commit_pin:
+                sandbox_pkg = sandbox_plugin_dir(caller_user_id, plugin_id)
+                _copy_package(pkg_dir, sandbox_pkg)
 
-        # Copy package to the user's sandbox dir.
-        sandbox_pkg = sandbox_plugin_dir(caller_user_id, plugin_id)
-        _copy_package(pkg_dir, sandbox_pkg)
+                # Register manifest in the sandbox registry.
+                register_sandbox_manifest(caller_user_id, plugin_id, manifest)
 
-        # Register manifest in the sandbox registry.
-        register_sandbox_manifest(caller_user_id, plugin_id, manifest)
-
-        # Start or refresh the sandbox host (on-demand).
-        await ensure_sandbox_host(caller_user_id, plugin_id)
+                # Start or refresh the sandbox host (on-demand).
+                await ensure_sandbox_host(caller_user_id, plugin_id)
+                commit_pin()
+        except PinMismatchError as exc:
+            return {"success": False, "error": str(exc), "reason": "pin_mismatch"}
 
         logger.info(
             "sandbox_install: user=%s plugin=%s@%s pinned=%s",

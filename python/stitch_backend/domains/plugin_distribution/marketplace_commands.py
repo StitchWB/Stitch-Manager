@@ -37,7 +37,7 @@ except ImportError:  # open-core: engine-pack is a closed zone
 
 from autoreg.plugin.install import list_installed_versions
 from autoreg.plugin.layout import plugins_cache_dir, plugins_local_dir, resolve_link
-from autoreg.plugin.manifest import parse_semver, resolve_i18n, validate_manifest
+from autoreg.plugin.manifest import resolve_i18n, semver_sort_key, validate_manifest
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.core.shared_http import shared_ssl_context
 
@@ -80,12 +80,12 @@ def _caller_uses_grants(params: dict) -> bool:
     return get_settings().auth_enabled
 
 
-def _safe_semver(version: str) -> tuple[int, int, int]:
+def _safe_semver(version: str) -> tuple:
     """Parse semver, returning (0,0,0) on failure (sorts oldest)."""
     try:
-        return parse_semver(version)
+        return semver_sort_key(version)
     except ValueError:
-        return (0, 0, 0)
+        return (0, 0, 0, 0, ())
 
 
 def _dedup_by_id(items: list[dict[str, Any]]) -> list[dict[str, Any]]:

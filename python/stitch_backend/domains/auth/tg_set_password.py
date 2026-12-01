@@ -16,6 +16,8 @@ Behaviour:
     set ``password_hash`` when ``password`` given.
   * no such user and ``password`` given  -> create it (role ``user``).
   * no such user and no ``password``     -> 404 (nothing to sync yet).
+  * existing user is an admin and ``password`` given -> 403 (bot service keys
+    must not become admin account-takeover primitives).
 
 Username collisions with a *different* telegram account surface as 409.
 """
@@ -134,7 +136,22 @@ async def tg_sync_user(
                 raise HTTPException(409, f"username already taken: {username}")
             user.username = username
         if body.password is not None:
+            if user.role == "admin":
+                # The bot admin key is a service-integration secret, not a
+                # local operator proof.  Letting it overwrite an admin's
+                # password would be a full account-takeover primitive; admin
+                # password rotation must go through authenticated local
+                # account/operator flows instead.
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Refusing Telegram-initiated password reset for an admin user",
+                )
             user.password_hash = auth_service.hash_password(body.password)
+            # A bot-initiated credential reset is a credential-recovery event:
+            # any cookies issued under the old password must not remain valid
+            # after rotation.  Session infrastructure already supports bulk
+            # revocation, so fail closed for non-admin users too.
+            await auth_service.delete_user_sessions(db, user.id)
 
         return {"created": False, "username": user.username, "role": user.role}
 
