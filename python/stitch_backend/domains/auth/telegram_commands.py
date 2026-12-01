@@ -138,39 +138,56 @@ async def ensure_oidc_user(
         return await _heal_name(user)
 
     # Adopt pre-column tg_<id> rows (stable continuity across migration).
+    # A fallback-named row already bound to a DIFFERENT Telegram id is a
+    # name collision, not the legacy row for this login: returning it would
+    # hand the victim the attacker's account (fallback-name squatting).
+    fallback_taken = False
     user = await auth_service.get_user_by_username(db, fallback)
     if user is not None:
         if user.telegram_id is None:
             user.telegram_id = tg_id
             await db.flush()
-        return await _heal_name(user)
+            return await _heal_name(user)
+        if user.telegram_id == tg_id:
+            return await _heal_name(user)
+        fallback_taken = True
 
     random_pw = secrets.token_hex(32)
-    username = fallback
-    if handle and await auth_service.get_user_by_username(db, handle) is None:
-        username = handle
-    try:
-        return await auth_service.create_user(
-            db,
-            username=username,
-            password=random_pw,
-            role=_TELEGRAM_ROLE,
-            telegram_id=tg_id,
-        )
-    except StitchError:
-        # Handle raced (taken between the check and the insert) — the
-        # racing insert bound the telegram_id, so re-lookup wins; else
-        # fall back to the deterministic tg_<id> name.
-        user = await auth_service.get_user_by_telegram_id(db, tg_id)
-        if user is not None:
-            return user
-        return await auth_service.create_user(
-            db,
-            username=fallback,
-            password=random_pw,
-            role=_TELEGRAM_ROLE,
-            telegram_id=tg_id,
-        )
+
+    async def _free_username() -> str:
+        """Choose the display name or a victim-specific non-colliding fallback."""
+        if handle and await auth_service.get_user_by_username(db, handle) is None:
+            return handle
+        if not fallback_taken and await auth_service.get_user_by_username(db, fallback) is None:
+            return fallback
+        # Keep the victim's numeric id in the name while walking a bounded
+        # deterministic sequence; a heavily squatted sequence falls back to a
+        # random suffix so provisioning cannot be deadlocked by pre-created rows.
+        for suffix in range(2, 100):
+            candidate = f"{fallback}_{suffix}"
+            if await auth_service.get_user_by_username(db, candidate) is None:
+                return candidate
+        return f"{fallback}_{secrets.token_hex(4)}"
+
+    for _attempt in range(8):
+        username = await _free_username()
+        try:
+            return await auth_service.create_user(
+                db,
+                username=username,
+                password=random_pw,
+                role=_TELEGRAM_ROLE,
+                telegram_id=tg_id,
+            )
+        except StitchError:
+            # Handle raced (taken between the check and the insert) — the
+            # racing insert may have bound this telegram_id, in which case the
+            # authoritative re-lookup wins.  Otherwise choose the next free
+            # victim-specific fallback rather than collapsing onto a squatted row.
+            user = await auth_service.get_user_by_telegram_id(db, tg_id)
+            if user is not None:
+                return user
+    raise StitchError("Could not provision Telegram user")
 
 
 async def _exchange_activation_state(

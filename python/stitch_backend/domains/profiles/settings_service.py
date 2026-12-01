@@ -48,6 +48,54 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+def resolve_bundle_path(
+    raw_path: str,
+    *,
+    owner_id: int | None,
+    caller_role: str | None,
+) -> Path:
+    """Resolve a user-supplied server-local bundle path safely.
+
+    Operator/admin (and the auth-disabled desktop legacy mode) keep the
+    free-form path — the desktop file picker depends on it and the operator
+    already controls the machine.
+
+    Authenticated non-admin callers are CONFINED to a per-user export
+    directory (``<data-local>/stitch-manager/profile-exports/user-<id>``);
+    only the final filename component is honored so absolute paths and
+    ``..`` traversal cannot read/overwrite arbitrary server files.  Profile
+    bundles carry cookies/session material, so an unconstrained export path
+    is both a secret-write and a file-overwrite primitive.
+    """
+    if not raw_path or not raw_path.strip():
+        raise ProfileError("path is required")
+    from stitch_backend.config import _app_data_dir, get_settings
+
+    if not get_settings().auth_enabled or caller_role == "admin":
+        return Path(raw_path)
+    name = Path(raw_path).name
+    if not name or name in {".", ".."}:
+        raise ProfileError("a file name is required for profile bundle export/import")
+    user_key = owner_id if owner_id is not None else "anonymous"
+    base = (_app_data_dir() / "stitch-manager" / "profile-exports" / f"user-{user_key}").resolve()
+    base.mkdir(parents=True, exist_ok=True)
+    return base / name
+
+
+def shared_row_mutation_allowed(caller_role: str | None) -> bool:
+    """Whether the caller may mutate rows owned by someone else / shared.
+
+    Shared (owner_id NULL) profile rows are operator/admin state in
+    multi-user mode: visibility never implies overwrite/rename authority.
+    Auth-disabled desktop stays the legacy single-operator mode.
+    """
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return True
+    return caller_role == "admin"
+
+
 # ── Repository ────────────────────────────────────────────────────────────────
 
 class ProfileSettingsRepo(BaseRepository[ProfileSettings]):
@@ -58,6 +106,7 @@ class ProfileSettingsRepo(BaseRepository[ProfileSettings]):
         self, alias: str, config_json: str,
         cookies: str | None = None, notes: str | None = None,
         owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> ProfileSettings:
         if owner_id is not None:
             # Multi-user: scope to own + shared rows
@@ -67,6 +116,14 @@ class ProfileSettingsRepo(BaseRepository[ProfileSettings]):
                 foreign = await self.get_by_pk(alias)
                 if foreign is not None and foreign.owner_id is not None:
                     raise ProfileAliasExistsError(alias)
+            if (
+                existing is not None
+                and existing.owner_id != owner_id
+                and not shared_row_mutation_allowed(caller_role)
+            ):
+                # Visible shared (NULL-owner) row — overwrite is operator/admin
+                # authority, not a consequence of visibility.
+                raise ProfileAliasExistsError(alias)
             if existing:
                 # Preserve existing owner_id on update — do not let a
                 # different caller hijack a shared/legacy row.
@@ -191,6 +248,7 @@ class ProfileSettingsService(BaseService):
     async def save_settings(
         self, alias: str, settings: ProfileSettingsV1,
         owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> None:
         """Save settings; validates version and enforces proxy policy."""
         alias = alias.strip()
@@ -207,6 +265,7 @@ class ProfileSettingsService(BaseService):
         notes = settings.storage.notes
         await self._repo.upsert(
             alias, config_json, cookies, notes, owner_id=owner_id,
+            caller_role=caller_role,
         )
         logger.info("[Profiles] Settings saved for alias=%s", alias)
 
@@ -227,6 +286,7 @@ class ProfileSettingsService(BaseService):
     async def rename_alias(
         self, old_alias: str, new_alias: str,
         owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> None:
         """Rename a profile alias with cascade to related tables."""
         old_alias = old_alias.strip()
@@ -235,6 +295,15 @@ class ProfileSettingsService(BaseService):
             raise ProfileError("Both current_alias and next_alias are required")
         if old_alias.lower() == new_alias.lower():
             return
+
+        # Rename is a mutation: a non-admin caller may rename only their own
+        # rows.  Renaming a visible shared (NULL-owner) row is operator/admin
+        # authority — otherwise any user could hijack the shared alias
+        # namespace (and the cascade would rewrite shared scenario state).
+        if owner_id is not None and not shared_row_mutation_allowed(caller_role):
+            row = await self._repo.get_by_pk_for_owner(old_alias, owner_id)
+            if row is not None and row.owner_id != owner_id:
+                raise ProfileNotFoundError(old_alias)
 
         # Check new alias doesn't collide with an existing profile
         # (fingerprint files or settings rows visible to this caller)
@@ -265,14 +334,21 @@ class ProfileSettingsService(BaseService):
         # mutating another user's rows that happen to share the same alias.
         # When owner_id is None (desktop), cascade as before (best-effort).
         if owner_id is not None:
-            # composed_flows: scope to own + shared rows
+            # composed_flows has owner tracking.  Admin/operator renames may
+            # cascade through shared rows, but an ordinary owner rename must
+            # not rewrite shared rows merely because they use the same alias.
+            owner_clause = (
+                "(owner_id IS NULL OR owner_id = :uid)"
+                if shared_row_mutation_allowed(caller_role)
+                else "owner_id = :uid"
+            )
             try:
                 await self._db.execute(
                     text(
                         "UPDATE composed_flows SET alias = :new, "
                         "updated_at = datetime('now') "
                         "WHERE alias = :old "
-                        "AND (owner_id IS NULL OR owner_id = :uid)"
+                        f"AND {owner_clause}"
                     ),
                     {"new": new_alias, "old": old_alias, "uid": owner_id},
                 )
@@ -314,6 +390,8 @@ class ProfileSettingsService(BaseService):
 
     async def export_bundle(
         self, alias: str, destination_path: str,
+        owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> None:
         """Export profile + settings + scenarios + flows to a JSON file."""
         alias = alias.strip()
@@ -321,9 +399,12 @@ class ProfileSettingsService(BaseService):
             raise ProfileError("alias is required")
         if not destination_path.strip():
             raise ProfileError("destination_path is required")
+        destination = resolve_bundle_path(
+            destination_path, owner_id=owner_id, caller_role=caller_role,
+        )
 
         profile = _FingerprintService.load(alias) if _FingerprintService else None
-        settings_record = await self.get_settings(alias)
+        settings_record = await self.get_settings(alias, owner_id=owner_id)
         if profile is None and settings_record is None:
             raise ProfileNotFoundError(alias)
         scenarios = await self._fetch_related("scenarios", alias)
@@ -343,19 +424,23 @@ class ProfileSettingsService(BaseService):
             "composedFlows": flows,
             "exportedAt": datetime.now(UTC).isoformat(),
         }
-        Path(destination_path).write_text(
+        destination.write_text(
             json.dumps(payload, indent=2), encoding="utf-8"
         )
-        logger.info("[Profiles] Bundle exported: %s → %s", alias, destination_path)
+        logger.info("[Profiles] Bundle exported: %s → %s", alias, destination)
 
     async def import_bundle(
         self, source_path: str, target_alias: str | None = None,
         overwrite: bool = False, owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> str:
         """Import a profile bundle from a JSON file."""
         if not source_path.strip():
             raise ProfileError("source_path is required")
-        raw = json.loads(Path(source_path).read_text(encoding="utf-8"))
+        source = resolve_bundle_path(
+            source_path, owner_id=owner_id, caller_role=caller_role,
+        )
+        raw = json.loads(source.read_text(encoding="utf-8"))
         version = raw.get("version", 1)
         if version != 1:
             raise ProfileError(f"Unsupported bundle version: {version}")
@@ -392,6 +477,7 @@ class ProfileSettingsService(BaseService):
             config_json = s.model_dump_json(by_alias=True)
             await self._repo.upsert(
                 alias, config_json, cookies, notes, owner_id=owner_id,
+                caller_role=caller_role,
             )
 
         # Import scenarios and flows (best-effort)

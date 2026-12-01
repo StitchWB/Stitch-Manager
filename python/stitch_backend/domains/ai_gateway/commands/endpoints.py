@@ -13,6 +13,7 @@ from stitch_backend.core.event_bus import event_bus
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
     _owner_uid_for_create,
 )
@@ -110,17 +111,23 @@ async def cmd_get_provider_endpoint(db: AsyncSession, params: dict) -> Any:
     return ProviderEndpointResponse.from_orm_model(endpoint) if endpoint else None
 
 
-@command("update_provider_endpoint")
+@command(
+    "update_provider_endpoint",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_update_provider_endpoint(db: AsyncSession, params: dict) -> Any:
     req = ProviderEndpointUpdateRequest.model_validate(params)
     updates = req.model_dump(exclude={"id"}, exclude_none=True)
-    owner_id = _caller_uid(params)
 
+    # Mutation scope, not visibility: editing ``base_url``/headers retargets
+    # where credential secrets are sent, so shared (NULL-owner) endpoints are
+    # operator/admin-only even though every user can see/route through them.
     result = await db.execute(
         select(ProviderEndpoint).where(
             and_(
                 ProviderEndpoint.id == req.id,
-                _owner_filter(ProviderEndpoint, owner_id),
+                _mutation_filter(ProviderEndpoint, params),
             )
         )
     )
@@ -144,17 +151,20 @@ async def cmd_update_provider_endpoint(db: AsyncSession, params: dict) -> Any:
     return ProviderEndpointResponse.from_orm_model(endpoint)
 
 
-@register_command("delete_provider_endpoint")
+@register_command(
+    "delete_provider_endpoint",
+    risk_categories=("control_plane_mutation",),
+    approval_class="once",
+)
 async def cmd_delete_provider_endpoint(params: dict) -> dict:
     req = ProviderEndpointIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         result = await session.execute(
             select(ProviderEndpoint).where(
                 and_(
                     ProviderEndpoint.id == req.id,
-                    _owner_filter(ProviderEndpoint, owner_id),
+                    _mutation_filter(ProviderEndpoint, params),
                 )
             )
         )

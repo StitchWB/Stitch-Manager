@@ -13,6 +13,7 @@ from stitch_backend.core.exceptions import StitchError
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
 )
 from stitch_backend.domains.ai_gateway.models import ProviderEndpoint
@@ -42,13 +43,12 @@ async def cmd_create_upstream_model(db: AsyncSession, params: dict) -> Any:
     updates the existing row rather than creating a duplicate.
     """
     req = UpstreamModelCreateRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     ep_result = await db.execute(
         select(ProviderEndpoint).where(
             and_(
                 ProviderEndpoint.id == req.provider_endpoint_id,
-                _owner_filter(ProviderEndpoint, owner_id),
+                _mutation_filter(ProviderEndpoint, params),
             )
         )
     )
@@ -125,7 +125,6 @@ async def cmd_get_upstream_model(db: AsyncSession, params: dict) -> Any:
 async def cmd_update_upstream_model(db: AsyncSession, params: dict) -> Any:
     req = UpstreamModelUpdateRequest.model_validate(params)
     updates = req.model_dump(exclude={"id"}, exclude_none=True)
-    owner_id = _caller_uid(params)
 
     model = await UpstreamModelService(db).get_by_pk(req.id)
     if model is None:
@@ -134,7 +133,7 @@ async def cmd_update_upstream_model(db: AsyncSession, params: dict) -> Any:
         select(ProviderEndpoint).where(
             and_(
                 ProviderEndpoint.id == model.provider_endpoint_id,
-                _owner_filter(ProviderEndpoint, owner_id),
+                _mutation_filter(ProviderEndpoint, params),
             )
         )
     )
@@ -150,7 +149,6 @@ async def cmd_update_upstream_model(db: AsyncSession, params: dict) -> Any:
 @register_command("delete_upstream_model")
 async def cmd_delete_upstream_model(params: dict) -> dict:
     req = UpstreamModelIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         # IDOR guard — the parent endpoint must pass _owner_filter before deletion.
@@ -161,7 +159,7 @@ async def cmd_delete_upstream_model(params: dict) -> dict:
             select(ProviderEndpoint).where(
                 and_(
                     ProviderEndpoint.id == model.provider_endpoint_id,
-                    _owner_filter(ProviderEndpoint, owner_id),
+                    _mutation_filter(ProviderEndpoint, params),
                 )
             )
         )

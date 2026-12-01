@@ -48,7 +48,7 @@ class CallbackHandler(BaseHTTPRequestHandler):
                 self.server.auth_state = state  # type: ignore[attr-defined]
                 self.server.callback_received = True  # type: ignore[attr-defined]
 
-                logger.info(f"[OAuth] Callback received: code={code[:20]}..., state={state[:20] if state else None}...")
+                logger.info(f"[OAuth] Callback received: code=<redacted len={len(code)}>, state=<redacted>")
 
                 # Вызываем callback если есть
                 if hasattr(self.server, 'on_callback') and self.server.on_callback:

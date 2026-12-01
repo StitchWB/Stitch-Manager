@@ -458,8 +458,8 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
                 plugin_deferrable = True
         if not plugin_deferrable and plugin_readonly is False:
             raise_to(Severity.HIGH, "control_plane_mutation", "plugin command mutates control-plane state")
-        elif not plugin_deferrable:
-            raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
+        elif not plugin_deferrable and plugin_readonly is None:
+            raise_to(Severity.HIGH, "control_plane_command", "plugin command policy is unavailable")
     elif policy_name in _CONTROL_PLANE_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
     elif policy_name.startswith(_HOST_TOUCHING_PREFIXES):

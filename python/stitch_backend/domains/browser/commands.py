@@ -119,9 +119,22 @@ async def _authorize_browser_account(
     *,
     caller_uid: int | None,
     caller_role: str | None,
+    attributed: bool = False,
 ) -> None:
     """Enforce object-level access before touching cookie/session material."""
-    if caller_uid is None or caller_role == "admin":
+    from fastapi import HTTPException, status
+
+    if caller_role == "admin":
+        return
+    if caller_uid is None:
+        if attributed:
+            # HTTP/MCP calls carry caller keys even for guests/agents.  Such
+            # an attributed uidless caller must not inherit the legacy
+            # in-process operator trust level.
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Browser account access requires an authenticated owner or admin",
+            )
         return
     from stitch_backend.domains.accounts.service import AccountService
 
@@ -186,6 +199,7 @@ async def cmd_save_browser_session(params: dict) -> dict:
             account_id,
             caller_uid=params.get("_caller_user_id"),
             caller_role=params.get("_caller_role"),
+            attributed="_caller_user_id" in params or "_caller_role" in params,
         )
         await _save_session(db, account_id, profile_path, cookies, session_data)
 
@@ -215,6 +229,7 @@ async def cmd_load_browser_session(params: dict) -> dict | None:
             account_id,
             caller_uid=caller_uid,
             caller_role=caller_role,
+            attributed="_caller_user_id" in params or "_caller_role" in params,
         )
         await _authorize_browser_secret_export(
             db,
@@ -241,6 +256,7 @@ async def cmd_clear_browser_session(params: dict) -> dict:
             account_id,
             caller_uid=params.get("_caller_user_id"),
             caller_role=params.get("_caller_role"),
+            attributed="_caller_user_id" in params or "_caller_role" in params,
         )
         await _clear_session(db, account_id)
 
@@ -395,8 +411,22 @@ async def cmd_open_account_browser(params: dict) -> dict:
     if not account_id:
         return {"success": False, "error": "No accountId specified"}
 
-    # Load account + session from DB
-    info = await run_in_read_session(lambda db: _get_account_info(db, account_id))
+    # Load account + session from DB (object-level authorization first —
+    # launching the browser injects the account's cookies/session material)
+    async def _load_info(db):
+        await _authorize_browser_account(
+            db,
+            account_id,
+            caller_uid=params.get("_caller_user_id"),
+            caller_role=params.get("_caller_role"),
+            attributed="_caller_user_id" in params or "_caller_role" in params,
+        )
+        return await _get_account_info(db, account_id)
+
+    try:
+        info = await run_in_read_session(_load_info)
+    except Exception as exc:
+        return {"success": False, "error": str(getattr(exc, "detail", exc))}
     if not info:
         return {"success": False, "error": f"Account {account_id} not found"}
 
@@ -449,6 +479,18 @@ async def cmd_open_web_login_browser(params: dict) -> dict:
 
     from stitch_backend.domains.browser.harvest import open_web_login
 
+    try:
+        await run_in_read_session(
+            lambda db: _authorize_browser_account(
+                db,
+                account_id,
+                caller_uid=params.get("_caller_user_id"),
+                caller_role=params.get("_caller_role"),
+                attributed="_caller_user_id" in params or "_caller_role" in params,
+            )
+        )
+    except Exception as exc:
+        return {"success": False, "error": str(getattr(exc, "detail", exc))}
     return await open_web_login(account_id)
 
 
@@ -465,4 +507,18 @@ async def cmd_capture_web_session_cookies(params: dict) -> dict:
 
     from stitch_backend.domains.browser.harvest import capture_web_cookies
 
+    # Capture WRITES harvested credential material (cookie jar, localStorage)
+    # onto the account row — enforce object-level authority before the write.
+    try:
+        await run_in_read_session(
+            lambda db: _authorize_browser_account(
+                db,
+                account_id,
+                caller_uid=params.get("_caller_user_id"),
+                caller_role=params.get("_caller_role"),
+                attributed="_caller_user_id" in params or "_caller_role" in params,
+            )
+        )
+    except Exception as exc:
+        return {"success": False, "error": str(getattr(exc, "detail", exc))}
     return await capture_web_cookies(account_id)

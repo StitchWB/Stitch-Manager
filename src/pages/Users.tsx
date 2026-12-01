@@ -149,9 +149,11 @@ export default function Users() {
   };
 
   const performDelete = async (user: AuthUser, transferTo?: string) => {
+    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    if (!operatorPassword) return;
     setDeleting(true);
     try {
-      await deleteUser(user.id, transferTo);
+      await deleteUser(user.id, transferTo, operatorPassword);
       toast.success(t('auth.users.deleted'));
       setDeleteImpact(null);
       await refresh();

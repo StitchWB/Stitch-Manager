@@ -77,18 +77,33 @@ def is_sensitive_env_name(name: str) -> bool:
 
 
 def sanitized_subprocess_env(overrides: Mapping[str, str] | None = None) -> dict[str, str]:
-    """Return a minimal environment with credential-looking variables removed."""
+    """Return a minimal environment with credential-looking variables removed.
+
+    Python import-path controls are part of the code-execution trust boundary.
+    Approved jobs intentionally ignore caller/environment-supplied
+    ``PYTHONPATH``/``PYTHONHOME``/``PYTHONUSERBASE`` and disable user-site
+    packages; otherwise a mutable module outside the approved static closure
+    could shadow the bytes the operator reviewed.
+    """
+    blocked_python_import_controls = {"PYTHONPATH", "PYTHONHOME", "PYTHONUSERBASE"}
     env: dict[str, str] = {}
     for key, value in os.environ.items():
+        if key.upper() in blocked_python_import_controls:
+            continue
         if key in _BASE_ENV_EXACT or key.startswith("LC_"):
             env[key] = value
     for key, value in (overrides or {}).items():
         key_s = str(key)
+        if key_s.upper() in blocked_python_import_controls or key_s.upper() == "PYTHONNOUSERSITE":
+            continue
         if is_sensitive_env_name(key_s):
             continue
         value_s = str(value)
         if len(value_s) <= 4096:
             env[key_s] = value_s
+    # Any non-empty value disables per-user site-packages.  Set it after
+    # overrides so a caller cannot weaken the isolation with ``0``/``false``.
+    env["PYTHONNOUSERSITE"] = "1"
     return env
 
 

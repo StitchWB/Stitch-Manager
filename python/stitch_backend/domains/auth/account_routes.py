@@ -85,31 +85,12 @@ async def setup(
             user=UserPublic(id=0, username="", role="user", created_at="")
         )
 
-    # First-admin creation is a security boundary transition, not an ordinary
-    # public signup.  Route it through the same guard journal/defer machinery
-    # as other control-plane user mutations even though this endpoint is
-    # intentionally unauthenticated on a zero-user install.
-    import hashlib
-
-    from stitch_backend.api.direct_guard import enforce_direct_guard
-
-    await enforce_direct_guard(
-        "auth_user_create",
-        {
-            "username": body.username,
-            "role": "admin",
-            "firstAdminSetup": True,
-            # Bind the exact credential bytes without placing the password in
-            # the guard journal or approval-review surface.
-            "passwordSha256": hashlib.sha256(body.password.encode("utf-8")).hexdigest(),
-        },
-        request=request,
-    )
-
     # If a dedicated operator proof has already been configured, it is the
     # only acceptable proof for first-admin bootstrap.  Otherwise an agent on a
     # zero-user install could create an attacker-controlled admin and use that
-    # account password to approve its own security-guard actions.
+    # account password to approve its own security-guard actions.  Verify it
+    # BEFORE guard enforcement: unauthenticated invalid attempts must not be
+    # able to flood/starve the approval inbox in alarm mode.
     from stitch_backend.domains.security_guard.commands import (
         _operator_password_hash,
         _verify_operator_step_up,
@@ -136,6 +117,27 @@ async def setup(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=detail,
             ) from exc
+
+    # First-admin creation is a security boundary transition, not an ordinary
+    # public signup.  Route it through the same guard journal/defer machinery
+    # as other control-plane user mutations even though this endpoint is
+    # intentionally unauthenticated on a zero-user install.
+    import hashlib
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_user_create",
+        {
+            "username": body.username,
+            "role": "admin",
+            "firstAdminSetup": True,
+            # Bind the exact credential bytes without placing the password in
+            # the guard journal or approval-review surface.
+            "passwordSha256": hashlib.sha256(body.password.encode("utf-8")).hexdigest(),
+        },
+        request=request,
+    )
 
     async def _op(session: AsyncSession):
         admin_count = await auth_service.count_admins(session)

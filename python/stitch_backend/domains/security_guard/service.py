@@ -358,6 +358,20 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
         if assessment.decision == Decision.DEFER:
             binding_params = await resolve_catalog_install_binding_params(name, params)
             artifact_digests = _artifact_digests(binding_params)
+            resolved_remote_ref = artifact_digests.get("remoteArtifact.urlRef")
+            if (
+                name == "install_plugin_from_source"
+                and isinstance(resolved_remote_ref, str)
+                and len(resolved_remote_ref) == 40
+                and all(ch in "0123456789abcdef" for ch in resolved_remote_ref.lower())
+            ):
+                # Bind execution to the exact commit that was approved rather
+                # than cloning the mutable branch/tag again after approval.
+                # The dispatcher passes this same params object to the command,
+                # so rewriting here closes the approval-to-clone race.
+                binding_params["ref"] = resolved_remote_ref
+                params["ref"] = resolved_remote_ref
+                artifact_digests = _artifact_digests(binding_params)
             fingerprint = action_fingerprint(
                 name,
                 binding_params,
@@ -373,6 +387,21 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     assessment,
                     decision=Decision.BLOCK,
                     reason=f"{assessment.reason}; cannot bind mutable remote artifact ref",
+                )
+                if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
+                    await record_event(name, params, caller_role, assessment, mode)
+                return assessment
+            if any(
+                isinstance(value, str) and value.startswith("unbound:incomplete-python-dependency-closure")
+                for value in artifact_digests.values()
+            ):
+                # A capped static import walk is not evidence that the remaining
+                # bytes are benign.  Never queue such a partial closure as an
+                # approvable artifact binding.
+                assessment = replace(
+                    assessment,
+                    decision=Decision.BLOCK,
+                    reason=f"{assessment.reason}; cannot bind complete python dependency closure",
                 )
                 if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
                     await record_event(name, params, caller_role, assessment, mode)

@@ -279,6 +279,7 @@ describe('Users page — row kebab menu', () => {
 describe('Users page — impact-aware delete', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.spyOn(window, 'prompt').mockReturnValue('pw');
   });
 
   it('deletes without transfer_to when the impact preview is empty', async () => {
@@ -293,6 +294,7 @@ describe('Users page — impact-aware delete', () => {
     const [url] = findDeleteCall(fetchMock)!;
     expect(url).toContain('/api/auth/users/1');
     expect(url).not.toContain('transfer_to');
+    expect(JSON.parse(String(findDeleteCall(fetchMock)![1]?.body))).toEqual({ operatorPassword: 'pw' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 

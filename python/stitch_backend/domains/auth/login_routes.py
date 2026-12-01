@@ -92,16 +92,19 @@ async def login(
         )
 
     # Password login is an online guessing endpoint.  Reuse the persistent
-    # interprocess step-up throttle evidence, keyed separately per login name,
-    # rather than adding a parallel in-memory-only counter that disappears on
-    # restart or differs between backend/MCP processes.
+    # interprocess step-up throttle evidence rather than adding a parallel
+    # in-memory-only counter that disappears on restart or differs between
+    # backend/MCP processes.  The key is composite account+source-IP: failures
+    # still throttle one guessing source, but an attacker cannot create a
+    # global account lockout for the victim merely by knowing their username.
     from stitch_backend.domains.security_guard.commands import (
         _clear_step_up_throttle,
         _record_step_up_failure,
         _step_up_locked,
     )
 
-    throttle_identity = "login:" + body.username.strip().lower()
+    client_host = request.client.host if request.client is not None else "unknown"
+    throttle_identity = "login:" + body.username.strip().lower() + "@" + (client_host or "unknown")
     if _step_up_locked(throttle_identity):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -163,13 +166,36 @@ async def login_telegram(
     if not code:
         raise HTTPException(status_code=400, detail="Code is required")
 
+    # One-time codes are bearer credentials and this public endpoint otherwise
+    # forwards unlimited guesses to the distribution server.  Throttle locally
+    # per source IP before any upstream forwarding; only upstream answers that
+    # represent a rejected code count as failures (transport/5xx outages do not).
+    import httpx
+
+    from stitch_backend.domains.security_guard.commands import (
+        _clear_step_up_throttle,
+        _record_step_up_failure,
+        _step_up_locked,
+    )
+
+    client_host = request.client.host if request.client is not None else "unknown"
+    throttle_identity = "login-telegram:" + (client_host or "unknown")
+    if _step_up_locked(throttle_identity):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Telegram code login is temporarily locked after repeated failures",
+        )
+
     try:
         user, entitlements, raw_token, expires_at, tg_admin, tier = await exchange_telegram_code(code)
     except Exception as exc:  # noqa: BLE001 — friendly 401, same as /login
+        if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in {403, 404, 409}:
+            _record_step_up_failure(throttle_identity)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=_map_activation_error(exc),
         ) from exc
+    _clear_step_up_throttle(throttle_identity)
 
     # Sync role + tg_tier from the TG bot's signals (mirror — may demote on next login, intended behavior).
     user = await _sync_role_and_tier(user, tg_admin, tier)

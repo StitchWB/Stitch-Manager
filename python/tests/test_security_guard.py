@@ -145,7 +145,7 @@ def test_executable_control_plane_mutation_is_deferred_in_alarm() -> None:
     assert "control_plane_mutation" in result.categories
 
 
-def test_plugin_command_is_deferred_in_alarm_even_when_self_declared_readonly() -> None:
+def test_plugin_command_is_deferred_in_alarm_when_manifest_policy_is_unknown() -> None:
     result = assess_command("plugin.echo.ping", {"message": "hello"}, GuardMode.ALARM)
     assert result.decision == Decision.DEFER
     assert result.severity == Severity.HIGH
@@ -1036,8 +1036,26 @@ def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, t
     readonly = assess_command(
         "plugin.echo.read_state", {}, GuardMode.ALARM,
     )
-    assert readonly.decision == Decision.DEFER
-    assert "control_plane_command" in readonly.categories
+    assert readonly.decision == Decision.ALLOW
+    assert readonly.severity == Severity.LOW
+    assert "control_plane_command" not in readonly.categories
+    assert "control_plane_mutation" not in readonly.categories
+
+
+def test_plugin_declared_risk_categories_stay_deferrable(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'guard-plugin-risk.db'}")
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "read_secret", "readonly": True, "risk_categories": ["secret_access"]},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    result = assess_command("plugin.echo.read_secret", {}, GuardMode.ALARM)
+
+    assert result.decision == Decision.DEFER
+    assert result.severity == Severity.HIGH
+    assert "secret_access" in result.categories
 
 
 def test_dual_alias_policy_matches_namespaced_plugin_command(monkeypatch):
@@ -1291,3 +1309,97 @@ def test_remote_ref_fingerprint_does_not_invoke_git_for_remote_helper_url(
 
     assert resolved == "unresolved"
     assert calls == []
+
+
+async def test_incomplete_python_dependency_closure_is_blocked_not_queued(tmp_path, monkeypatch) -> None:
+    """A capped import walk must never become an operator-approvable digest."""
+    import stitch_backend.domains.python_jobs.commands  # noqa: F401
+
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "critical"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+
+    script = tmp_path / "job.py"
+    script.write_text("import dep0\n", encoding="utf-8")
+    for index in range(8):
+        (tmp_path / f"dep{index}.py").write_text(
+            f"import dep{index + 1}\n" if index < 7 else "VALUE = 1\n",
+            encoding="utf-8",
+        )
+
+    result = await service.guard_command(
+        "run_python_script", {"scriptPath": str(script)}, "agent"
+    )
+
+    assert result.decision == Decision.BLOCK
+    assert "cannot bind complete python dependency closure" in result.reason
+    assert approvals.list_pending() == []
+
+
+async def test_git_approval_rewrites_mutable_ref_to_resolved_commit(tmp_path, monkeypatch) -> None:
+    """The object passed on to execution is pinned to the approved commit SHA."""
+    import subprocess
+
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "critical"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init"], cwd=repo, check=True, capture_output=True)
+    (repo / "plugin.json").write_text("{}", encoding="utf-8")
+    subprocess.run(["git", "add", "plugin.json"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-m", "one"],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+    sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    params = {"url": str(repo), "ref": "HEAD"}
+
+    result = await service.guard_command("install_plugin_from_source", params, "admin")
+
+    assert result.decision == Decision.DEFER
+    assert params["ref"] == sha
+    assert sha != "HEAD"
+
+    approved = service.approve_action(result.approval_id)
+    assert approved is not None
+    # A real retry arrives with the caller's original mutable spelling again;
+    # resolution must converge on the same approved commit before execution.
+    params["ref"] = "HEAD"
+    retry = await service.guard_command("install_plugin_from_source", params, "admin")
+    assert retry.decision == Decision.ALLOW
+    assert params["ref"] == sha
+
+    from stitch_backend.domains.plugin_distribution import source_commands
+
+    captured = {}
+
+    async def fake_install(spec, **kwargs):
+        captured["ref"] = spec.ref
+        return {"success": True, "plugin_id": "p", "version": "1.0.0", "pinned_sha": spec.ref}
+
+    monkeypatch.setattr(source_commands, "install_from_source", fake_install)
+    install_result = await source_commands.cmd_install_plugin_from_source(params)
+    assert install_result["success"] is True
+    assert captured["ref"] == sha

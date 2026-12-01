@@ -112,3 +112,18 @@ async def test_python_job_manager_redacts_result_payload(tmp_path):
     assert job.result_payload["refreshToken"] == "***REDACTED***"
     assert job.result_payload["proxy"] == "socks5h://***REDACTED***@example.test:1080"
     assert job.result_payload["passwordLength"] == 12
+
+
+def test_sanitized_env_ignores_python_import_path_controls(monkeypatch):
+    monkeypatch.setenv("PYTHONPATH", "inherited-pythonpath")
+    monkeypatch.setenv("PYTHONHOME", "inherited-pythonhome")
+    env = sanitized_subprocess_env({
+        "PYTHONPATH": "override-pythonpath",
+        "PYTHONHOME": "override-pythonhome",
+        "PYTHONUSERBASE": "override-userbase",
+        "PYTHONNOUSERSITE": "0",
+    })
+    assert "PYTHONPATH" not in env
+    assert "PYTHONHOME" not in env
+    assert "PYTHONUSERBASE" not in env
+    assert env["PYTHONNOUSERSITE"] == "1"

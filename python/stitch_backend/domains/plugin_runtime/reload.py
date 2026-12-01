@@ -136,7 +136,14 @@ async def reload_service_plugin(plugin_id: str) -> ReloadResult:
 
         host_driver = await _resolve_host_driver(manifest, host.source)
         new_host = _make_service_host(
-            manifest, package_dir, source=host.source, host_driver=host_driver
+            manifest,
+            package_dir,
+            source=host.source,
+            host_driver=host_driver,
+            # A reload must not drop the execution-time trust requirement when
+            # a tampered tree had its signature sidecar removed after the
+            # original host was admitted.
+            require_signature=host.requires_signature,
         )
         new_host.crash_hook = _on_crash_loop
         ok, result = await _start_host(new_host, manifest)

@@ -62,6 +62,35 @@ class SyncReport:
 
 _OVERLAY_FILENAME = "selectors_overlay.json"
 _OVERLAY_META_FILENAME = ".selectors_meta.json"
+#: Official plugin archives are executable supply-chain artifacts.  Download
+#: them incrementally with a hard ceiling instead of buffering an unbounded
+#: response in memory first.
+_MAX_OFFICIAL_DOWNLOAD_BYTES = 100 * 1024 * 1024
+
+
+async def _download_bytes_limited(
+    client: httpx.AsyncClient,
+    url: str,
+    *,
+    params: dict[str, str] | None = None,
+    headers: dict[str, str] | None = None,
+    max_bytes: int = _MAX_OFFICIAL_DOWNLOAD_BYTES,
+) -> bytes:
+    """GET ``url`` as a bounded byte stream.
+
+    The cap is enforced while chunks arrive; an oversize or endless response is
+    aborted before its full body can be materialized by the client.
+    """
+    async with client.stream("GET", url, params=params, headers=headers) as resp:
+        resp.raise_for_status()
+        chunks: list[bytes] = []
+        total = 0
+        async for chunk in resp.aiter_bytes(1024 * 1024):
+            total += len(chunk)
+            if total > max_bytes:
+                raise ValueError("official plugin archive exceeds download size limit")
+            chunks.append(chunk)
+        return b"".join(chunks)
 
 
 class PluginSyncService:
@@ -218,16 +247,16 @@ class PluginSyncService:
 
         url = f"{server_url()}/plugins/{plugin_id}/{version}"
         client = self._ensure_client()
-        resp = await client.get(
+        archive_bytes = await _download_bytes_limited(
+            client,
             url,
             params={"platform": plugin_platform_tag()},
             headers={"Authorization": f"Bearer {token}"},
         )
-        resp.raise_for_status()
 
         tmp_dir = Path(tempfile.mkdtemp(prefix="stitch-sync-"))
         try:
-            with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+            with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
                 safe_extract_zip(zf, tmp_dir)
             install_package(tmp_dir, public_key_b64=verify_key)
         finally:

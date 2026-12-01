@@ -207,13 +207,18 @@ def compute_script_dependency_manifest(script_path: str) -> list[dict[str, str]]
     """
     try:
         from stitch_backend.domains.python_jobs.sandbox import validate_python_script
-        from stitch_backend.domains.security_guard.approvals import _python_dependency_files
+        from stitch_backend.domains.security_guard.approvals import _python_dependency_closure
 
         validated = validate_python_script(resolve_script_path(script_path))
         entry = Path(validated).resolve()
+        dependency_files, closure_complete, _closure_reason = _python_dependency_closure(entry)
+        if not closure_complete:
+            # Scheduled execution is unattended: a truncated static closure is
+            # not a partial approval, it is no binding at all.
+            return None
         files = [entry]
         seen = {entry}
-        for dependency in _python_dependency_files(entry):
+        for dependency in dependency_files:
             if dependency not in seen:
                 seen.add(dependency)
                 files.append(dependency)

@@ -11,6 +11,7 @@ from stitch_backend.core.command_registry import register_command
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
 )
 from stitch_backend.domains.ai_gateway.models import (
@@ -33,13 +34,12 @@ if TYPE_CHECKING:
 @command("upsert_credential_model_access")
 async def cmd_upsert_credential_model_access(db: AsyncSession, params: dict) -> Any:
     req = CredentialModelAccessUpsertRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     result = await db.execute(
         select(Credential).where(
             and_(
                 Credential.id == req.credential_id,
-                _owner_filter(Credential, owner_id),
+                _mutation_filter(Credential, params),
             )
         )
     )
@@ -102,7 +102,6 @@ async def cmd_list_credential_model_access(db: AsyncSession, params: dict) -> An
 @register_command("delete_credential_model_access")
 async def cmd_delete_credential_model_access(params: dict) -> dict:
     req = CredentialModelAccessIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         # IDOR guard — the referenced credential must pass _owner_filter before deletion.
@@ -118,7 +117,7 @@ async def cmd_delete_credential_model_access(params: dict) -> dict:
             select(Credential).where(
                 and_(
                     Credential.id == access.credential_id,
-                    _owner_filter(Credential, owner_id),
+                    _mutation_filter(Credential, params),
                 )
             )
         )

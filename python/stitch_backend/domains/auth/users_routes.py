@@ -116,6 +116,17 @@ class UpdateRoleRequest(BaseModel):
     operator_password: str | None = Field(None, alias="operatorPassword")
 
 
+class DeleteUserRequest(BaseModel):
+    """Optional body for DELETE /api/auth/users/{user_id}.
+
+    The proof travels in the JSON body rather than the query string so it is
+    not copied into URL/access logs.  ``transfer_to`` remains a query parameter
+    for backwards compatibility with the existing API contract.
+    """
+
+    operator_password: str | None = Field(None, alias="operatorPassword")
+
+
 @router.put(
     "/users/{user_id}/role",
     response_model=UserPublic,
@@ -189,6 +200,7 @@ async def delete_user(
     request: Request,
     current_user: User = Depends(get_current_user),
     transfer_to: int | None = None,
+    body: DeleteUserRequest | None = None,
 ) -> dict[str, bool]:
     """Delete a user (admin only).
 
@@ -211,6 +223,20 @@ async def delete_user(
         {"userId": user_id, "transferTo": transfer_to},
         request=request,
     )
+
+    # Deletion/transfer is immediate in off/monitor mode, so it needs inline
+    # operator proof keyed to the server-resolved caller.  In alarm mode the
+    # guard has already deferred the exact action above and approval itself is
+    # operator-proofed; skipping inline proof there preserves exact retries.
+    from stitch_backend.domains.security_guard.commands import _verify_security_control_step_up
+
+    try:
+        await _verify_security_control_step_up({
+            "operatorPassword": body.operator_password if body is not None else None,
+            "_caller_user_id": current_user.id,
+        })
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
     async def _op(db: AsyncSession):
         target = await auth_service.get_user(db, user_id)
