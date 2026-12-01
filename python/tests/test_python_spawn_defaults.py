@@ -43,7 +43,7 @@ async def test_python_job_manager_defaults_to_sys_executable(monkeypatch) -> Non
     await asyncio.sleep(0)  # let the monitor task finish with the fake process
 
 
-async def test_start_python_job_command_defaults_to_sys_executable(monkeypatch) -> None:
+async def test_start_python_job_command_defaults_to_sys_executable(monkeypatch, tmp_path) -> None:
     captured: dict[str, object] = {}
 
     class FakeManager:
@@ -56,13 +56,15 @@ async def test_start_python_job_command_defaults_to_sys_executable(monkeypatch) 
         lambda: FakeManager(),
     )
 
-    result = await cmd_start_python_job({"scriptPath": "python/run_job.py"})
+    script = tmp_path / "run_job.py"
+    script.write_text("print(1)", encoding="utf-8")
+    result = await cmd_start_python_job({"scriptPath": str(script)})
 
     assert result == {"jobId": "job-1"}
     assert captured["python_binary"] == sys.executable
 
 
-async def test_run_python_script_defaults_to_sys_executable(monkeypatch) -> None:
+async def test_run_python_script_defaults_to_sys_executable(monkeypatch, tmp_path) -> None:
     captured: list[tuple[object, ...]] = []
 
     async def fake_exec(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
@@ -70,7 +72,9 @@ async def test_run_python_script_defaults_to_sys_executable(monkeypatch) -> None
         return _FakeProcess()
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    output = await cmd_run_python_script({"scriptPath": "worker.py"})
+    script = tmp_path / "worker.py"
+    script.write_text("print(1)", encoding="utf-8")
+    output = await cmd_run_python_script({"scriptPath": str(script)})
 
     assert output == "ok"
     assert captured
