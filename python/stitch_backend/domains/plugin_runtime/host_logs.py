@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from stitch_backend.core.event_bus import event_bus
+from stitch_backend.domains.security_guard.redaction import scrub_secret_text
 
 if TYPE_CHECKING:
     from stitch_backend.domains.plugin_runtime.host import ServicePluginHost
@@ -70,6 +71,7 @@ class LogBuffer(collections.deque[str]):
         self._plugin_id = plugin_id
 
     def append(self, line: str) -> None:
+        line = scrub_secret_text(line)
         super().append(line)
         if not line:
             return

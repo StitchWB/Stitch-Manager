@@ -130,11 +130,12 @@ describe('AdminOverview page', () => {
       expect((toggle as HTMLInputElement).checked).toBe(true);
     });
 
+    jest.spyOn(window, 'prompt').mockReturnValue('operator-pw');
     await act(async () => {
       fireEvent.click(toggle);
     });
 
-    expect(mockSetLoginPolicy).toHaveBeenCalledWith(false);
+    expect(mockSetLoginPolicy).toHaveBeenCalledWith(false, 'operator-pw');
     await waitFor(() => {
       expect((toggle as HTMLInputElement).checked).toBe(false);
     });

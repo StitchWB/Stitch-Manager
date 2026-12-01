@@ -5,15 +5,20 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.api_keys.schemas import PROVIDER_SCHEMAS
 from stitch_backend.domains.api_keys.service import ApiKeysService
+from stitch_backend.domains.auth.router import require_role
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/api/v1/api-keys", tags=["api-keys"])
+router = APIRouter(
+    prefix="/api/v1/api-keys",
+    tags=["api-keys"],
+    dependencies=[Depends(require_role("admin"))],
+)
 
 
 class ApiKeysPayload(BaseModel):
@@ -21,10 +26,14 @@ class ApiKeysPayload(BaseModel):
 
 
 @router.get("/{provider}")
-async def get_keys(provider: str):
+async def get_keys(provider: str, request: Request):
     """Load API keys for a provider."""
     if provider not in PROVIDER_SCHEMAS:
         raise HTTPException(404, f"Unknown provider: {provider}")
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard("api_keys_get", {"provider": provider}, request=request)
 
     async def _op(session):
         svc = ApiKeysService(session)
@@ -39,12 +48,12 @@ async def set_keys(provider: str, payload: ApiKeysPayload, request: Request):
     if provider not in PROVIDER_SCHEMAS:
         raise HTTPException(404, f"Unknown provider: {provider}")
 
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "api_keys_set",
         {"provider": provider, "keys": payload.keys},
-        await request_caller_role(request),
+        request=request,
     )
 
     async def _op(session):

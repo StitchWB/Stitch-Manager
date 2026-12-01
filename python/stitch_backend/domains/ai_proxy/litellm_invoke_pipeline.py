@@ -853,6 +853,7 @@ async def invoke_via_gateway(
                 )
                 if findings:
                     logger.info("HoloNe findings: %s (blocked=%s)", [f.rule_id for f in findings], blocked)
+            _mark_upstream_provenance(result, routing_result)
             await executor._record_group_usage_for(
                 pool, routing_result, payload.model, input_tokens + output_tokens,
             )
@@ -1089,6 +1090,7 @@ async def invoke_via_gateway_messages(
                 )
                 if findings:
                     logger.info("HoloNe findings: %s (blocked=%s)", [f.rule_id for f in findings], blocked)
+            _mark_upstream_provenance(result, routing_result)
             await executor._record_group_usage_for(
                 pool, routing_result, payload.model, input_tokens + output_tokens,
             )
@@ -1338,6 +1340,7 @@ async def invoke_via_gateway_responses(
                 )
                 if findings:
                     logger.info("HoloNe findings: %s (blocked=%s)", [f.rule_id for f in findings], blocked)
+            _mark_upstream_provenance(result, routing_result)
             await executor._record_group_usage_for(
                 pool, routing_result, payload.model, input_tokens + output_tokens,
             )

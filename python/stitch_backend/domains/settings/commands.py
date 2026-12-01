@@ -8,6 +8,22 @@ from stitch_backend.domains.auth.permissions import ensure_permission
 from stitch_backend.domains.settings.service import SettingsService
 
 
+def redact_settings_for_caller(settings: dict, params: dict) -> dict:
+    """Mask nested credential material for non-admin callers.
+
+    Settings values are not always scalar: proxy configuration is stored as a
+    JSON string containing per-proxy passwords and management API keys.  The
+    flat password-key mask in SettingsService cannot see inside that JSON, so
+    command/bootstrap responses must apply the recursive output redactor.
+    """
+    if params.get("_caller_role") == "admin":
+        return settings
+    from stitch_backend.domains.security_guard.redaction import redact_secret_data
+
+    redacted = redact_secret_data(settings)
+    return redacted if isinstance(redacted, dict) else settings
+
+
 def _contains_security_control_key(value) -> bool:
     if isinstance(value, dict):
         for key, item in value.items():
@@ -31,7 +47,8 @@ async def cmd_get_settings(params: dict) -> dict:
         svc = SettingsService(session)
         return await svc.get_all(owner_id=owner_id)
 
-    return await run_in_read_session(_op)
+    settings = await run_in_read_session(_op)
+    return redact_settings_for_caller(settings, params)
 
 
 @register_command("update_settings", risk_categories=("control_plane_mutation",))

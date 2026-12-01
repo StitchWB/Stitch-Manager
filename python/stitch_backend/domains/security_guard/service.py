@@ -30,6 +30,8 @@ from .approvals import (
     reject_pending,
 )
 from .policy import (
+    _CONTROL_PLANE_COMMANDS,
+    _SECRET_ACCESS_COMMANDS,
     Assessment,
     Decision,
     GuardMode,
@@ -64,6 +66,7 @@ _MAX_EVENTS = 1000
 
 _cache_until = 0.0
 _cache: dict[str, Any] | None = None
+_last_good_config: dict[str, Any] | None = None
 
 
 def _events_path() -> Path:
@@ -73,7 +76,7 @@ def _events_path() -> Path:
 
 
 async def get_config() -> dict[str, Any]:
-    global _cache_until, _cache
+    global _cache_until, _cache, _last_good_config
     now = time.monotonic()
     if _cache is not None and now < _cache_until:
         return dict(_cache)
@@ -84,7 +87,15 @@ async def get_config() -> dict[str, Any]:
     try:
         settings = await run_in_read_session(_read)
     except Exception:
-        settings = {}
+        logger.exception("security guard config read failed; using last known restrictive config")
+        if _last_good_config is not None:
+            return dict(_last_good_config)
+        return {
+            "mode": GuardMode.ALARM,
+            "notifyUi": True,
+            "notifyLog": True,
+            "minSeverity": "medium",
+        }
     cfg = {
         "mode": parse_mode(settings.get(_MODE_KEY, "monitor")),
         "notifyUi": bool(settings.get(_NOTIFY_UI_KEY, True)),
@@ -92,6 +103,7 @@ async def get_config() -> dict[str, Any]:
         "minSeverity": str(settings.get(_MIN_SEVERITY_KEY, "medium")).lower(),
     }
     _cache = cfg
+    _last_good_config = dict(cfg)
     _cache_until = now + _CACHE_TTL_SECONDS
     return dict(cfg)
 
@@ -287,10 +299,19 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
             from stitch_backend.core.command_registry import get_command_meta
 
             meta = get_command_meta(name)
-            sensitive = bool(meta.risk_categories) or meta.admin_only or not meta.readonly
+            sensitive = (
+                bool(meta.risk_categories)
+                or meta.admin_only
+                or not meta.readonly
+                or name in _CONTROL_PLANE_COMMANDS
+                or name in _SECRET_ACCESS_COMMANDS
+                or name in _SENSITIVE_FALLBACK_COMMANDS
+            )
         except Exception:
             sensitive = (
                 name in _SENSITIVE_FALLBACK_COMMANDS
+                or name in _CONTROL_PLANE_COMMANDS
+                or name in _SECRET_ACCESS_COMMANDS
                 or name.startswith(("plugin.", "security_guard_"))
             )
         if sensitive:

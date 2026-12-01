@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from typing import Any
+from typing import Any, cast
 
 from stitch_backend.config import _app_data_dir
 from stitch_backend.core.command_registry import register_command
@@ -26,26 +26,65 @@ from .service import (
 _STEP_UP_LOCK = threading.Lock()
 _STEP_UP_MAX_FAILURES = 5
 _STEP_UP_LOCKOUT_SECONDS = 15 * 60
+_STEP_UP_MAX_LOCKOUT_MULTIPLIER = 16
+_STEP_UP_GLOBAL_KEY = "global"
 
 
 def _step_up_state_path():
     return _app_data_dir() / "security_guard_operator_lock.json"
 
 
-def _read_step_up_state() -> dict[str, float]:
+def _empty_step_up_counter() -> dict[str, float]:
+    return {
+        "failures": 0.0,
+        "cumulativeFailures": 0.0,
+        "lockedUntil": 0.0,
+        "lockCycles": 0.0,
+    }
+
+
+def _normalize_step_up_counter(raw: Any) -> dict[str, float]:
+    counter = _empty_step_up_counter()
+    if isinstance(raw, dict):
+        for key in counter:
+            try:
+                counter[key] = float(raw.get(key, 0) or 0)
+            except (TypeError, ValueError):
+                counter[key] = 0.0
+    return counter
+
+
+def _read_step_up_state() -> dict[str, Any]:
+    """Read interprocess throttle state, migrating the legacy global-only schema."""
     try:
         raw = json.loads(_step_up_state_path().read_text(encoding="utf-8"))
-        if isinstance(raw, dict):
-            return {
-                "failures": float(raw.get("failures", 0) or 0),
-                "lockedUntil": float(raw.get("lockedUntil", 0) or 0),
-            }
     except Exception:
-        pass
-    return {"failures": 0.0, "lockedUntil": 0.0}
+        raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+
+    if "global" in raw or "callers" in raw:
+        callers_value = raw.get("callers")
+        callers_raw = cast("dict[Any, Any]", callers_value) if isinstance(callers_value, dict) else {}
+        return {
+            "global": _normalize_step_up_counter(raw.get("global")),
+            "callers": {
+                str(key): _normalize_step_up_counter(value)
+                for key, value in callers_raw.items()
+            },
+        }
+
+    # Legacy schema: one global counter, reset whenever a lock started.  Keep
+    # its evidence as cumulative history rather than treating migration as a
+    # clean slate.
+    legacy = _normalize_step_up_counter(raw)
+    legacy["cumulativeFailures"] = max(legacy["cumulativeFailures"], legacy["failures"])
+    if legacy["lockedUntil"] > 0 and legacy["lockCycles"] == 0:
+        legacy["lockCycles"] = 1.0
+    return {"global": legacy, "callers": {}}
 
 
-def _write_step_up_state(state: dict[str, float]) -> None:
+def _write_step_up_state(state: dict[str, Any]) -> None:
     path = _step_up_state_path()
     tmp = path.with_suffix(".tmp")
     tmp.write_text(json.dumps(state), encoding="utf-8")
@@ -53,6 +92,7 @@ def _write_step_up_state(state: dict[str, float]) -> None:
 
 
 def _reset_step_up_throttle() -> None:
+    """Test/emergency helper: remove all local throttle evidence."""
     with _STEP_UP_LOCK:
         try:
             _step_up_state_path().unlink(missing_ok=True)
@@ -60,21 +100,82 @@ def _reset_step_up_throttle() -> None:
             pass
 
 
-def _step_up_locked() -> bool:
-    with _STEP_UP_LOCK:
-        return time.time() < _read_step_up_state()["lockedUntil"]
+def _step_up_identity(params: dict[str, Any] | None = None) -> str:
+    """Return the best server-resolved caller key for step-up throttling.
+
+    ``_caller_*`` keys are stripped from client input and re-injected by the
+    dispatcher/invoke layer, so they are meaningful here.  A user id is the
+    strongest key; username and role are progressive fallbacks for legacy
+    desktop flows.  Completely unattributed internal calls share the global
+    fallback bucket rather than becoming unthrottled.
+    """
+    params = params or {}
+    user_id = params.get("_caller_user_id")
+    if isinstance(user_id, int) and user_id > 0:
+        return f"user:{user_id}"
+    username = params.get("_caller_username")
+    if isinstance(username, str) and username.strip():
+        return "user-name:" + username.strip().lower()
+    role = params.get("_caller_role")
+    if isinstance(role, str) and role.strip():
+        return "role:" + role.strip().lower()
+    return _STEP_UP_GLOBAL_KEY
 
 
-def _record_step_up_failure() -> None:
+def _step_up_counter(state: dict[str, Any], identity: str, *, create: bool = False) -> dict[str, float]:
+    if identity == _STEP_UP_GLOBAL_KEY:
+        return cast("dict[str, float]", state["global"])
+    callers = cast("dict[str, dict[str, float]]", state.setdefault("callers", {}))
+    if create:
+        return callers.setdefault(identity, _empty_step_up_counter())
+    return callers.get(identity, _empty_step_up_counter())
+
+
+def _step_up_locked(identity: str | None = None) -> bool:
     with _STEP_UP_LOCK:
         state = _read_step_up_state()
-        failures = int(state["failures"]) + 1
-        locked_until = state["lockedUntil"]
-        if failures >= _STEP_UP_MAX_FAILURES:
-            locked_until = time.time() + _STEP_UP_LOCKOUT_SECONDS
-            failures = 0
+        counter = _step_up_counter(state, identity or _STEP_UP_GLOBAL_KEY)
+        return time.time() < counter["lockedUntil"]
+
+
+def _record_step_up_failure(identity: str | None = None) -> None:
+    with _STEP_UP_LOCK:
+        identity = identity or _STEP_UP_GLOBAL_KEY
+        state = _read_step_up_state()
+        counter = _step_up_counter(state, identity, create=True)
+        counter["failures"] = float(int(counter["failures"]) + 1)
+        counter["cumulativeFailures"] = float(int(counter["cumulativeFailures"]) + 1)
+        if counter["failures"] >= _STEP_UP_MAX_FAILURES:
+            # Evidence is cumulative and lock cycles are never erased by time.
+            # A caller cannot obtain a permanently fresh 15-minute cycle merely
+            # by waiting for expiry; each repeated cycle doubles the cool-down
+            # up to a bounded operational maximum.
+            counter["lockCycles"] = float(int(counter["lockCycles"]) + 1)
+            multiplier = min(
+                _STEP_UP_MAX_LOCKOUT_MULTIPLIER,
+                2 ** max(0, int(counter["lockCycles"]) - 1),
+            )
+            counter["lockedUntil"] = time.time() + _STEP_UP_LOCKOUT_SECONDS * multiplier
+            counter["failures"] = 0.0
         try:
-            _write_step_up_state({"failures": float(failures), "lockedUntil": locked_until})
+            _write_step_up_state(state)
+        except Exception:
+            pass
+
+
+def _clear_step_up_throttle(identity: str | None = None) -> None:
+    """Clear the successful caller's bucket without erasing other callers' evidence."""
+    with _STEP_UP_LOCK:
+        if not _step_up_state_path().exists():
+            return
+        identity = identity or _STEP_UP_GLOBAL_KEY
+        state = _read_step_up_state()
+        if identity == _STEP_UP_GLOBAL_KEY:
+            state["global"] = _empty_step_up_counter()
+        else:
+            state.setdefault("callers", {}).pop(identity, None)
+        try:
+            _write_step_up_state(state)
         except Exception:
             pass
 
@@ -136,6 +237,15 @@ async def _operator_proof_configured() -> bool:
     return await _user_operators_exist() or await _operator_password_hash() is not None
 
 
+async def _operator_proof_source() -> str:
+    """Return how operator proof is currently backed: dedicated/account/none."""
+    if await _operator_password_hash() is not None:
+        return "dedicated"
+    if await _user_operators_exist():
+        return "account"
+    return "none"
+
+
 async def _verify_operator_step_up(params: dict[str, Any]) -> None:
     """Require password re-entry for operator-only security decisions.
 
@@ -144,7 +254,8 @@ async def _verify_operator_step_up(params: dict[str, Any]) -> None:
     operator account password or, on no-account desktop installs, the dedicated
     security operator password configured for this guard.
     """
-    if _step_up_locked():
+    identity = _step_up_identity(params)
+    if _step_up_locked(identity):
         raise ValueError("Operator approval is temporarily locked after repeated password failures")
     password = params.get("operatorPassword")
     if not isinstance(password, str) or not password:
@@ -168,18 +279,16 @@ async def _verify_operator_step_up(params: dict[str, Any]) -> None:
         if verify_password(password, stored):
             verified = True
 
-    if verified and stored is None:
-        try:
-            await _store_operator_password(password)
-        except Exception:
-            pass
-
+    # Never copy an account password into the dedicated operator store as a
+    # side effect of a successful approval.  Live account-password verification
+    # remains valid while that account/password exists, but a separate operator
+    # secret is created only through the explicit bootstrap/rotation command.
     if not verified:
-        _record_step_up_failure()
+        _record_step_up_failure(identity)
         if not proof_available:
             raise ValueError("Security operator password is not configured")
         raise ValueError("Invalid operator password")
-    _reset_step_up_throttle()
+    _clear_step_up_throttle(identity)
 
 
 async def _verify_security_control_step_up(params: dict[str, Any]) -> None:
@@ -197,7 +306,7 @@ async def _verify_security_control_step_up(params: dict[str, Any]) -> None:
         await _verify_operator_step_up(params)
 
 
-@register_command("security_guard_status", readonly=True)
+@register_command("security_guard_status", readonly=True, admin_only=True)
 async def cmd_security_guard_status(params: dict) -> dict[str, Any]:
     cfg = await get_config()
     return {
@@ -207,6 +316,7 @@ async def cmd_security_guard_status(params: dict) -> dict[str, Any]:
         "pending": len(list_approvals(500)),
         "requiresOperatorProof": await _operator_proof_required(),
         "operatorProofConfigured": await _operator_proof_configured(),
+        "operatorProofSource": await _operator_proof_source(),
         "operatorPasswordConfigured": await _operator_password_hash() is not None,
     }
 
@@ -271,11 +381,22 @@ async def cmd_security_guard_reject(params: dict) -> dict[str, Any]:
 async def cmd_security_guard_set_operator_password(params: dict) -> dict[str, Any]:
     """Bootstrap or rotate the dedicated desktop operator approval password.
 
-    Once any operator proof exists, rotation requires current-password proof.
-    The initial no-account bootstrap is necessarily local-machine trust, but it
-    creates the boundary that later prompt-injected automation cannot silently
-    reproduce.
+    This command is deliberately operator-initiated, not a silent side effect
+    of account setup or of the first successful approval.  Rotation requires
+    current-password proof.  Initial bootstrap requires an explicit
+    ``operatorInitiated`` acknowledgement plus the admin surface; the default
+    agent role cannot reach it through HTTP, MCP, or the CLI invoke layer.
+
+    Residual boundary, stated honestly: on a passwordless single-user desktop
+    the web server treats local unauthenticated UI callers as admin, and any
+    equally privileged same-user malware/automation can drive that UI or edit
+    local state directly.  ``operatorInitiated`` is therefore a friction and
+    accident/self-approval control, not cryptographic proof that a human hand
+    pressed the button.  No perfect same-user human-proof boundary exists
+    without an external authenticator or OS-mediated user verification.
     """
+    if params.get("_caller_role") != "admin":
+        raise ValueError("Operator password configuration requires an admin operator")
     password = params.get("newOperatorPassword") or params.get("operatorPassword")
     if not isinstance(password, str) or len(password) < 8:
         raise ValueError("Operator password must contain at least 8 characters")
@@ -285,6 +406,8 @@ async def cmd_security_guard_set_operator_password(params: dict) -> dict[str, An
         if not isinstance(current, str) or not current:
             raise ValueError("Current operator password is required")
         await _verify_operator_step_up({**params, "operatorPassword": current})
+    elif params.get("operatorInitiated") is not True:
+        raise ValueError("Explicit operator-initiated bootstrap confirmation is required")
     await _store_operator_password(password)
     return {"success": True, "operatorPasswordConfigured": True}
 

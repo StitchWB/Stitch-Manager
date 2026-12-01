@@ -44,6 +44,24 @@ _PLUGIN_PREFIX = "plugin."
 _PLUGIN_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
+def _declared_commands(manifest: Any) -> set[str]:
+    """User-dispatchable command names declared by a plugin manifest.
+
+    ``contributions.commands`` is the authorization surface for direct
+    ``plugin.{id}.{cmd}`` calls.  SPI-only or host-internal command names are
+    deliberately omitted there by plugin authors and must not become callable
+    through the generic HTTP namespace merely because the child implements
+    them.
+    """
+    contributions = getattr(manifest, "contributions", None) or {}
+    commands = contributions.get("commands", []) if isinstance(contributions, dict) else []
+    return {
+        entry["name"]
+        for entry in commands
+        if isinstance(entry, dict) and isinstance(entry.get("name"), str) and entry["name"]
+    }
+
+
 def parse_plugin_command(name: str) -> tuple[str, str] | None:
     """Parse ``plugin.{id}.{cmd}`` → ``(id, cmd)`` or ``None``.
 
@@ -102,11 +120,17 @@ async def call_plugin_command(name: str, body: dict[str, Any]) -> Any:
     # (it's their dev artifact).  Non-owners fall through to the global
     # path and never see the sandbox host.
     host = None
+    sandbox_manifest = None
+    is_sandbox_host = False
     if caller_user_id is not None:
         from stitch_backend.domains.plugin_runtime.sandbox import (
             ensure_sandbox_host,
+            get_sandbox_manifest,
         )
         host = await ensure_sandbox_host(caller_user_id, plugin_id)
+        if host is not None:
+            is_sandbox_host = True
+            sandbox_manifest = get_sandbox_manifest(caller_user_id, plugin_id)
 
     if host is None:
         # ── Global path (unchanged) ───────────────────────────────────────
@@ -145,6 +169,17 @@ async def call_plugin_command(name: str, body: dict[str, Any]) -> Any:
     # above, so metrics are served directly.
     if cmd == "metrics":
         return host.get_metrics()
+
+    # Direct plugin.* invocation is limited to the manifest's declared user
+    # command surface.  Child processes may implement additional host/SPI
+    # methods (for example mail sync/wait_otp), but those are not user-
+    # dispatchable merely because the RPC transport can reach them.
+    manifest = sandbox_manifest if is_sandbox_host else get_manifest(plugin_id)
+    if manifest is None or cmd not in _declared_commands(manifest):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Plugin '{plugin_id}' command '{cmd}' is not declared in contributions.commands",
+        )
 
     try:
         return await host.call(cmd, params)

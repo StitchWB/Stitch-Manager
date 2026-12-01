@@ -177,6 +177,46 @@ def _pin_lock(pins_file: Path, *, timeout: float = _PIN_LOCK_TIMEOUT):
             pass
 
 
+class PinMismatchError(ValueError):
+    """TOFU pin mismatch raised inside a reservation context."""
+
+
+@contextlib.contextmanager
+def pin_reservation(
+    plugin_id: str,
+    *,
+    new_sha: str,
+    url: str,
+    force: bool = False,
+):
+    """Hold the pin lock across an install and record only after success.
+
+    ``check_and_record`` is correct for an already-completed atomic decision,
+    but using it before a separate install operation poisons first-use trust
+    when the install then fails.  This context manager performs the TOFU check
+    while holding the cross-process lock, yields a ``commit()`` callback, and
+    writes the pin only when the caller invokes that callback after a verified
+    successful install.  If the install fails or raises, no trust state is
+    recorded and concurrent installers remain serialized on the same lock.
+    """
+    with _pin_lock(_pins_file_path()):
+        ok, msg = check_pin(plugin_id, new_sha)
+        if not ok and not force:
+            raise PinMismatchError(msg)
+
+        committed = False
+
+        def commit() -> None:
+            nonlocal committed
+            record_pin(plugin_id, sha=new_sha, url=url)
+            committed = True
+
+        yield commit
+        # ``committed`` is intentionally read only as documentation of the
+        # contract: leaving the context without commit records nothing.
+        _ = committed
+
+
 def check_and_record(
     plugin_id: str,
     *,

@@ -18,6 +18,10 @@ from sqlalchemy import delete, func, select
 
 from stitch_backend.core.event_bus import event_bus
 from stitch_backend.domains.logging.models import AppLog
+from stitch_backend.domains.security_guard.redaction import (
+    redact_secret_data,
+    scrub_secret_text,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -62,12 +66,12 @@ def _row_to_dict(row: AppLog) -> dict[str, Any]:
         "timestamp": row.timestamp,
         "level": row.level,
         "channel": row.channel,
-        "source": row.source,
-        "message": row.message,
-        "details": details,
+        "source": scrub_secret_text(row.source),
+        "message": scrub_secret_text(row.message),
+        "details": redact_secret_data(details),
         "correlationId": row.correlation_id,
         "sessionId": row.session_id,
-        "context": context,
+        "context": redact_secret_data(context),
     }
 
 
@@ -96,18 +100,22 @@ class LoggingService:
         log_id = uuid.uuid4().hex
 
         level = level.lower() if level.lower() in VALID_LEVELS else "info"
-        ch = channel or _infer_channel(source)
+        safe_source = scrub_secret_text(source)
+        safe_message = scrub_secret_text(message)
+        safe_details = redact_secret_data(details)
+        safe_context = redact_secret_data(context)
+        ch = channel or _infer_channel(safe_source)
 
-        details_json = json.dumps(details) if details is not None else None
-        context_json = json.dumps(context) if context is not None else None
+        details_json = json.dumps(safe_details) if safe_details is not None else None
+        context_json = json.dumps(safe_context) if safe_context is not None else None
 
         entry = AppLog(
             id=log_id,
             timestamp=now,
             level=level,
             channel=ch,
-            source=source,
-            message=message,
+            source=safe_source,
+            message=safe_message,
             details=details_json,
             correlation_id=correlation_id,
             session_id=session_id,
@@ -122,12 +130,12 @@ class LoggingService:
             "timestamp": now,
             "level": level,
             "channel": ch,
-            "source": source,
-            "message": message,
-            "details": details,
+            "source": safe_source,
+            "message": safe_message,
+            "details": safe_details,
             "correlationId": correlation_id,
             "sessionId": session_id,
-            "context": context,
+            "context": safe_context,
         }
 
         # Broadcast to frontend via WebSocket

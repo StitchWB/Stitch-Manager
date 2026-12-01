@@ -89,6 +89,8 @@ export default function Privileges() {
   const onToggle = async (role: string, key: string, next: boolean) => {
     const cellId = `${role}:${key}`;
     if (role === 'admin') return; // immutable
+    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    if (!operatorPassword) return;
     setUpdating(cellId);
     // Optimistic update so the checkbox reflects immediately.
     setState(prev => ({
@@ -99,7 +101,7 @@ export default function Privileges() {
       },
     }));
     try {
-      await setPermission(role, key, next);
+      await setPermission(role, key, next, operatorPassword);
       toast.success(t('privileges.updated'));
       // Refresh to reconcile with the server's authoritative state.
       const data = await getPermissionsMatrix();

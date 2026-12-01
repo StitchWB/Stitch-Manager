@@ -24,7 +24,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, Any, TypedDict, cast
 
 from autoreg.plugin.rpc import (
     RpcCallError,
@@ -368,7 +368,12 @@ class ServicePluginHost:
         has not emitted any structured logs (plugin does not support
         structured logging, or has not called ``server.log()``).
         """
-        return self.rpc.get_structured_logs(lines)
+        from stitch_backend.domains.security_guard.redaction import redact_secret_data
+
+        return cast(
+            "list[dict[str, Any]]",
+            redact_secret_data(self.rpc.get_structured_logs(lines)),
+        )
 
     def get_metrics(self) -> dict[str, Any]:
         """Return host-served call metrics (no RPC roundtrip)."""

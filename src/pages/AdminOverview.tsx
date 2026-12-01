@@ -122,9 +122,11 @@ export default function AdminOverview() {
   }, [refresh]);
 
   const onToggleEnforceLogin = async (next: boolean) => {
+    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    if (!operatorPassword) return;
     setSavingPolicy(true);
     try {
-      const persisted = await setLoginPolicy(next);
+      const persisted = await setLoginPolicy(next, operatorPassword);
       setEnforceLogin(persisted);
       toast.success(t('admin.overview.loginUpdated'));
     } catch {

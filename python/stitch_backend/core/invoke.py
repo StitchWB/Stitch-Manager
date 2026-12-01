@@ -29,6 +29,7 @@ from stitch_backend.core.command_registry import (
 from stitch_backend.core.errors import (
     CommandNotFoundError,
     ErrorCode,
+    PermissionDeniedError,
     SecurityGuardError,
     StitchError,
     WriteBlockedError,
@@ -54,6 +55,25 @@ _EXTERNAL_WRITE_COMMANDS: frozenset[str] = frozenset(
         "start_registration",
         "start_turnstile_solver",
         "stop_turnstile_solver",
+    }
+)
+
+# Operator-only security controls are intentionally unavailable to the default
+# agent role even if registration metadata is missing or drifts.  This mirrors
+# the MCP tool policy without importing MCP code into core.  An explicitly
+# admin-attributed local CLI invocation may still use them because that is the
+# operator surface; unattended/agent-like invocations resolve to ``agent`` and
+# fail closed here.  This is a role/surface control, not proof of humanity.
+_OPERATOR_ONLY_COMMANDS: frozenset[str] = frozenset(
+    {
+        "security_guard_approve",
+        "security_guard_reject",
+        "security_guard_set_mode",
+        "security_guard_update_config",
+        "security_guard_clear_events",
+        "security_guard_events",
+        "security_guard_pending",
+        "security_guard_set_operator_password",
     }
 )
 
@@ -135,6 +155,8 @@ def _apply_trusted_caller(args: dict, trusted_caller: dict[str, Any] | None) -> 
     if trusted_caller:
         for key, value in trusted_caller.items():
             if str(key).startswith("_caller_") and value is not None:
+                if key == "_caller_role" and isinstance(value, str):
+                    value = value.strip().lower()
                 clean[key] = value
     if clean.get("_caller_role") is None:
         clean["_caller_role"] = (os.getenv("STITCH_COMMAND_CALLER_ROLE") or "agent").strip().lower() or "agent"
@@ -157,6 +179,21 @@ async def invoke_command(name: str, args: dict, *, trusted_caller: dict[str, Any
         raise CommandNotFoundError(name) from None
 
     args = _apply_trusted_caller(args, trusted_caller)
+
+    # The HTTP dispatcher has always enforced CommandMeta.admin_only before
+    # security-guard queueing.  The shared CLI/MCP invoke path must do the same:
+    # otherwise a caller denied by HTTP could create approvals or execute host
+    # control-plane mutations simply by choosing another local transport.  In
+    # particular, the default CLI/MCP caller is least-privilege ``agent``.
+    # Explicit local-operator CLI use can opt into ``admin`` attribution via
+    # STITCH_COMMAND_CALLER_ROLE=admin, but that environment variable is an
+    # attribution mechanism for an already trusted same-user operator — it is
+    # not authentication and is documented as such rather than treated as a
+    # human-proof boundary.
+    meta = get_command_meta(name)
+    caller_role = args.get("_caller_role")
+    if (meta.admin_only or name in _OPERATOR_ONLY_COMMANDS) and caller_role != "admin":
+        raise PermissionDeniedError(name, caller_role if isinstance(caller_role, str) else None)
 
     from stitch_backend.domains.security_guard.policy import Decision
     from stitch_backend.domains.security_guard.service import guard_command

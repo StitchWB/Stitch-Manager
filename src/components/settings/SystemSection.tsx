@@ -127,7 +127,12 @@ export function SystemSection() {
               setEnforceLoginDraft(v);
               setPolicyBusy(true);
               try {
-                await setLoginPolicy(v);
+                const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+                if (!operatorPassword) {
+                  setEnforceLoginDraft(prev);
+                  return;
+                }
+                await setLoginPolicy(v, operatorPassword);
                 toast.success(t('settings.authPolicy.updated'));
               } catch {
                 // Revert the toggle on error.

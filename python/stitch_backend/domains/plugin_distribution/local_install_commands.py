@@ -22,7 +22,7 @@ import zipfile
 from pathlib import Path
 
 from autoreg.plugin import crypto
-from autoreg.plugin.install import InstallError, install_package
+from autoreg.plugin.install import InstallError, install_package, safe_extract_zip
 from autoreg.plugin.manifest import validate_manifest
 from stitch_backend.core.command_registry import register_command
 
@@ -52,7 +52,14 @@ async def cmd_install_local_plugin(params: dict) -> dict:
     raw_path = str(params.get("path", "")).strip()
     if not raw_path:
         return {"success": False, "error": "path required"}
-    src = Path(raw_path)
+    src = Path(raw_path).expanduser()
+    if not src.is_absolute():
+        try:
+            from stitch_backend.config import REPO_ROOT
+
+            src = REPO_ROOT / src
+        except Exception:
+            src = src.absolute()
     if not src.exists():
         return {"success": False, "error": f"not found: {src}"}
 
@@ -62,8 +69,13 @@ async def cmd_install_local_plugin(params: dict) -> dict:
             if src.suffix.lower() != ".zip":
                 return {"success": False, "error": "expected a directory or .zip"}
             tmp_dir = Path(tempfile.mkdtemp(prefix="stitch-local-install-"))
-            with zipfile.ZipFile(src) as zf:
-                zf.extractall(tmp_dir)
+            try:
+                with zipfile.ZipFile(src) as zf:
+                    # SECURITY: zip-slip guard — refuse traversal/absolute
+                    # entries instead of writing outside tmp_dir.
+                    safe_extract_zip(zf, tmp_dir)
+            except ValueError as exc:
+                return {"success": False, "error": f"unsafe zip archive: {exc}"}
             src = _unwrap_single_dir(tmp_dir)
 
         if not (src / "plugin.json").is_file():

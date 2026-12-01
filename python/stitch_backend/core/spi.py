@@ -108,7 +108,15 @@ class TotpProvider(Protocol):
         ...
 
     async def list_keys(self) -> list[dict[str, Any]]:
-        """Return every stored TOTP key as a dict (secrets included)."""
+        """Return every stored TOTP key as a dict (secrets included).
+
+        This is an operator/internal raw store view.  Bootstrap and other
+        caller-facing API surfaces must use ``list_visible_keys`` instead.
+        """
+        ...
+
+    async def list_visible_keys(self, owner_id: int | None) -> list[dict[str, Any]]:
+        """Return keys visible to one caller, scoped/group-aware."""
         ...
 
 
@@ -398,6 +406,15 @@ class _BuiltinTotp:
                 .where(TotpKey.owner_id == owner_id)
             )
             return int(result.scalar_one())
+
+        return await run_in_read_session(_op)
+
+    async def list_visible_keys(self, owner_id: int | None) -> list[dict[str, Any]]:
+        from stitch_backend.database import run_in_read_session
+        from stitch_backend.domains.totp.commands import cmd_list_totp_keys
+
+        async def _op(session):
+            return await cmd_list_totp_keys(session, {"_caller_user_id": owner_id})
 
         return await run_in_read_session(_op)
 

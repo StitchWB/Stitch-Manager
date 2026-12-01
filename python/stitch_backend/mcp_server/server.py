@@ -27,10 +27,9 @@ from stitch_backend.core.command_registry import list_commands
 from stitch_backend.core.invoke import WRITE_COMMANDS
 from stitch_backend.domains.mcp_bridge.service import ensure_write_allowed
 from stitch_backend.mcp_server.tools import (
-    _as_structured,
+    _finalize,
     _invoke_with_policy,
     _mcp_caller,
-    _redact_secrets,
     _unwrap_tool_result,
     register_all_tools,
 )
@@ -221,7 +220,7 @@ async def execute_any(command_name: str, args: dict[str, Any] | None = None) -> 
     data = _unwrap_tool_result(result)
     if isinstance(data, dict) and data.get("status") == "deferred":
         return data
-    return _as_structured(_redact_secrets(data))
+    return _finalize(data, limit=0, offset=0, fields=None)
 
 
 @mcp.tool

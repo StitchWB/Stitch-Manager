@@ -29,8 +29,10 @@ export function SecurityGuardSection() {
   const [pendingApprovals, setPendingApprovals] = useState<SecurityGuardApproval[]>([]);
   const [requiresOperatorProof, setRequiresOperatorProof] = useState(false);
   const [operatorProofConfigured, setOperatorProofConfigured] = useState(false);
+  const [operatorProofSource, setOperatorProofSource] = useState<'dedicated' | 'account' | 'none'>('none');
   const [operatorPasswords, setOperatorPasswords] = useState<Record<string, string>>({});
   const [configOperatorPassword, setConfigOperatorPassword] = useState('');
+  const [currentOperatorPassword, setCurrentOperatorPassword] = useState('');
   const [newOperatorPassword, setNewOperatorPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const isAdmin = useEffectiveAdmin();
@@ -57,6 +59,7 @@ export function SecurityGuardSection() {
       setMinSeverity(cfg.minSeverity);
       setRequiresOperatorProof(cfg.requiresOperatorProof === true);
       setOperatorProofConfigured(cfg.operatorProofConfigured === true);
+      setOperatorProofSource(cfg.operatorProofSource || (cfg.operatorProofConfigured ? 'account' : 'none'));
     } catch (error) {
       console.error('Failed to load security guard config:', error);
     }
@@ -145,10 +148,15 @@ export function SecurityGuardSection() {
 
   const bootstrapOperatorPassword = async () => {
     if (!newOperatorPassword) return;
+    if (operatorProofConfigured && !currentOperatorPassword) return;
     setBusy(true);
     try {
-      await setSecurityGuardOperatorPassword(newOperatorPassword);
+      await setSecurityGuardOperatorPassword(
+        newOperatorPassword,
+        operatorProofConfigured ? currentOperatorPassword : undefined,
+      );
       setNewOperatorPassword('');
+      setCurrentOperatorPassword('');
       toast.success(t('settings.securityGuard.operatorPasswordSaved'));
       await refreshGuardConfig();
     } catch (error) {
@@ -185,11 +193,30 @@ export function SecurityGuardSection() {
           </p>
         </div>
       </div>
-      {!operatorProofConfigured && (
+      {operatorProofSource !== 'dedicated' && (
         <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
-          <div className="text-xs font-medium text-amber-200">{t('settings.securityGuard.operatorSetupTitle')}</div>
-          <div className="text-xs text-slate-500 leading-relaxed">{t('settings.securityGuard.operatorSetupDescription')}</div>
+          <div className="text-xs font-medium text-amber-200">
+            {operatorProofSource === 'account'
+              ? t('settings.securityGuard.operatorAccountProofTitle')
+              : t('settings.securityGuard.operatorSetupTitle')}
+          </div>
+          <div className="text-xs text-slate-500 leading-relaxed">
+            {operatorProofSource === 'account'
+              ? t('settings.securityGuard.operatorAccountProofDescription')
+              : t('settings.securityGuard.operatorSetupDescription')}
+          </div>
           <div className="flex flex-wrap items-end gap-2">
+            {operatorProofConfigured && (
+              <Input
+                type="password"
+                value={currentOperatorPassword}
+                placeholder={t('settings.securityGuard.currentOperatorPasswordPrompt')}
+                containerClassName="w-64"
+                disabled={busy}
+                autoComplete="current-password"
+                onChange={event => setCurrentOperatorPassword(event.target.value)}
+              />
+            )}
             <Input
               type="password"
               value={newOperatorPassword}
@@ -199,7 +226,12 @@ export function SecurityGuardSection() {
               autoComplete="new-password"
               onChange={event => setNewOperatorPassword(event.target.value)}
             />
-            <Button size="xs" variant="secondary" disabled={busy || newOperatorPassword.length < 8} onClick={() => void bootstrapOperatorPassword()}>
+            <Button
+              size="xs"
+              variant="secondary"
+              disabled={busy || newOperatorPassword.length < 8 || (operatorProofConfigured && !currentOperatorPassword)}
+              onClick={() => void bootstrapOperatorPassword()}
+            >
               {t('settings.securityGuard.setOperatorPassword')}
             </Button>
           </div>

@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from stitch_backend.config import get_settings
 from stitch_backend.database import run_in_session
-from stitch_backend.domains.auth.helpers import _current_user_optional, require_role
+from stitch_backend.domains.auth.helpers import (
+    _current_user_optional,
+    get_current_user,
+    require_role,
+)
 from stitch_backend.domains.auth.permissions import (
     PERMISSION_KEYS,
     effective_permissions,
@@ -27,6 +31,7 @@ class PermissionUpdateRequest(BaseModel):
     role: str
     key: str
     allowed: bool
+    operator_password: str | None = Field(default=None, alias="operatorPassword")
 
 
 @router.get("/my_permissions")
@@ -71,7 +76,7 @@ async def get_permissions_matrix() -> dict:
     "/admin/permissions",
     dependencies=[Depends(require_role("admin"))],
 )
-async def set_permission_endpoint(body: PermissionUpdateRequest) -> dict[str, bool]:
+async def set_permission_endpoint(body: PermissionUpdateRequest, request: Request, current_user=Depends(get_current_user)) -> dict[str, bool]:
     """Upsert a single (role, key, allowed) permission row (admin only).
 
     400 for unknown role/key or attempts to modify ``admin`` rows
@@ -97,8 +102,17 @@ async def set_permission_endpoint(body: PermissionUpdateRequest) -> dict[str, bo
     await enforce_direct_guard(
         "auth_permission_update",
         {"role": body.role, "key": body.key, "allowed": body.allowed},
-        "admin",
+        request=request,
     )
+    from stitch_backend.domains.security_guard.commands import _verify_security_control_step_up
+
+    try:
+        await _verify_security_control_step_up({
+            "operatorPassword": body.operator_password,
+            "_caller_user_id": current_user.id,
+        })
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     await run_in_session(
         lambda db: set_perm(db, body.role, body.key, body.allowed)
     )

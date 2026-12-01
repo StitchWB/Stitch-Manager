@@ -31,6 +31,7 @@ from stitch_backend.domains.scheduler.service import (
     get_task_by_id,
     get_tasks,
     get_templates,
+    pin_script_digest,
     task_to_dict,
     template_to_dict,
     update_task,
@@ -139,6 +140,10 @@ async def cmd_update_task(params: dict) -> dict:
         existing.enabled = bool(task_data.get("enabled", existing.enabled))
         if "taskType" in task_data or "task_type" in task_data:
             existing.task_type = _parse_task_type(task_data.get("taskType", task_data.get("task_type")))
+            # Re-bind the artifact digest whenever the taskType is replaced.
+            # Crucially this is NOT done on toggle/config-only updates:
+            # recomputing there would rebind approval to attacker-swapped bytes.
+            pin_script_digest(existing.task_type)
         if "schedule" in task_data:
             existing.schedule = _parse_schedule(task_data["schedule"])
             existing.next_run = _calculate_next_run(existing.schedule)
@@ -233,7 +238,7 @@ async def cmd_get_executions(db: AsyncSession, params: dict) -> list[dict]:
 # ── Scheduler service control ─────────────────────────────────────────────────
 
 
-@register_command("start_scheduler", admin_only=True)
+@register_command("start_scheduler", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_start_scheduler(params: dict) -> dict:
     """Start the scheduler worker."""
     worker = get_worker()
@@ -266,7 +271,7 @@ async def cmd_get_templates(db: AsyncSession, params: dict) -> list[dict]:
     return [template_to_dict(t) for t in templates]
 
 
-@command("create_scheduler_template", admin_only=True)
+@command("create_scheduler_template", admin_only=True, risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_create_template(db: AsyncSession, params: dict) -> int:
     """Create a new scheduler template."""
     name = str(params.get("name", ""))
@@ -278,7 +283,7 @@ async def cmd_create_template(db: AsyncSession, params: dict) -> int:
     return await create_template(db, name, description, task_type, schedule, config)
 
 
-@command("update_scheduler_template", admin_only=True)
+@command("update_scheduler_template", admin_only=True, risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_update_template(db: AsyncSession, params: dict) -> dict:
     """Update an existing scheduler template."""
     tmpl_data = params.get("template", params)
@@ -302,7 +307,7 @@ async def cmd_update_template(db: AsyncSession, params: dict) -> dict:
     return template_to_dict(existing)
 
 
-@command("delete_scheduler_template", admin_only=True)
+@command("delete_scheduler_template", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_delete_template(db: AsyncSession, params: dict) -> dict:
     """Delete a scheduler template."""
     template_id = int(params.get("templateId", params.get("template_id", 0)))
@@ -311,7 +316,7 @@ async def cmd_delete_template(db: AsyncSession, params: dict) -> dict:
     return {"deleted": template_id}
 
 
-@register_command("create_scheduled_task_from_template", admin_only=True)
+@register_command("create_scheduled_task_from_template", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_create_from_template(params: dict) -> int:
     """Create a scheduled task from a template."""
     template_id = int(params.get("templateId", params.get("template_id", 0)))

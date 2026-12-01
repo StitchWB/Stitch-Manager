@@ -25,10 +25,39 @@ _SECRET_FIELDS = (
 )
 
 
+def _redact_provider_metadata(value: str | None) -> str | None:
+    """Redact secret material embedded in the providerMetadata JSON string.
+
+    Kiro v2/v3 registrations store ``client_id`` + ``client_secret`` (and
+    occasionally session material) inside ``provider_metadata``.  The column
+    is not part of ``_SECRET_FIELDS`` because legitimate non-secret metadata
+    must survive safe listings — so we parse-redact the embedded JSON
+    instead of dropping the field wholesale.  Non-JSON or absent values
+    pass through the generic text scrubber unchanged in shape.
+    """
+    if not value:
+        return value
+    from stitch_backend.domains.security_guard.redaction import redact_secret_data
+
+    redacted = redact_secret_data(value)
+    return redacted if isinstance(redacted, str) else value
+
+
 def _redact_secrets(resp: AccountResponse) -> AccountResponse:
     for field in _SECRET_FIELDS:
         setattr(resp, field, None)
+    resp.provider_metadata = _redact_provider_metadata(resp.provider_metadata)
     return resp
+
+
+def redact_account_response(resp: AccountResponse) -> AccountResponse:
+    """Return *resp* with credential-bearing fields removed.
+
+    Ordinary mutation/status responses must not become a backdoor secret
+    export merely because they serialize the updated account row.  Explicit
+    export/listing paths decide separately whether secrets are authorized.
+    """
+    return _redact_secrets(resp)
 
 
 async def list_accounts(

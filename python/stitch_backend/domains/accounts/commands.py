@@ -24,6 +24,7 @@ from stitch_backend.core.command_decorator import command
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.core.event_bus import event_bus
 from stitch_backend.database import run_in_read_session, run_in_session
+from stitch_backend.domains.accounts.listing import redact_account_response
 from stitch_backend.domains.accounts.schemas import (
     AddAccountRequest,
     ArchiveAccountRequest,
@@ -56,6 +57,30 @@ def _now_iso_str() -> str:
 def _parse(model_cls, params: dict):
     """Instantiate a Pydantic model, tolerating camelCase *and* snake_case."""
     return model_cls.model_validate(params)
+
+
+async def ensure_secret_export_admin(params: dict) -> None:
+    """Secret-export commands are admin-only whenever auth is enabled.
+
+    Desktop (auth disabled) is the single-trusted-user model and passes;
+    a desktop guest with auth on resolves to ``admin`` in the dispatcher,
+    so legitimate operator export flows keep working.  The dispatcher
+    independently enforces ``meta.admin_only`` on the HTTP path — this
+    in-handler check is defense-in-depth for non-HTTP invocations
+    (MCP bridge, in-process callers) that bypass the dispatcher.
+    """
+    from fastapi import HTTPException, status
+
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return
+    if params.get("_caller_role") == "admin":
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Secret export requires admin role",
+    )
 
 
 def _include_secrets_for_caller(params: dict, requested: bool) -> bool:
@@ -104,7 +129,7 @@ async def cmd_get_accounts(params: dict) -> list:
 cast("Any", cmd_get_accounts)._request_model = ListAccountsRequest
 
 
-@command("add_account")
+@command("add_account", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_add_account(db: AsyncSession, params: dict) -> Any:
     """Create a new account for a provider."""
     req = _parse(AddAccountRequest, params)
@@ -126,16 +151,16 @@ async def cmd_delete_account(db: AsyncSession, params: dict) -> dict:
     return {"success": True}
 
 
-@command("update_account_token")
+@command("update_account_token", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_update_account_token(db: AsyncSession, params: dict) -> Any:
     """Replace an account's token and refresh token."""
     req = _parse(UpdateAccountTokenRequest, params)
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.update_token(
+    return redact_account_response(await svc.update_token(
         str(req.id), req.token, req.refresh_token, caller_uid=caller_uid,
-    )
+    ))
 
 
 @command("update_account_notes_tags")
@@ -145,9 +170,9 @@ async def cmd_update_account_notes_tags(db: AsyncSession, params: dict) -> Any:
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.update_notes_tags(
+    return redact_account_response(await svc.update_notes_tags(
         str(req.id), req.notes, req.tags, caller_uid=caller_uid,
-    )
+    ))
 
 
 @command("update_account_metadata")
@@ -156,9 +181,9 @@ async def cmd_update_account_metadata(db: AsyncSession, params: dict) -> Any:
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.update_metadata(
+    return redact_account_response(await svc.update_metadata(
         str(req.account_id), req.metadata, caller_uid=caller_uid,
-    )
+    ))
 
 
 @command("set_account_proxy")
@@ -168,9 +193,9 @@ async def cmd_set_account_proxy(db: AsyncSession, params: dict) -> Any:
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.set_proxy(
+    return redact_account_response(await svc.set_proxy(
         str(req.account_id), req.proxy_id, caller_uid=caller_uid,
-    )
+    ))
 
 
 @command("set_account_browser_engine")
@@ -193,7 +218,7 @@ async def cmd_set_account_browser_engine(db: AsyncSession, params: dict) -> dict
     return {"success": True, "accountId": account_id, "browserEngine": engine}
 
 
-@register_command("get_account_proxy", readonly=True)
+@register_command("get_account_proxy", readonly=True, risk_categories=("secret_access",))
 async def cmd_get_account_proxy(params: dict) -> dict:
     account_id = str(params.get("accountId") or params.get("id", ""))
     caller_uid = params.get("_caller_user_id")
@@ -222,7 +247,7 @@ async def cmd_refresh_account(db: AsyncSession, params: dict) -> Any:
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.refresh_account(str(req.account_id), caller_uid=caller_uid)
+    return redact_account_response(await svc.refresh_account(str(req.account_id), caller_uid=caller_uid))
 
 
 @register_command("refresh_accounts", timeout=300)
@@ -263,7 +288,7 @@ async def cmd_refresh_accounts(params: dict) -> dict:
                     )
 
                 account = await run_in_session(_op)
-                serialized = account.model_dump(mode="json", by_alias=True)
+                serialized = redact_account_response(account).model_dump(mode="json", by_alias=True)
                 updated += 1
                 done += 1
                 await event_bus.emit(
@@ -350,7 +375,7 @@ async def cmd_archive_account(db: AsyncSession, params: dict) -> Any:
     caller_uid = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.archive(str(req.id), req.archived, caller_uid=caller_uid)
+    return redact_account_response(await svc.archive(str(req.id), req.archived, caller_uid=caller_uid))
 
 
 @register_command("validate_account", readonly=True)
@@ -385,9 +410,10 @@ async def cmd_bulk_delete_accounts(params: dict) -> dict:
     return {"deleted": count}
 
 
-@register_command("bulk_export_accounts", readonly=True, risk_categories=("secret_access",), approval_class="once")
+@register_command("bulk_export_accounts", readonly=True, admin_only=True, risk_categories=("secret_access",), approval_class="once")
 async def cmd_bulk_export_accounts(params: dict) -> list:
     """Export full account rows (secrets included) by provider or id list."""
+    await ensure_secret_export_admin(params)
     await ensure_permission(params, "action.export_accounts")
     req = _parse(BulkExportRequest, params)
     owner_id = params.get("_caller_user_id")
@@ -475,7 +501,7 @@ async def cmd_get_windsurf_token(params: dict) -> dict:
     }
 
 
-@register_command("import_accounts_payload")
+@register_command("import_accounts_payload", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_import_accounts_payload(params: dict) -> dict:
     """Import accounts from JSON payload with dedup."""
     await ensure_permission(params, "action.export_accounts")

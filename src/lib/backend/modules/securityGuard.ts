@@ -41,6 +41,7 @@ export async function getSecurityGuardStatus(): Promise<SecurityGuardConfig & {
   events: number;
   requiresOperatorProof?: boolean;
   operatorProofConfigured?: boolean;
+  operatorProofSource?: 'dedicated' | 'account' | 'none';
   operatorPasswordConfigured?: boolean;
 }> {
   return safeInvoke('security_guard_status', {}, { noCache: true });
@@ -80,7 +81,7 @@ export async function setSecurityGuardOperatorPassword(
 ): Promise<{ success: boolean; operatorPasswordConfigured: boolean }> {
   return safeInvoke(
     'security_guard_set_operator_password',
-    { newOperatorPassword, currentOperatorPassword },
+    { newOperatorPassword, currentOperatorPassword, operatorInitiated: true },
     { noCache: true },
   );
 }

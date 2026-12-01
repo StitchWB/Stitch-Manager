@@ -48,10 +48,18 @@ class Event:
     timestamp: datetime = field(default_factory=lambda: datetime.now(UTC))
 
     def to_ws_payload(self) -> dict[str, Any]:
-        """Serialize for WebSocket broadcast."""
+        """Serialize for WebSocket broadcast.
+
+        WebSocket consumers are a cross-process observability surface, unlike
+        in-process handlers.  Redact credential-bearing data here so provider
+        proxy URLs, bearer tokens and registration result payloads cannot ride
+        the fan-out even when an emitter forgot to sanitise them.
+        """
+        from stitch_backend.domains.security_guard.redaction import redact_secret_data
+
         return {
             "event": self.name,
-            "data": self.data,
+            "data": redact_secret_data(self.data),
             "timestamp": self.timestamp.isoformat(),
         }
 

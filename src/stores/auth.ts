@@ -142,7 +142,7 @@ interface AuthState {
   /** Switch the optional auth surface (welcome/setup/login). */
   setAuthView: (view: AuthView) => void;
   /** Persist the enforce_login policy via POST /api/auth/policy (admin only). */
-  setLoginPolicy: (enforceLogin: boolean) => Promise<boolean>;
+  setLoginPolicy: (enforceLogin: boolean, operatorPassword?: string) => Promise<boolean>;
   /**
    * Switch the admin's effective role for the current session via
    * POST /api/auth/preview_role (admin-only "role preview"). After the
@@ -492,12 +492,14 @@ export const useAuthStore = create<AuthState>((set, get) => {
       set({ authView: view });
     },
 
-    setLoginPolicy: async (enforceLogin) => {
+    setLoginPolicy: async (enforceLogin, operatorPassword) => {
       // Persist via POST /api/auth/policy (admin-only).  On success, refresh
       // the auth status so the store reflects the new effective `required`.
       // Returns the persisted value (which the caller can use to revert the
       // toggle on error).
-      const persisted = await setLoginPolicyApi(enforceLogin);
+      const persisted = operatorPassword
+        ? await setLoginPolicyApi(enforceLogin, operatorPassword)
+        : await setLoginPolicyApi(enforceLogin);
       // Re-fetch status to update required/enforceLogin in the store.
       const status = await getAuthStatus();
       set({

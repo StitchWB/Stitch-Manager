@@ -16,7 +16,7 @@ async def cmd_save_config(params: dict) -> None:
     service.save_config(config)
 
 
-@register_command("apply_kiro_patch_with_config")
+@register_command("apply_kiro_patch_with_config", risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_apply_patch(params: dict) -> str:
     """Apply Kiro Patch with configuration."""
     from stitch_backend.domains.kiro_patch import service

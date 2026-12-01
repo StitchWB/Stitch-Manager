@@ -113,10 +113,27 @@ async def _get_account_info(db, account_id: int | str) -> dict[str, Any] | None:
     }
 
 
+async def _authorize_browser_account(
+    db,
+    account_id: int | str,
+    *,
+    caller_uid: int | None,
+    caller_role: str | None,
+) -> None:
+    """Enforce object-level access before touching cookie/session material."""
+    if caller_uid is None or caller_role == "admin":
+        return
+    from stitch_backend.domains.accounts.service import AccountService
+
+    svc = AccountService(db)
+    account = await svc.get_account(str(account_id))
+    svc._check_ownership(account, caller_uid, str(account_id))
+
+
 # ── Commands ───────────────────────────────────────────────────────────────
 
 
-@register_command("save_browser_session")
+@register_command("save_browser_session", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_save_browser_session(params: dict) -> dict:
     """Save browser session data (profile path, cookies, session data) for an account."""
     account_id = normalize_account_id(params.get("accountId", params.get("account_id", 0)))
@@ -127,10 +144,17 @@ async def cmd_save_browser_session(params: dict) -> dict:
     cookies = params.get("cookies", "")
     session_data = params.get("sessionData", params.get("session_data", ""))
 
-    try:
-        await run_in_session(
-            lambda db: _save_session(db, account_id, profile_path, cookies, session_data)
+    async def _op(db):
+        await _authorize_browser_account(
+            db,
+            account_id,
+            caller_uid=params.get("_caller_user_id"),
+            caller_role=params.get("_caller_role"),
         )
+        await _save_session(db, account_id, profile_path, cookies, session_data)
+
+    try:
+        await run_in_session(_op)
     except json.JSONDecodeError as exc:
         return {"success": False, "error": f"Invalid JSON: {exc}"}
     except Exception as exc:
@@ -140,26 +164,44 @@ async def cmd_save_browser_session(params: dict) -> dict:
     return {"success": True}
 
 
-@register_command("load_browser_session", readonly=True)
+@register_command("load_browser_session", readonly=True, risk_categories=("secret_access",))
 async def cmd_load_browser_session(params: dict) -> dict | None:
     """Load saved browser session data for an account."""
     account_id = normalize_account_id(params.get("accountId", params.get("account_id", 0)))
     if not account_id:
         return None
 
-    result: dict[str, str] | None = await run_in_read_session(lambda db: _load_session(db, account_id))
+    async def _op(db):
+        await _authorize_browser_account(
+            db,
+            account_id,
+            caller_uid=params.get("_caller_user_id"),
+            caller_role=params.get("_caller_role"),
+        )
+        return await _load_session(db, account_id)
+
+    result: dict[str, str] | None = await run_in_read_session(_op)
     return result
 
 
-@register_command("clear_browser_session")
+@register_command("clear_browser_session", risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def cmd_clear_browser_session(params: dict) -> dict:
     """Clear saved browser session data for an account."""
     account_id = normalize_account_id(params.get("accountId", params.get("account_id", 0)))
     if not account_id:
         return {"success": False, "error": "No accountId specified"}
 
+    async def _op(db):
+        await _authorize_browser_account(
+            db,
+            account_id,
+            caller_uid=params.get("_caller_user_id"),
+            caller_role=params.get("_caller_role"),
+        )
+        await _clear_session(db, account_id)
+
     try:
-        await run_in_session(lambda db: _clear_session(db, account_id))
+        await run_in_session(_op)
     except Exception as exc:
         logger.exception("Failed to clear browser session")
         return {"success": False, "error": str(exc)}
@@ -260,7 +302,7 @@ async def cmd_get_browser_engines(params: dict) -> dict:
     return await asyncio.to_thread(_probe)
 
 
-@register_command("update_shard_engine")
+@register_command("update_shard_engine", risk_categories=("execution", "control_plane_mutation"), approval_class="digest")
 async def cmd_update_shard_engine(params: dict) -> dict:
     """Download / force-update the ShardX engine in a background thread.
 
@@ -298,7 +340,7 @@ async def cmd_update_shard_engine(params: dict) -> dict:
 
 # The shard worker ready-handshake can take up to 45s (plus engine spawn),
 # far beyond the dispatcher default of 25s — give this command its own budget.
-@register_command("open_account_browser", readonly=True, timeout=90)
+@register_command("open_account_browser", timeout=90, risk_categories=("execution",))
 async def cmd_open_account_browser(params: dict) -> dict:
     """Launch CloakBrowser/Chrome with the account's persistent profile.
 
@@ -350,7 +392,7 @@ async def cmd_open_account_browser(params: dict) -> dict:
     }
 
 
-@register_command("open_web_login_browser", readonly=True, timeout=90)
+@register_command("open_web_login_browser", timeout=90, risk_categories=("execution",))
 async def cmd_open_web_login_browser(params: dict) -> dict:
     """Open the provider login page for a web-session account with CDP.
 
@@ -366,7 +408,7 @@ async def cmd_open_web_login_browser(params: dict) -> dict:
     return await open_web_login(account_id)
 
 
-@register_command("capture_web_session_cookies")
+@register_command("capture_web_session_cookies", risk_categories=("secret_access",), approval_class="once")
 async def cmd_capture_web_session_cookies(params: dict) -> dict:
     """Capture provider cookies from the open harvest browser via CDP.
 

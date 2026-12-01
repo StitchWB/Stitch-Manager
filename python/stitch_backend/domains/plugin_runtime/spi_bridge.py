@@ -161,6 +161,14 @@ SPI_METHOD_MAP: dict[str, dict[str, dict[str, Any]]] = {
             "params": [],
             "returns": "list",
         },
+        # Caller-facing scoped view.  It intentionally uses the same plugin
+        # command as the raw compatibility method but forwards ownership;
+        # bootstrap must never consume the unscoped raw store projection.
+        "list_visible_keys": {
+            "cmd": "list_keys",
+            "params": [("owner_id", "None")],
+            "returns": "list",
+        },
     },
     "oauth": {
         "start_pkce_flow": {

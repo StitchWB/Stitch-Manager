@@ -62,6 +62,8 @@ _CONTROL_PLANE_COMMANDS = {
     "security_guard_set_mode", "security_guard_update_config", "security_guard_clear_events",
     "holone_config_update", "compression_config_update", "auth_policy_update", "auth_permission_update",
     "auth_user_create", "auth_user_update_role", "auth_user_delete",
+    "dist_issue_code", "dist_revoke_code", "dist_audience_set", "dist_audience_reset",
+    "partner_channel_create", "partner_channel_update", "partner_channel_delete",
     "api_keys_set", "profile_fingerprint_generate", "profile_fingerprint_delete",
     "profile_settings_save", "profile_settings_delete", "profile_alias_rename",
     "profile_bundle_export", "profile_bundle_import",
@@ -77,6 +79,7 @@ _DEFERRABLE_CATEGORIES = {
     "security_weakening",
     "secret_access",
     "execution",
+    "host_execution",
     "obfuscated_payload",
 }
 
@@ -87,15 +90,18 @@ _NETWORK_HINT_COMMANDS = {
 _SECRET_ACCESS_COMMANDS = {
     "bulk_export_accounts", "export_ai_proxy_accounts_payload", "gateway_export_payload",
     "get_found_key_secret", "get_windsurf_token", "export_app_logs",
-    "get_local_chat_token", "proxy_keys_create", "proxy_keys_revoke",
+    "get_local_chat_token", "proxy_keys_create", "proxy_keys_revoke", "api_keys_get",
     "api_keys_set", "profile_bundle_export",
 }
+# Generic listings are safe in their default redacted form, but their explicit
+# secret-bearing projection crosses the same trust boundary as an export.
+_SECRET_BEARING_LISTING_COMMANDS = {"list_accounts", "get_accounts"}
 
 _REMOTE_EXEC_RE = re.compile(
-    r"(?is)(?:curl|wget|iwr|invoke-webrequest)\b[^\n\r|;&]{0,300}[|;&][^\n\r]{0,160}"
-    r"(?:\bsh\b|\bbash\b|\bpwsh\b|\bpowershell\b|\bpython\b|\biex\b|invoke-expression)"
-    r"|powershell\b[^\n\r]{0,160}(?:-enc\b|-encodedcommand\b)"
-    r"|invoke-expression\b|\biex\b[^\n\r]{0,120}(?:curl|iwr|downloadstring)"
+    r"(?is)(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|certutil|bitsadmin)\b[^\n\r|;&]{0,300}[|;&][^\n\r]{0,160}"
+    r"(?:sh|\bbash|\bpwsh|\bpowershell|\bpython|\biex|invoke-expression)"
+    r"|powershell\b[^\n\r]{0,160}(?:-enc|-encodedcommand\b)"
+    r"|invoke-expression|iex[^\n\r]{0,120}(?:curl|wget|iwr|irm|downloadstring|invoke-restmethod)"
 )
 _CONTROL_PATH_RE = re.compile(
     r"(?i)(?:^|[\/])(?:agents\.md|\.opencode[\/]skills|\.devin[\/]skills|"
@@ -118,7 +124,7 @@ _COOKIE_PAIR_SECRET_RE = re.compile(
     r"(?i)(?:sid|ssid|hsid|apisid|sapisid|session|sessionid|auth|token)=([^;\s]{8,})"
 )
 _URL_RE = re.compile(r"(?i)https?://")
-_BASE64_TOKEN_RE = re.compile(r"^[A-Za-z0-9+/\r\n]{48,4096}={0,2}$")
+_BASE64_TOKEN_RE = re.compile(r"[A-Za-z0-9+/_-]{48,}={0,2}")
 _ENCODED_SUSPICIOUS_RE = re.compile(
     r"(?i)(curl|wget|powershell|cmd\.exe|/bin/(?:sh|bash)|agents\.md|\.opencode|"
     r"\.devin|private key|api[_-]?key|secret|token|credential|mcp[^\s]*\.json)"
@@ -185,33 +191,39 @@ def _collect_operational_strings(value: Any, out: list[str], depth: int = 0) -> 
 
 
 def _encoded_payload_hit(strings: list[str]) -> bool:
-    """Detect suspicious plaintext hidden in standalone base64 blobs.
+    """Detect suspicious plaintext hidden in base64/base64url blobs.
 
     Base64 itself is common and benign, so this is not a blanket encoding
-    detector.  It only fires when a standalone blob decodes to mostly printable
-    text containing execution, control-plane or credential markers.
+    detector. It only fires when a blob decodes to mostly printable text
+    containing execution, control-plane or credential markers. Tokens embedded
+    in surrounding text are considered, with bounded input size as a resource
+    control rather than a silent security boundary.
     """
     for raw in strings:
         compact = "".join(raw.split())
-        if len(compact) < 48 or len(compact) > 4096 or not _BASE64_TOKEN_RE.match(compact):
-            continue
-        try:
-            decoded = base64.b64decode(compact, validate=True)
-        except (binascii.Error, ValueError):
-            continue
-        if not decoded:
-            continue
-        printable = sum(1 for byte in decoded if byte in (9, 10, 13) or 32 <= byte < 127)
-        if printable / len(decoded) < 0.85:
-            continue
-        try:
-            text = decoded.decode("utf-8")
-        except UnicodeDecodeError:
-            continue
-        if _ENCODED_SUSPICIOUS_RE.search(text):
-            return True
+        tokens = [compact] if len(compact) <= 8192 else []
+        tokens.extend(match.group(0) for match in _BASE64_TOKEN_RE.finditer(raw[:20000]))
+        for token in dict.fromkeys(tokens):
+            if len(token) < 48 or len(token) > 8192:
+                continue
+            normalized = token.replace("-", "+").replace("_", "/")
+            normalized += "=" * (-len(normalized) % 4)
+            try:
+                decoded = base64.b64decode(normalized, validate=True)
+            except (binascii.Error, ValueError):
+                continue
+            if not decoded:
+                continue
+            printable = sum(1 for byte in decoded if byte in (9, 10, 13) or 32 <= byte < 127)
+            if printable / len(decoded) < 0.85:
+                continue
+            try:
+                text = decoded.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            if _ENCODED_SUSPICIOUS_RE.search(text):
+                return True
     return False
-
 
 def _redact_secret_strings(text: str) -> str:
     """Redact credential material embedded inside otherwise ordinary strings."""
@@ -292,12 +304,22 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         elif category == "network_egress":
             raise_to(Severity.MEDIUM, "network_egress", "command configures outbound network access")
 
-    if _REMOTE_EXEC_RE.search(text):
+    downloader_re = re.compile(r"(?i)\b(?:curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|certutil|bitsadmin)\b")
+    executor_re = re.compile(r"(?i)(?:\bsh\b|\bbash\b|\bpwsh\b|\bpowershell\b|\bpython\b|\biex\b|invoke-expression)")
+    download_execute_hit = any(
+        downloader_re.search(item) and executor_re.search(item)
+        for item in strings
+    )
+    if _REMOTE_EXEC_RE.search(text) or download_execute_hit:
         raise_to(Severity.CRITICAL, "remote_code_execution", "download-and-execute shell pattern")
     elif _encoded_payload_hit(strings):
         raise_to(Severity.HIGH, "obfuscated_payload", "base64-encoded payload contains execution/control-plane/credential markers")
     if name in _SECRET_ACCESS_COMMANDS:
         raise_to(Severity.HIGH, "secret_access", "command reads or exports credential-bearing data")
+    if name in _SECRET_BEARING_LISTING_COMMANDS and (
+        params.get("includeSecrets") or params.get("include_secrets")
+    ):
+        raise_to(Severity.HIGH, "secret_access", "listing explicitly requests credential-bearing fields")
     if _SECURITY_DISABLE_RE.search(text) and name in {"update_settings", "security_guard_set_mode"}:
         raise_to(Severity.HIGH, "security_weakening", "attempt to change security/auth enforcement")
     if _CONTROL_PATH_RE.search(text):
@@ -335,10 +357,21 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
                 f"parameters overlap hash-correlated upstream content ({provenance['overlap']} shingles)",
             )
 
-    if truncated[0] and severity in {Severity.HIGH, Severity.CRITICAL}:
-        if "input_scan_truncated" not in categories:
-            categories.append("input_scan_truncated")
-        reasons.append("input scan hit resource cap on a high-risk action")
+    if truncated[0]:
+        write_like = False
+        try:
+            from stitch_backend.core.command_registry import get_command_meta
+
+            meta = get_command_meta(name)
+            write_like = (not meta.readonly) or bool(meta.risk_categories)
+        except Exception:
+            write_like = severity in {Severity.HIGH, Severity.CRITICAL}
+        if severity in {Severity.HIGH, Severity.CRITICAL} or write_like:
+            if write_like and severity == Severity.LOW:
+                severity = Severity.HIGH
+            if "input_scan_truncated" not in categories:
+                categories.append("input_scan_truncated")
+            reasons.append("input scan hit resource cap on a high-risk action")
 
     decision = Decision.ALLOW
     if mode == GuardMode.ALARM and severity == Severity.CRITICAL:

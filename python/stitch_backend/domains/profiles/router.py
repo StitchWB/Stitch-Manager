@@ -71,9 +71,9 @@ async def list_fingerprints() -> list[str]:
 
 @profiles_router.post("/fingerprints/generate")
 async def generate_fingerprint(request: Request) -> dict[str, Any]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
-    await enforce_direct_guard("profile_fingerprint_generate", {}, await request_caller_role(request))
+    await enforce_direct_guard("profile_fingerprint_generate", {}, request=request)
     svc = _require_fingerprint_service()
     profile = svc.generate()
     dumped: dict[str, Any] = profile.model_dump(mode="json", by_alias=True)
@@ -92,9 +92,9 @@ async def load_fingerprint(email: str) -> dict[str, Any] | None:
 
 @profiles_router.delete("/fingerprints/{email:path}")
 async def delete_fingerprint(email: str, request: Request) -> dict[str, bool]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
-    await enforce_direct_guard("profile_fingerprint_delete", {"email": email}, await request_caller_role(request))
+    await enforce_direct_guard("profile_fingerprint_delete", {"email": email}, request=request)
     svc = _require_fingerprint_service()
     svc.delete(email)
     return {"success": True}
@@ -133,12 +133,12 @@ async def save_settings(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "profile_settings_save",
         {"alias": alias, "settings": body.settings.model_dump(mode="json", by_alias=True)},
-        await request_caller_role(request),
+        request=request,
     )
     svc = ProfileSettingsService(db)
     await svc.save_settings(alias, body.settings)
@@ -151,9 +151,9 @@ async def delete_settings(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
-    await enforce_direct_guard("profile_settings_delete", {"alias": alias}, await request_caller_role(request))
+    await enforce_direct_guard("profile_settings_delete", {"alias": alias}, request=request)
     svc = ProfileSettingsService(db)
     await svc.delete_settings(alias)
     return {"success": True}
@@ -168,12 +168,12 @@ async def rename_alias(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "profile_alias_rename",
         {"oldAlias": old_alias, "newAlias": new_alias},
-        await request_caller_role(request),
+        request=request,
     )
     svc = ProfileSettingsService(db)
     await svc.rename_alias(old_alias, new_alias)
@@ -191,12 +191,12 @@ async def export_bundle(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, bool]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "profile_bundle_export",
         {"alias": alias, "destinationPath": body.destination_path},
-        await request_caller_role(request),
+        request=request,
     )
     svc = ProfileSettingsService(db)
     await svc.export_bundle(alias, body.destination_path)
@@ -215,12 +215,12 @@ async def import_bundle(
     request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, str]:
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "profile_bundle_import",
         {"sourcePath": body.source_path, "targetAlias": body.target_alias, "overwrite": body.overwrite},
-        await request_caller_role(request),
+        request=request,
     )
     svc = ProfileSettingsService(db)
     alias = await svc.import_bundle(

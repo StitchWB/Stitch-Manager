@@ -27,7 +27,7 @@ def _make_get_cmd(provider: str):
         svc = ApiKeysService(db)
         return await svc.get_keys(provider)
 
-    handler = cast("Any", command(f"get_{provider}_api_keys")(handler))
+    handler = cast("Any", command(f"get_{provider}_api_keys", readonly=True, admin_only=True, risk_categories=("secret_access",))(handler))
     cast("Any", handler)._request_model = GetApiKeysRequest  # ponytail: for AST-immune dynamic generators
     return handler
 
@@ -44,7 +44,7 @@ def _make_set_cmd(provider: str):
         await svc.set_keys(provider, req.keys)
         return {"success": True}
 
-    handler = cast("Any", command(f"set_{provider}_api_keys")(handler))
+    handler = cast("Any", command(f"set_{provider}_api_keys", admin_only=True, risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")(handler))
     cast("Any", handler)._request_model = SetApiKeysRequest  # ponytail: for AST-immune dynamic generators
     return handler
 
@@ -60,14 +60,14 @@ for _p in _PROVIDERS:
 
 # ── Custom provider commands ─────────────────────────────────────────────────
 
-@command("get_custom_providers")
+@command("get_custom_providers", readonly=True)
 async def get_custom_providers_cmd(db: AsyncSession, params: dict) -> list:
     from stitch_backend.domains.api_keys.custom_providers import get_custom_providers
     providers = await get_custom_providers(db)
     return [p.to_dict() for p in providers]
 
 
-@command("add_custom_provider")
+@command("add_custom_provider", admin_only=True, risk_categories=("control_plane_mutation", "network_egress"), approval_class="once")
 async def add_custom_provider_cmd(db: AsyncSession, params: dict) -> dict:
     name = params.get("name", "")
     base_url = params.get("baseUrl", "")
@@ -79,7 +79,7 @@ async def add_custom_provider_cmd(db: AsyncSession, params: dict) -> dict:
     return {"success": True, "provider": provider.to_dict()}
 
 
-@command("remove_custom_provider")
+@command("remove_custom_provider", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def remove_custom_provider_cmd(db: AsyncSession, params: dict) -> dict:
     provider_id = params.get("id", "")
     if not provider_id:
@@ -89,7 +89,7 @@ async def remove_custom_provider_cmd(db: AsyncSession, params: dict) -> dict:
     return {"success": removed}
 
 
-@command("get_custom_provider_keys")
+@command("get_custom_provider_keys", readonly=True, admin_only=True, risk_categories=("secret_access",))
 async def get_custom_provider_keys_cmd(db: AsyncSession, params: dict) -> list:
     provider_id = params.get("providerId", "")
     if not provider_id:
@@ -100,7 +100,7 @@ async def get_custom_provider_keys_cmd(db: AsyncSession, params: dict) -> list:
     return await svc.get_keys_by_db_key(db_key)
 
 
-@command("set_custom_provider_keys")
+@command("set_custom_provider_keys", admin_only=True, risk_categories=("secret_access", "control_plane_mutation"), approval_class="once")
 async def set_custom_provider_keys_cmd(db: AsyncSession, params: dict) -> dict:
     provider_id = params.get("providerId", "")
     keys = params.get("keys", [])

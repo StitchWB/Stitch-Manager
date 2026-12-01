@@ -46,13 +46,12 @@ async def holone_config_update(body: HoloneConfigUpdate, request: Request = None
     if body.mode not in ("monitor", "block"):
         raise HTTPException(status_code=422, detail="mode must be 'monitor' or 'block'")
 
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
-    caller_role = await request_caller_role(request) if request is not None else None
     await enforce_direct_guard(
         "holone_config_update",
         {"enabled": body.enabled, "mode": body.mode},
-        caller_role,
+        request=request,
     )
     service = get_holone_service()
     service.config.enabled = body.enabled
