@@ -24,7 +24,7 @@ from stitch_backend.core.command_decorator import command
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.core.event_bus import event_bus
 from stitch_backend.database import run_in_read_session, run_in_session
-from stitch_backend.domains.accounts.listing import redact_account_response
+from stitch_backend.domains.accounts.listing import _redact_secrets, redact_account_response
 from stitch_backend.domains.accounts.schemas import (
     AddAccountRequest,
     ArchiveAccountRequest,
@@ -106,7 +106,7 @@ async def cmd_list_accounts(db: AsyncSession, params: dict) -> list:
     owner_id = params.get("_caller_user_id")
 
     svc = AccountService(db)
-    return await svc.list_accounts(
+    rows = await svc.list_accounts(
         provider=req.provider,
         provider_type=req.provider_type,
         provider_subtype=req.provider_subtype,
@@ -117,6 +117,17 @@ async def cmd_list_accounts(db: AsyncSession, params: dict) -> list:
         offset=req.offset,
         include_secrets=_include_secrets_for_caller(params, req.include_secrets),
     )
+    # Visibility of a shared/group account is authorization to use it in
+    # server-side flows, not authorization to export its durable credential.
+    # In multi-user mode only the owner (or an admin using an explicitly
+    # audited export surface) may receive raw secret fields.
+    from stitch_backend.config import get_settings
+
+    if get_settings().auth_enabled and params.get("_caller_role") != "admin":
+        for row in rows:
+            if getattr(row, "mine", None) is not True:
+                _redact_secrets(row)
+    return rows
 
 
 @register_command("get_accounts", readonly=True)

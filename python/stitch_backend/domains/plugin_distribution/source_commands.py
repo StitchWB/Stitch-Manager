@@ -43,6 +43,7 @@ async def cmd_install_plugin_from_source(params: dict) -> dict:
     release = params.get("release")
     expected_sha256 = params.get("expected_sha256")
     trust = bool(params.get("trust", False))
+    force = bool(params.get("force", False))
 
     # Determine source type: release param → release mode; else git.
     if release is not None or (ref is None and expected_sha256 is not None):
@@ -60,7 +61,7 @@ async def cmd_install_plugin_from_source(params: dict) -> dict:
             expected_sha256=str(expected_sha256) if expected_sha256 is not None else None,
         )
 
-    result = await install_from_source(spec, trust=trust)
+    result = await install_from_source(spec, trust=trust, force=force)
     if not result.get("success"):
         logger.warning("install_plugin_from_source failed: %s", result.get("error"))
     else:

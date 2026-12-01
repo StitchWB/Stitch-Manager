@@ -74,7 +74,7 @@ async def cmd_install_community_plugin(params: dict) -> dict:
     )
 
 
-@register_command("uninstall_community_plugin", risk_categories=("control_plane_mutation",), approval_class="once")
+@register_command("uninstall_community_plugin", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_uninstall_community_plugin(params: dict) -> dict:
     """Uninstall a previously installed community plugin."""
     plugin_id = str(params.get("id", ""))

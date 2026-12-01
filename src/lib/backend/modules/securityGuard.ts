@@ -30,6 +30,7 @@ export interface SecurityGuardApproval {
   categories: string[];
   reason: string;
   paramsSummary: string;
+  paramsReview?: Record<string, unknown> | null;
   createdAt: string;
   lastSeenAt?: string;
   attempts?: number;

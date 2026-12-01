@@ -20,7 +20,7 @@ from typing import Any, cast
 
 from stitch_backend.config import _app_data_dir
 
-from .policy import Assessment, compact_params
+from .policy import Assessment, compact_params, review_params
 
 _MAX_PENDING = 200
 _MAX_APPROVED = 500
@@ -297,6 +297,7 @@ def queue_pending(
             "categories": list(assessment.categories),
             "reason": assessment.reason,
             "paramsSummary": compact_params(params),
+            "paramsReview": review_params(params),
             "createdAt": now,
             "lastSeenAt": now,
             "attempts": 1,

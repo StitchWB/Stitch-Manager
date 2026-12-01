@@ -126,6 +126,7 @@ async def install_community(
     version: str,
     *,
     client: httpx.AsyncClient | None = None,
+    force: bool = False,
 ) -> dict[str, Any]:
     """Download + verify + atomically install a community plugin.
 
@@ -186,11 +187,28 @@ async def install_community(
             staging = target.parent / f".{version}.tmp.{os.getpid()}"
             if staging.exists():
                 shutil.rmtree(staging, ignore_errors=True)
-            shutil.copytree(src_pkg, staging)
+
+            # Legacy catalog zips are mutable upstream artifacts.  Even though
+            # catalog+bytes can be replaced consistently by a compromised
+            # upstream, the local TOFU pin makes that byte replacement visible
+            # instead of silently overwriting the first trusted install.
+            from .pins import PinMismatchError, pin_reservation
+
             try:
-                _atomic_replace_dir(staging, target)
-            except OSError as exc:
-                return {"success": False, "error": f"install rename failed: {exc}"}
+                with pin_reservation(
+                    plugin_id,
+                    new_sha=actual_sha,
+                    url=f"{_REPO_ZIP_URL}#{rel_path}",
+                    force=force,
+                ) as commit_pin:
+                    shutil.copytree(src_pkg, staging)
+                    try:
+                        _atomic_replace_dir(staging, target)
+                    except OSError as exc:
+                        return {"success": False, "error": f"install rename failed: {exc}"}
+                    commit_pin()
+            except PinMismatchError as exc:
+                return {"success": False, "error": str(exc), "reason": "pin_mismatch"}
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
     finally:
@@ -364,7 +382,7 @@ async def install_community_plugin(
 
     if parsed["kind"] == "none":
         # Legacy zip flow — unchanged.
-        return await install_community(plugin_id, version)
+        return await install_community(plugin_id, version, force=force)
 
     if parsed["kind"] == "malformed":
         return {
@@ -600,13 +618,28 @@ def _atomic_replace_dir(src: Path, dst: Path) -> None:
 
 def uninstall_community(plugin_id: str, version: str | None = None) -> dict[str, Any]:
     """Remove a community plugin (one version, or all versions when None)."""
-    root = _community_root() / plugin_id
+    from autoreg.plugin.manifest import _PLUGIN_ID_RE
+
+    if not _PLUGIN_ID_RE.fullmatch(plugin_id):
+        return {"success": False, "error": "invalid plugin id"}
+    if version is not None and (not version or ".." in version or "/" in version or "\\" in version):
+        return {"success": False, "error": "invalid plugin version"}
+    base = _community_root().resolve()
+    root = (base / plugin_id).resolve()
+    try:
+        root.relative_to(base)
+    except ValueError:
+        return {"success": False, "error": "invalid plugin id"}
     if not root.is_dir():
         return {"success": False, "error": "not installed"}
     if version is None:
         shutil.rmtree(root, ignore_errors=True)
         return {"success": True}
-    target = root / version
+    target = (root / version).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return {"success": False, "error": "invalid plugin version"}
     if not target.is_dir():
         return {"success": False, "error": f"version {version} not installed"}
     shutil.rmtree(target, ignore_errors=True)

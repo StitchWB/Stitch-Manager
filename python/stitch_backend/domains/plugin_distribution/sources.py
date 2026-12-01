@@ -374,6 +374,7 @@ async def install_from_source(
     spec: PluginSourceSpec,
     *,
     trust: bool = False,
+    force: bool = False,
     pin_gate: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     """Fetch + install a plugin from spec, respecting trust tiers.
@@ -417,7 +418,28 @@ async def install_from_source(
                         "error": gate_error,
                         "reason": "pin_mismatch",
                     }
-            _install_to_local(pkg_dir, manifest)
+                _install_to_local(pkg_dir, manifest)
+            else:
+                # Direct git installs use the same TOFU store as catalog
+                # source-index installs.  Without this default, the admin
+                # source command silently accepted every force-pushed ref.
+                from .pins import PinMismatchError, pin_reservation
+
+                try:
+                    with pin_reservation(
+                        manifest.id,
+                        new_sha=pinned,
+                        url=spec.url or "",
+                        force=force,
+                    ) as commit_pin:
+                        _install_to_local(pkg_dir, manifest)
+                        commit_pin()
+                except PinMismatchError as exc:
+                    return {
+                        "success": False,
+                        "error": str(exc),
+                        "reason": "pin_mismatch",
+                    }
             return {
                 "success": True,
                 "plugin_id": manifest.id,

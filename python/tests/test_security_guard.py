@@ -636,6 +636,7 @@ async def test_update_settings_security_keys_require_operator_step_up(monkeypatc
     await settings_commands.cmd_update_settings({
         "settings": {"security.guard.mode": "off"},
         "operatorPassword": "secret",
+        "_caller_role": "admin",
     })
     assert len(calls) == 1
     assert calls[0]["operatorPassword"] == "secret"
@@ -653,7 +654,7 @@ async def test_update_settings_ordinary_keys_do_not_require_operator_step_up(mon
 
     monkeypatch.setattr(commands, "_verify_security_control_step_up", fake_verify)
     monkeypatch.setattr(settings_commands, "run_in_session", fake_write)
-    result = await settings_commands.cmd_update_settings({"settings": {"uiScale": 1.1}})
+    result = await settings_commands.cmd_update_settings({"settings": {"uiScale": 1.1}, "_caller_role": "admin"})
     assert result["uiScale"] == 1.1
 
 
@@ -973,3 +974,56 @@ def test_provenance_matches_after_memory_loss_via_shared_sqlite_store() -> None:
         assert untrusted_content_ledger.match(text) is not None
     finally:
         reset_untrusted_content_ledger()
+
+
+def test_pending_approval_keeps_untruncated_review_projection(tmp_path):
+    from stitch_backend.domains.security_guard.approvals import queue_pending
+    from stitch_backend.domains.security_guard.policy import Assessment, Decision, Severity
+
+    long_script = "print('benign')\n" + "# filler\n" * 300 + "print('payload-marker')"
+    record = queue_pending(
+        "run_python_script",
+        {"scriptPath": str(tmp_path / "job.py"), "script": long_script, "password": "secret-value"},
+        "admin",
+        Assessment(Severity.HIGH, ("execution",), "test", Decision.DEFER),
+    )
+    assert "payload-marker" in record["paramsReview"]
+    assert "secret-value" not in record["paramsReview"]
+    assert "payload-marker" not in record["paramsSummary"]
+
+
+def test_operator_password_bootstrap_is_high_severity_security_event():
+    from stitch_backend.domains.security_guard.policy import assess_command
+
+    result = assess_command(
+        "security_guard_set_operator_password",
+        {"newOperatorPassword": "x" * 12, "operatorInitiated": True},
+        GuardMode.ALARM,
+    )
+    assert result.severity == Severity.HIGH
+    assert "operator_bootstrap" in result.categories
+    assert result.decision == Decision.ALLOW
+
+
+def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+
+    from stitch_backend.domains.security_guard.policy import assess_command
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'guard-plugin.db'}")
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "mutate_state", "readonly": False},
+        {"name": "read_state", "readonly": True},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    mutating = assess_command(
+        "plugin.echo.mutate_state", {}, GuardMode.ALARM,
+    )
+    assert mutating.decision == Decision.DEFER
+    assert "control_plane_mutation" in mutating.categories
+
+    readonly = assess_command(
+        "plugin.echo.read_state", {}, GuardMode.ALARM,
+    )
+    assert readonly.decision != Decision.DEFER

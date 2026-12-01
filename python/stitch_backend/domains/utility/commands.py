@@ -656,14 +656,26 @@ def _can_read_proxy_secrets(params: dict) -> bool:
     return params.get("_caller_role") == "admin"
 
 
-def _mask_proxy_secrets(value):
+def _mask_proxy_secrets(value, key_name: str = ""):
     if isinstance(value, dict):
         return {
-            key: ("[redacted]" if str(key).lower() in _PROXY_SECRET_KEYS and val else _mask_proxy_secrets(val))
+            key: _mask_proxy_secrets(val, str(key))
             for key, val in value.items()
         }
     if isinstance(value, list):
-        return [_mask_proxy_secrets(item) for item in value]
+        return [_mask_proxy_secrets(item, key_name) for item in value]
+    if isinstance(value, str):
+        lowered = key_name.lower()
+        if lowered in _PROXY_SECRET_KEYS and value:
+            return "[redacted]"
+        if lowered == "raw" and value:
+            # Legacy raw lines can carry credentials either as URL userinfo or
+            # as host:port:user:pass.  They are write-compatibility state, not
+            # a read model for non-admin callers.
+            return "[redacted]"
+        from stitch_backend.domains.security_guard.redaction import scrub_secret_text
+
+        return scrub_secret_text(value)
     return value
 
 
