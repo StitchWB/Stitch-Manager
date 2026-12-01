@@ -1,16 +1,21 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { Toggle } from '@/components/ui';
+import { Button, Select, Toggle } from '@/components/ui';
 import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
+  approveSecurityGuardAction,
   getSecurityGuardStatus,
   listSecurityGuardEvents,
+  listSecurityGuardPending,
+  rejectSecurityGuardAction,
   updateSecurityGuardConfig,
+  type SecurityGuardApproval,
   type SecurityGuardConfig,
   type SecurityGuardEvent,
   type SecurityGuardMode,
 } from '@/lib/backend/modules/securityGuard';
+import { t } from '@/lib/i18n';
 
 export function SecurityGuardSection() {
   const [mode, setMode] = useState<SecurityGuardMode>('monitor');
@@ -18,8 +23,22 @@ export function SecurityGuardSection() {
   const [notifyLog, setNotifyLog] = useState(true);
   const [minSeverity, setMinSeverity] = useState<SecurityGuardConfig['minSeverity']>('medium');
   const [events, setEvents] = useState<SecurityGuardEvent[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<SecurityGuardApproval[]>([]);
   const [busy, setBusy] = useState(false);
   const isAdmin = useEffectiveAdmin();
+
+  async function refreshGuardData() {
+    try {
+      const [nextEvents, nextPending] = await Promise.all([
+        listSecurityGuardEvents(12),
+        listSecurityGuardPending(20),
+      ]);
+      setEvents(nextEvents);
+      setPendingApprovals(nextPending);
+    } catch (error) {
+      console.error('Failed to load security guard events:', error);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -32,20 +51,14 @@ export function SecurityGuardSection() {
     }).catch(error => {
       console.error('Failed to load security guard config:', error);
     });
-    return () => { cancelled = true; };
+    const refreshTimer = window.setTimeout(() => {
+      void refreshGuardData();
+    }, 0);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(refreshTimer);
+    };
   }, []);
-
-  useEffect(() => {
-    void refreshEvents();
-  }, []);
-
-  const refreshEvents = async () => {
-    try {
-      setEvents(await listSecurityGuardEvents(12));
-    } catch (error) {
-      console.error('Failed to load security guard events:', error);
-    }
-  };
 
   const save = async (patch: Parameters<typeof updateSecurityGuardConfig>[0]) => {
     if (!isAdmin) return;
@@ -57,13 +70,45 @@ export function SecurityGuardSection() {
       setNotifyLog(cfg.notifyLog);
       setMinSeverity(cfg.minSeverity);
     } catch (error) {
-      toast.error('Failed to save security guard settings', { description: String(error) });
+      toast.error(t('settings.securityGuard.saveFailed'), { description: String(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resolveApproval = async (approval: SecurityGuardApproval, action: 'approve' | 'reject') => {
+    setBusy(true);
+    try {
+      if (action === 'approve') {
+        await approveSecurityGuardAction(approval.id);
+        toast.success(t('settings.securityGuard.actionApproved'), {
+          description: t('settings.securityGuard.actionApprovedDescription', { command: approval.command }),
+        });
+      } else {
+        await rejectSecurityGuardAction(approval.id);
+        toast.success(t('settings.securityGuard.actionRejected'));
+      }
+      await refreshGuardData();
+    } catch (error) {
+      toast.error(t('settings.securityGuard.approvalResolveFailed'), { description: String(error) });
     } finally {
       setBusy(false);
     }
   };
 
   if (!isAdmin) return null;
+
+  const modeOptions = [
+    { value: 'off', label: t('settings.securityGuard.modeOff') },
+    { value: 'monitor', label: t('settings.securityGuard.modeMonitor') },
+    { value: 'alarm', label: t('settings.securityGuard.modeAlarm') },
+  ];
+  const severityOptions = [
+    { value: 'low', label: t('settings.securityGuard.severityLow') },
+    { value: 'medium', label: t('settings.securityGuard.severityMedium') },
+    { value: 'high', label: t('settings.securityGuard.severityHigh') },
+    { value: 'critical', label: t('settings.securityGuard.severityCritical') },
+  ];
 
   return (
     <div className="rounded-lg border border-white/10 bg-white/[0.02] p-4 space-y-4">
@@ -72,32 +117,26 @@ export function SecurityGuardSection() {
           <ShieldCheck className="w-4 h-4 text-emerald-300" />
         </div>
         <div>
-          <h4 className="text-sm font-medium text-slate-200">Security guard</h4>
+          <h4 className="text-sm font-medium text-slate-200">{t('settings.securityGuard.title')}</h4>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Monitor risky agent/plugin actions without interrupting normal work. Alarm blocks only critical trust-boundary violations.
+            {t('settings.securityGuard.description')}
           </p>
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-3 md:items-center">
-        <label className="text-xs text-slate-400">
-          Mode
-          <select
-            className="mt-1 w-full rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm text-slate-200"
-            value={mode}
-            disabled={busy}
-            onChange={event => {
-              const next = event.target.value as SecurityGuardMode;
-              setMode(next);
-              void save({ mode: next });
-            }}
-          >
-            <option value="off">Off</option>
-            <option value="monitor">Monitoring</option>
-            <option value="alarm">Alarm</option>
-          </select>
-        </label>
+        <Select
+          label={t('settings.securityGuard.mode')}
+          value={mode}
+          options={modeOptions}
+          disabled={busy}
+          onValueChange={value => {
+            const next = value as SecurityGuardMode;
+            setMode(next);
+            void save({ mode: next });
+          }}
+        />
         <Toggle
-          label="UI notifications"
+          label={t('settings.securityGuard.notifyUi')}
           checked={notifyUi}
           disabled={busy}
           onChange={value => {
@@ -106,7 +145,7 @@ export function SecurityGuardSection() {
           }}
         />
         <Toggle
-          label="Log notifications"
+          label={t('settings.securityGuard.notifyLog')}
           checked={notifyLog}
           disabled={busy}
           onChange={value => {
@@ -115,40 +154,76 @@ export function SecurityGuardSection() {
           }}
         />
       </div>
-      <label className="block text-xs text-slate-400 max-w-56">
-        Recorded severity
-        <select
-          className="mt-1 w-full rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-sm text-slate-200"
-          value={minSeverity}
-          disabled={busy}
-          onChange={event => {
-            const next = event.target.value as SecurityGuardConfig['minSeverity'];
-            setMinSeverity(next);
-            void save({ minSeverity: next });
-          }}
-        >
-          <option value="low">Low and above</option>
-          <option value="medium">Medium and above</option>
-          <option value="high">High and above</option>
-          <option value="critical">Critical only</option>
-        </select>
-      </label>
+      <Select
+        label={t('settings.securityGuard.recordedSeverity')}
+        containerClassName="max-w-56"
+        value={minSeverity}
+        options={severityOptions}
+        disabled={busy}
+        onValueChange={value => {
+          const next = value as SecurityGuardConfig['minSeverity'];
+          setMinSeverity(next);
+          void save({ minSeverity: next });
+        }}
+      />
+      <div className="space-y-2">
+        <span className="text-xs font-medium text-slate-400">{t('settings.securityGuard.pendingApprovals')}</span>
+        {pendingApprovals.length === 0 ? (
+          <div className="rounded-md border border-white/5 bg-black/10 px-3 py-2 text-xs text-slate-500">
+            {t('settings.securityGuard.noPendingApprovals')}
+          </div>
+        ) : (
+          <div className="max-h-64 overflow-y-auto rounded-md border border-amber-500/15 bg-amber-500/[0.03] divide-y divide-white/5">
+            {pendingApprovals.map(approval => (
+              <div key={approval.id} className="px-3 py-2 text-xs space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`font-medium ${approval.severity === 'critical' ? 'text-red-300' : 'text-amber-300'}`}>
+                    {approval.severity}
+                  </span>
+                  <span className="text-slate-200">{approval.command}</span>
+                  <span className="ml-auto text-slate-600">{new Date(approval.createdAt).toLocaleString()}</span>
+                </div>
+                <div className="text-slate-400 leading-relaxed">{approval.reason}</div>
+                <div className="rounded bg-black/20 px-2 py-1 font-mono text-[10px] text-slate-500 break-all">
+                  {approval.paramsSummary}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {approval.categories.map(category => (
+                    <span key={category} className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-400">
+                      {category}
+                    </span>
+                  ))}
+                  <span className="text-[10px] text-slate-600">{t('settings.securityGuard.exactApprovalHint')}</span>
+                  <div className="ml-auto flex gap-2">
+                    <Button size="xs" variant="secondary" disabled={busy} onClick={() => void resolveApproval(approval, 'reject')}>
+                      {t('settings.securityGuard.reject')}
+                    </Button>
+                    <Button size="xs" variant="primary" disabled={busy} onClick={() => void resolveApproval(approval, 'approve')}>
+                      {t('settings.securityGuard.approve')}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       <div className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-medium text-slate-400">Recent events</span>
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 rounded-md border border-white/10 px-2 py-1 text-xs text-slate-300 hover:bg-white/5 disabled:opacity-50"
-            onClick={() => void refreshEvents()}
+          <span className="text-xs font-medium text-slate-400">{t('settings.securityGuard.recentEvents')}</span>
+          <Button
+            size="xs"
+            variant="secondary"
+            leftIcon={<RefreshCw className="w-3 h-3" />}
+            onClick={() => void refreshGuardData()}
             disabled={busy}
           >
-            <RefreshCw className="w-3 h-3" />
-            Refresh
-          </button>
+            {t('settings.securityGuard.refresh')}
+          </Button>
         </div>
         {events.length === 0 ? (
           <div className="rounded-md border border-white/5 bg-black/10 px-3 py-2 text-xs text-slate-500">
-            No guard events recorded.
+            {t('settings.securityGuard.noEvents')}
           </div>
         ) : (
           <div className="max-h-52 overflow-y-auto rounded-md border border-white/5 bg-black/10 divide-y divide-white/5">

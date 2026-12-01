@@ -78,6 +78,34 @@ export interface SettingsTranslations {
       location: string;
       title: string;
     }
+    securityGuard: {
+      title: string;
+      description: string;
+      mode: string;
+      modeOff: string;
+      modeMonitor: string;
+      modeAlarm: string;
+      notifyUi: string;
+      notifyLog: string;
+      recordedSeverity: string;
+      severityLow: string;
+      severityMedium: string;
+      severityHigh: string;
+      severityCritical: string;
+      pendingApprovals: string;
+      noPendingApprovals: string;
+      exactApprovalHint: string;
+      reject: string;
+      approve: string;
+      recentEvents: string;
+      refresh: string;
+      noEvents: string;
+      saveFailed: string;
+      approvalResolveFailed: string;
+      actionApproved: string;
+      actionApprovedDescription: string;
+      actionRejected: string;
+    }
     domain: string;
     emailCounter: {
       counterValue: string;

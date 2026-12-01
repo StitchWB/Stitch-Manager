@@ -29,6 +29,7 @@ class Severity(StrEnum):
 
 class Decision(StrEnum):
     ALLOW = "allow"
+    DEFER = "defer"
     BLOCK = "block"
 
 
@@ -38,6 +39,7 @@ class Assessment:
     categories: tuple[str, ...]
     reason: str
     decision: Decision
+    approval_id: str | None = None
 
 
 _HOST_TOUCHING_PREFIXES = (
@@ -51,7 +53,17 @@ _CONTROL_PLANE_COMMANDS = {
     "mcp_write_scenario_file_json", "mcp_upsert_composed_flow",
     "mcp_start_composed_flow_run", "restart_service_plugin",
     "reload_service_plugin", "set_service_plugin_enabled",
+    "security_guard_set_mode", "security_guard_update_config", "security_guard_clear_events",
 }
+
+_CONTROL_PLANE_MUTATION_COMMANDS = _CONTROL_PLANE_COMMANDS - {"update_settings"}
+_DEFERRABLE_CATEGORIES = {
+    "control_plane_write",
+    "control_plane_mutation",
+    "security_weakening",
+    "secret_access",
+}
+
 _NETWORK_HINT_COMMANDS = {
     "create_provider_endpoint", "update_provider_endpoint", "create_custom_provider",
     "test_proxy", "preview_plugin_release", "download_plugin_release",
@@ -140,7 +152,9 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         raise_to(Severity.HIGH, "security_weakening", "attempt to change security/auth enforcement")
     if _CONTROL_PATH_RE.search(text):
         raise_to(Severity.HIGH, "control_plane_write", "agent/control-plane path appears in command parameters")
-    if name in _CONTROL_PLANE_COMMANDS or name.startswith("plugin."):
+    if name in _CONTROL_PLANE_MUTATION_COMMANDS:
+        raise_to(Severity.HIGH, "control_plane_mutation", "command installs or mutates executable control-plane state")
+    elif name in _CONTROL_PLANE_COMMANDS or name.startswith("plugin."):
         raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
     elif name.startswith(_HOST_TOUCHING_PREFIXES):
         raise_to(Severity.HIGH, "host_execution", "command starts or controls host processes/browser state")
@@ -174,6 +188,12 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
     decision = Decision.ALLOW
     if mode == GuardMode.ALARM and severity == Severity.CRITICAL:
         decision = Decision.BLOCK
+    elif (
+        mode == GuardMode.ALARM
+        and severity == Severity.HIGH
+        and any(category in _DEFERRABLE_CATEGORIES for category in categories)
+    ):
+        decision = Decision.DEFER
     return Assessment(
         severity=severity,
         categories=tuple(categories),

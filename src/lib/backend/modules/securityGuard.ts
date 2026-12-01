@@ -18,6 +18,20 @@ export interface SecurityGuardEvent {
   reason: string;
   decision: string;
   mode: string;
+  approvalId?: string | null;
+}
+
+export interface SecurityGuardApproval {
+  id: string;
+  fingerprint: string;
+  command: string;
+  callerRole?: string | null;
+  severity: string;
+  categories: string[];
+  reason: string;
+  paramsSummary: string;
+  createdAt: string;
+  status: 'pending' | 'approved' | 'rejected';
 }
 
 export async function getSecurityGuardStatus(): Promise<SecurityGuardConfig & { events: number }> {
@@ -30,4 +44,16 @@ export async function updateSecurityGuardConfig(params: Partial<SecurityGuardCon
 
 export async function listSecurityGuardEvents(limit = 100): Promise<SecurityGuardEvent[]> {
   return safeInvoke('security_guard_events', { limit }, { noCache: true });
+}
+
+export async function listSecurityGuardPending(limit = 100): Promise<SecurityGuardApproval[]> {
+  return safeInvoke('security_guard_pending', { limit }, { noCache: true });
+}
+
+export async function approveSecurityGuardAction(approvalId: string): Promise<{ success: boolean; retryCommand?: boolean }> {
+  return safeInvoke('security_guard_approve', { approvalId }, { noCache: true });
+}
+
+export async function rejectSecurityGuardAction(approvalId: string): Promise<{ success: boolean }> {
+  return safeInvoke('security_guard_reject', { approvalId }, { noCache: true });
 }

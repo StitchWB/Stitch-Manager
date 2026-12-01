@@ -131,6 +131,16 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Security guard blocked '{name}': {guard_assessment.reason}",
         )
+    if guard_assessment.decision == Decision.DEFER:
+        raise HTTPException(
+            status_code=423,
+            detail={
+                "error": "security_guard_deferred",
+                "message": f"Security guard deferred '{name}': {guard_assessment.reason}",
+                "approvalId": guard_assessment.approval_id,
+                "retryAfterApproval": True,
+            },
+        )
 
     # ── Plugin command routing ──────────────────────────────────────────────
     # Namespaced commands ``plugin.{id}.{cmd}`` are routed to the plugin

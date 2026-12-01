@@ -6,6 +6,7 @@ import json
 import logging
 import time
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 
@@ -17,6 +18,14 @@ from stitch_backend.core.event_bus import event_bus
 from stitch_backend.database import run_in_read_session, run_in_session
 from stitch_backend.domains.settings.service import SettingsService
 
+from .approvals import (
+    action_fingerprint,
+    approve_pending,
+    is_approved,
+    list_pending,
+    queue_pending,
+    reject_pending,
+)
 from .policy import (
     Assessment,
     Decision,
@@ -146,6 +155,7 @@ async def record_event(
         "decision": assessment.decision.value,
         "mode": mode.value,
         "callerRole": caller_role,
+        "approvalId": assessment.approval_id,
         "paramsSummary": compact_params(params),
     }
     try:
@@ -175,6 +185,17 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
         if mode == GuardMode.OFF:
             return Assessment(Severity.LOW, (), "guard off", Decision.ALLOW)
         assessment = assess_command(name, params, mode)
+        if assessment.decision == Decision.DEFER:
+            fingerprint = action_fingerprint(name, params, caller_role)
+            if is_approved(fingerprint):
+                assessment = replace(
+                    assessment,
+                    decision=Decision.ALLOW,
+                    reason=f"{assessment.reason}; exact action approved by operator",
+                )
+            else:
+                pending = queue_pending(name, params, caller_role, assessment)
+                assessment = replace(assessment, approval_id=str(pending["id"]))
         if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
             await record_event(name, params, caller_role, assessment, mode)
         return assessment
@@ -191,3 +212,15 @@ def clear_events() -> None:
     path = _events_path()
     if path.exists():
         path.unlink()
+
+
+def list_approvals(limit: int = 100) -> list[dict[str, Any]]:
+    return list_pending(limit)
+
+
+def approve_action(approval_id: str) -> dict[str, Any] | None:
+    return approve_pending(approval_id)
+
+
+def reject_action(approval_id: str) -> dict[str, Any] | None:
+    return reject_pending(approval_id)
