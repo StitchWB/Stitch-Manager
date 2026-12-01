@@ -24,6 +24,7 @@ export const ProviderId = {
   BEATAPI: 'beatapi',
   CODEBUFF: 'codebuff',
   DAHL: 'dahl',
+  DEEPAI: 'deepai',
   GROK: 'grok',
   INTERN: 'intern',
   JEV: 'jev',
@@ -246,6 +247,14 @@ export const PROVIDER_META: Record<ProviderId, ProviderMeta> = {
   [ProviderId.DAHL]: {
     id: ProviderId.DAHL,
     displayName: 'Dahl Inference',
+    category: 'ai',
+    hasAutoreg: true,
+    isAiProxy: true,
+    minEngineApi: 1,
+  },
+  [ProviderId.DEEPAI]: {
+    id: ProviderId.DEEPAI,
+    displayName: 'DeepAI',
     category: 'ai',
     hasAutoreg: true,
     isAiProxy: true,
