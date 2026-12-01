@@ -64,21 +64,28 @@ def _canonical_params(params: dict[str, Any]) -> str:
         return repr(sorted(stripped.items()))
 
 
-def _python_dependency_files(script_path: Path, *, max_depth: int = 6, max_files: int = 200) -> list[Path]:
-    """Best-effort static local-import closure for executable Python scripts.
+def _python_dependency_closure(
+    script_path: Path, *, max_depth: int = 6, max_files: int = 200
+) -> tuple[list[Path], bool, str | None]:
+    """Static local-import closure plus completeness metadata.
 
     Approval digests must cover more than the entry file: mutating a helper
     module after approval is the same byte substitution attack as replacing
     the script itself.  This resolver intentionally follows only imports that
     resolve to repository/local files; stdlib/site-packages resolution is left
     to interpreter pinning and environment isolation.
+
+    The depth/file caps are safety bounds, not permission to trust a partial
+    closure.  ``complete`` is False whenever either cap prevents us from
+    proving the whole local import graph; callers that bind executable bytes
+    must treat that state as unbound/fail-closed.
     """
     try:
         entry = script_path.resolve()
     except OSError:
-        return []
+        return [], True, None
     if entry.suffix.lower() != ".py" or not entry.is_file():
-        return []
+        return [], True, None
     try:
         from stitch_backend.config import REPO_ROOT
 
@@ -140,17 +147,39 @@ def _python_dependency_files(script_path: Path, *, max_depth: int = 6, max_files
     seen = {entry}
     ordered: list[Path] = []
     queue: list[tuple[Path, int]] = [(entry, 0)]
-    while queue and len(ordered) < max_files:
+    incomplete_reason: str | None = None
+    while queue:
         current, depth = queue.pop(0)
+        imports = imports_for(current)
         if depth >= max_depth:
+            if imports:
+                incomplete_reason = f"dependency depth cap {max_depth} reached"
+                break
             continue
-        for dependency in imports_for(current):
+        for dependency in imports:
             if dependency in seen:
                 continue
+            if len(ordered) >= max_files:
+                incomplete_reason = f"dependency file cap {max_files} reached"
+                break
             seen.add(dependency)
             ordered.append(dependency)
             queue.append((dependency, depth + 1))
-    return ordered
+        if incomplete_reason is not None:
+            break
+    return ordered, incomplete_reason is None, incomplete_reason
+
+
+def _python_dependency_files(script_path: Path, *, max_depth: int = 6, max_files: int = 200) -> list[Path]:
+    """Backward-compatible file list for the static local-import closure.
+
+    New security-sensitive callers must use ``_python_dependency_closure`` so
+    truncation cannot be mistaken for a complete dependency graph.
+    """
+    files, _complete, _reason = _python_dependency_closure(
+        script_path, max_depth=max_depth, max_files=max_files
+    )
+    return files
 
 
 def _artifact_digest(value: Any) -> str:
@@ -173,7 +202,10 @@ def _artifact_digest(value: Any) -> str:
         digest = hashlib.sha256()
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
         if path.is_file() and path.suffix.lower() == ".py":
-            files.extend(_python_dependency_files(path))
+            dependency_files, closure_complete, closure_reason = _python_dependency_closure(path)
+            if not closure_complete:
+                return f"unbound:incomplete-python-dependency-closure:{closure_reason or 'truncated'}"
+            files.extend(dependency_files)
         for file_path in files:
             try:
                 try:

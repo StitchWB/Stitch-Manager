@@ -236,6 +236,7 @@ def _make_service_host(
     *,
     source: str,
     host_driver: bool,
+    require_signature: bool | None = None,
 ) -> ServicePluginHost:
     storage_decl = manifest.contributions.get("storage", {})
     memory_limit_mb = (
@@ -253,6 +254,8 @@ def _make_service_host(
         "memory_limit_mb": memory_limit_mb,
         "env": build_child_env(manifest, source),
     }
+    if require_signature is not None:
+        common["require_signature"] = require_signature
     command = resolve_entry_command(manifest.entry, package_dir)
     if command is not None:
         return ServicePluginHost(command=command, **common)
@@ -476,6 +479,14 @@ async def rollback_service_plugin(plugin_id: str) -> bool:
         "source": host.source,
         "host_driver": host.host_driver,
         "memory_limit_mb": host.memory_limit_mb,
+        # Rollback is a fresh execution of previously signed bytes.  Preserve
+        # the original host's signature requirement even if the sidecar was
+        # deleted after the running version was first verified.
+        "require_signature": (
+            host.requires_signature
+            or host.source == "cache"
+            or crypto.package_is_signed(prev_dir)
+        ),
     }
     command = resolve_entry_command(prev_manifest.entry, prev_dir)
     if command is not None:
@@ -566,19 +577,19 @@ def _discover_service_plugins(
         for plugin_id_entry in sorted(cache_root.iterdir()):
             if not plugin_id_entry.is_dir() or plugin_id_entry.name == ".staging":
                 continue
-            newest = _newest_service_version(
+            candidates = _service_version_candidates(
                 plugin_id_entry, seen_ids, skip_dotfiles=False
             )
-            if newest is None:
-                continue
-            _ver, path, manifest = newest
-            if not _verify_signed(path, pubkey):
-                logger.warning(
-                    "cache package %s: invalid signature — skipping", path
-                )
-                continue
-            seen_ids.add(manifest.id)
-            result.append((manifest, path, "cache"))
+            for _ver, path, manifest in candidates:
+                if not _verify_signed(path, pubkey):
+                    logger.warning(
+                        "cache package %s: invalid signature — trying older version",
+                        path,
+                    )
+                    continue
+                seen_ids.add(manifest.id)
+                result.append((manifest, path, "cache"))
+                break
 
     # 3. community (unsigned, gated by STITCH_COMMUNITY_SERVICES)
     if _community_services_enabled():
@@ -599,11 +610,11 @@ def _discover_service_plugins(
     return result
 
 
-def _newest_service_version(
+def _service_version_candidates(
     plugin_id_entry: Path, seen_ids: set[str], *, skip_dotfiles: bool
-) -> tuple[tuple[int, int, int], Path, PluginManifest] | None:
-    """Newest ``kind=service`` version dir under a plugin-id dir, or None."""
-    newest: tuple[tuple[int, int, int], Path, PluginManifest] | None = None
+) -> list[tuple[tuple[int, int, int], Path, PluginManifest]]:
+    """All usable ``kind=service`` version dirs, newest first."""
+    candidates: list[tuple[tuple[int, int, int], Path, PluginManifest]] = []
     for version_entry in sorted(plugin_id_entry.iterdir()):
         if not version_entry.is_dir():
             continue
@@ -618,9 +629,19 @@ def _newest_service_version(
             ver_tuple = parse_semver(manifest.version)
         except ValueError:
             continue
-        if newest is None or ver_tuple > newest[0]:
-            newest = (ver_tuple, version_entry, manifest)
-    return newest
+        candidates.append((ver_tuple, version_entry, manifest))
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates
+
+
+def _newest_service_version(
+    plugin_id_entry: Path, seen_ids: set[str], *, skip_dotfiles: bool
+) -> tuple[tuple[int, int, int], Path, PluginManifest] | None:
+    """Newest ``kind=service`` version dir under a plugin-id dir, or None."""
+    candidates = _service_version_candidates(
+        plugin_id_entry, seen_ids, skip_dotfiles=skip_dotfiles
+    )
+    return candidates[0] if candidates else None
 
 
 def _try_read_manifest(package_dir: Path) -> PluginManifest | None:

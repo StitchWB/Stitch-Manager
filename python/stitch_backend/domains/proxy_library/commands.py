@@ -160,6 +160,24 @@ def _visible_filter(uid: int | None, group_ids: list[str]):
     )
 
 
+def _can_mutate_entry(entry: ProxyLibraryEntry, params: dict) -> bool:
+    """Mutation authority for a proxy entry — stricter than visibility.
+
+    Group/instance sharing authorizes server-side *use* of a proxy, never
+    update/delete of the credential-bearing row.  Owner or admin only;
+    desktop/no-auth remains the legacy single-operator mode (mirrors
+    ``_can_export_proxy_secret``).
+    """
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return True
+    if params.get("_caller_role") == "admin":
+        return True
+    uid = params.get("_caller_user_id")
+    return isinstance(uid, int) and entry.owner_id == uid
+
+
 # ── CRUD ──────────────────────────────────────────────────────────────────────
 
 
@@ -261,6 +279,10 @@ async def cmd_update_proxy_library_entry(db: AsyncSession, params: dict) -> dict
     entry = result.scalar_one_or_none()
     if entry is None:
         raise ValueError(f"Proxy entry not found: {entry_id}")
+    if not _can_mutate_entry(entry, params):
+        raise StitchError(
+            "Only the entry owner or an admin may modify this proxy entry"
+        )
     apply_update(entry, draft)
     response = _entry_to_response(entry)  # plaintext after apply_update
     entry.username = _store_secret(entry.id, "username", entry.username)
@@ -285,6 +307,10 @@ async def cmd_delete_proxy_library_entry(db: AsyncSession, params: dict) -> dict
     entry = result.scalar_one_or_none()
     if entry is None:
         return {"changed": False, "usage": {"profileAliases": [], "scenarioPaths": []}}
+    if not _can_mutate_entry(entry, params):
+        raise StitchError(
+            "Only the entry owner or an admin may delete this proxy entry"
+        )
     _keyring_delete(_keyring_account(entry_id, "username"))
     _keyring_delete(_keyring_account(entry_id, "password"))
     await db.delete(entry)
@@ -461,7 +487,7 @@ async def cmd_test_draft(params: dict) -> dict:
         }
 
         if persist and entry_id:
-            await _persist_test_result(entry_id, success, latency, ip, None, None, uid)
+            await _persist_test_result(entry_id, success, latency, ip, None, None, uid, params=params)
 
         return result
 
@@ -475,7 +501,7 @@ async def cmd_test_draft(params: dict) -> dict:
         }
 
         if persist and entry_id:
-            await _persist_test_result(entry_id, False, None, None, None, str(exc), uid)
+            await _persist_test_result(entry_id, False, None, None, None, str(exc), uid, params=params)
 
         return result
 
@@ -488,8 +514,14 @@ async def _persist_test_result(
     location: str | None,
     error: str | None,
     owner_id: int | None = None,
+    *,
+    params: dict | None = None,
 ) -> None:
-    """Save test results to the proxy entry."""
+    """Save test results to the proxy entry.
+
+    Writing test metadata onto the row is still a mutation: skip silently
+    when the caller lacks mutation authority (visible-but-shared entry).
+    """
 
     async def _op(db):
         group_ids = await group_ids_for_user(db, owner_id)
@@ -500,6 +532,8 @@ async def _persist_test_result(
         )
         entry = result.scalar_one_or_none()
         if entry is None:
+            return
+        if params is not None and not _can_mutate_entry(entry, params):
             return
         now = _now_iso()
         entry.last_test_at = now

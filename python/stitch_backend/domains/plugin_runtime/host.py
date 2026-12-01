@@ -78,6 +78,7 @@ class HostInitKwargs(TypedDict, total=False):
     memory_limit_mb: int | None
     env: dict[str, str]
     sidecar_name: str
+    require_signature: bool
 
 
 class ServicePluginHost:
@@ -103,6 +104,7 @@ class ServicePluginHost:
         host_driver: bool = False,
         memory_limit_mb: int | None = None,
         sidecar_name: str | None = None,
+        require_signature: bool | None = None,
     ) -> None:
         python_module_entry = command is None
         if command is None:
@@ -137,6 +139,16 @@ class ServicePluginHost:
             default_timeout = min(default_timeout, 5.0)
         self.default_timeout = default_timeout
         self.memory_limit_mb = memory_limit_mb
+        if require_signature is None:
+            require_signature = source == "cache"
+            if not require_signature and package_dir is not None:
+                try:
+                    from autoreg.plugin import crypto
+
+                    require_signature = crypto.package_is_signed(package_dir)
+                except Exception:  # noqa: BLE001 — fail closed below when signed bytes are required
+                    require_signature = source == "cache"
+        self.requires_signature = bool(require_signature)
 
         self.supervisor = get_supervisor()
         self.rpc = RpcPluginClient(default_timeout=default_timeout)

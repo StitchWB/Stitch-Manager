@@ -12,6 +12,7 @@ from stitch_backend.core.exceptions import StitchError
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
     _owner_uid_for_create,
 )
@@ -95,13 +96,12 @@ async def cmd_get_public_model(db: AsyncSession, params: dict) -> Any:
 async def cmd_update_public_model(db: AsyncSession, params: dict) -> Any:
     req = PublicModelUpdateRequest.model_validate(params)
     updates = req.model_dump(exclude={"id"}, exclude_none=True)
-    owner_id = _caller_uid(params)
 
     result = await db.execute(
         select(PublicModel).where(
             and_(
                 PublicModel.id == req.id,
-                _owner_filter(PublicModel, owner_id),
+                _mutation_filter(PublicModel, params),
             )
         )
     )
@@ -122,14 +122,13 @@ async def cmd_update_public_model(db: AsyncSession, params: dict) -> Any:
 @register_command("delete_public_model")
 async def cmd_delete_public_model(params: dict) -> dict:
     req = PublicModelIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         result = await session.execute(
             select(PublicModel).where(
                 and_(
                     PublicModel.id == req.id,
-                    _owner_filter(PublicModel, owner_id),
+                    _mutation_filter(PublicModel, params),
                 )
             )
         )
@@ -150,7 +149,6 @@ async def cmd_delete_public_model(params: dict) -> dict:
 async def cmd_merge_public_models(db: AsyncSession, params: dict) -> Any:
     """Fold ``sourceId`` into ``targetId``: move its route targets, then delete it."""
     req = MergePublicModelsRequest.model_validate(params)
-    owner_id = _caller_uid(params)
     if req.source_id == req.target_id:
         raise StitchError("Cannot merge a public model into itself")
 
@@ -159,7 +157,7 @@ async def cmd_merge_public_models(db: AsyncSession, params: dict) -> Any:
             select(PublicModel).where(
                 and_(
                     PublicModel.id == model_id,
-                    _owner_filter(PublicModel, owner_id),
+                    _mutation_filter(PublicModel, params),
                 )
             )
         )
@@ -194,7 +192,6 @@ async def cmd_merge_public_models(db: AsyncSession, params: dict) -> Any:
 async def cmd_unmerge_route_target(db: AsyncSession, params: dict) -> Any:
     """Split one route target into its own public model (created if missing)."""
     req = UnmergeRouteTargetRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     target = await RouteTargetService(db).get_by_pk(req.target_id)
     if target is None:
@@ -203,7 +200,7 @@ async def cmd_unmerge_route_target(db: AsyncSession, params: dict) -> Any:
         select(PublicModel).where(
             and_(
                 PublicModel.id == target.public_model_id,
-                _owner_filter(PublicModel, owner_id),
+                _mutation_filter(PublicModel, params),
             )
         )
     )

@@ -103,6 +103,28 @@ def _secret_include_for_caller(key: TotpKey, params: dict) -> bool:
     return uid is not None and key.owner_id == uid
 
 
+def _can_mutate_key(key: TotpKey, params: dict) -> bool:
+    """Mutation authority for a TOTP key — stricter than visibility.
+
+    Group/instance sharing authorizes OTP *use*, never update/delete/link of
+    the seed-bearing row.  Owner or admin only; desktop/no-auth remains the
+    legacy single-operator mode (mirrors ``_secret_include_for_caller``).
+    """
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled or params.get("_caller_role") == "admin":
+        return True
+    uid = _caller_uid(params)
+    return uid is not None and key.owner_id == uid
+
+
+def _enforce_mutation_authority(key: TotpKey, params: dict) -> None:
+    if not _can_mutate_key(key, params):
+        raise StitchError(
+            "Only the key owner or an admin may modify this TOTP key"
+        )
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 # list_totp_keys
 # ═════════════════════════════════════════════════════════════════════════════
@@ -219,6 +241,7 @@ async def cmd_update_totp_key(db: AsyncSession, params: dict) -> dict:
     key = result.scalar_one_or_none()
     if key is None:
         raise ValueError(f"TOTP key not found: {key_id}")
+    _enforce_mutation_authority(key, params)
 
     if "label" in params:
         key.label = params["label"]
@@ -256,6 +279,7 @@ async def cmd_remove_totp_key(db: AsyncSession, params: dict) -> dict:
     key = result.scalar_one_or_none()
     if key is None:
         raise ValueError(f"TOTP key not found: {key_id}")
+    _enforce_mutation_authority(key, params)
     await db.delete(key)
 
     return {"success": True, "id": str(key_id)}
@@ -286,6 +310,7 @@ async def cmd_link_totp_key(db: AsyncSession, params: dict) -> dict:
     key = result.scalar_one_or_none()
     if key is None:
         raise ValueError(f"TOTP key not found: {key_id}")
+    _enforce_mutation_authority(key, params)
     key.account_id = str(account_id) if account_id else None
     await db.flush()
     return _key_to_dict(key, include_secret=_secret_include_for_caller(key, params), uid=uid)

@@ -12,6 +12,7 @@ from stitch_backend.core.exceptions import StitchError
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
 )
 from stitch_backend.domains.ai_gateway.models import (
@@ -42,13 +43,12 @@ if TYPE_CHECKING:
 @command("create_route_target")
 async def cmd_create_route_target(db: AsyncSession, params: dict) -> Any:
     req = RouteTargetCreateRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     pm_result = await db.execute(
         select(PublicModel).where(
             and_(
                 PublicModel.id == req.public_model_id,
-                _owner_filter(PublicModel, owner_id),
+                _mutation_filter(PublicModel, params),
             )
         )
     )
@@ -71,7 +71,7 @@ async def cmd_create_route_target(db: AsyncSession, params: dict) -> Any:
         select(ProviderEndpoint).where(
             and_(
                 ProviderEndpoint.id == upstream_model.provider_endpoint_id,
-                _owner_filter(ProviderEndpoint, owner_id),
+                _mutation_filter(ProviderEndpoint, params),
             )
         )
     )
@@ -143,7 +143,6 @@ async def cmd_get_route_target(db: AsyncSession, params: dict) -> Any:
 async def cmd_update_route_target(db: AsyncSession, params: dict) -> Any:
     req = RouteTargetUpdateRequest.model_validate(params)
     updates = req.model_dump(exclude={"id"}, exclude_none=True)
-    owner_id = _caller_uid(params)
 
     target = await RouteTargetService(db).get_by_pk(req.id)
     if target is None:
@@ -152,7 +151,7 @@ async def cmd_update_route_target(db: AsyncSession, params: dict) -> Any:
         select(PublicModel).where(
             and_(
                 PublicModel.id == target.public_model_id,
-                _owner_filter(PublicModel, owner_id),
+                _mutation_filter(PublicModel, params),
             )
         )
     )
@@ -172,7 +171,6 @@ async def cmd_update_route_target(db: AsyncSession, params: dict) -> Any:
 @register_command("delete_route_target")
 async def cmd_delete_route_target(params: dict) -> dict:
     req = RouteTargetIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         # IDOR guard — the parent public model must pass _owner_filter before deletion.
@@ -183,7 +181,7 @@ async def cmd_delete_route_target(params: dict) -> dict:
             select(PublicModel).where(
                 and_(
                     PublicModel.id == target.public_model_id,
-                    _owner_filter(PublicModel, owner_id),
+                    _mutation_filter(PublicModel, params),
                 )
             )
         )

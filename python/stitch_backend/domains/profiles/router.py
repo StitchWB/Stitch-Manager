@@ -102,21 +102,32 @@ async def delete_fingerprint(email: str, request: Request) -> dict[str, bool]:
 
 # ── Settings endpoints ───────────────────────────────────────────────────────
 
+async def _identity(request: Request) -> dict:
+    """Server-resolved caller identity for owner-scoped service calls."""
+    from stitch_backend.api.direct_guard import request_caller_identity
+
+    return await request_caller_identity(request)
+
+
 @profiles_router.get("/settings")
 async def list_settings(
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> list[str]:
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    return await svc.list_setting_aliases()
+    return await svc.list_setting_aliases(owner_id=identity.get("user_id"))
 
 
 @profiles_router.get("/settings/{alias}")
 async def get_settings(
     alias: str,
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> dict[str, Any] | None:
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    record = await svc.get_settings(alias)
+    record = await svc.get_settings(alias, owner_id=identity.get("user_id"))
     if record is None:
         raise HTTPException(status_code=404, detail=f"Settings not found: {alias}")
     return record.model_dump(mode="json", by_alias=True)
@@ -140,8 +151,13 @@ async def save_settings(
         {"alias": alias, "settings": body.settings.model_dump(mode="json", by_alias=True)},
         request=request,
     )
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    await svc.save_settings(alias, body.settings)
+    await svc.save_settings(
+        alias, body.settings,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
+    )
     return {"success": True}
 
 
@@ -154,8 +170,9 @@ async def delete_settings(
     from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard("profile_settings_delete", {"alias": alias}, request=request)
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    await svc.delete_settings(alias)
+    await svc.delete_settings(alias, owner_id=identity.get("user_id"))
     return {"success": True}
 
 
@@ -175,8 +192,13 @@ async def rename_alias(
         {"oldAlias": old_alias, "newAlias": new_alias},
         request=request,
     )
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    await svc.rename_alias(old_alias, new_alias)
+    await svc.rename_alias(
+        old_alias, new_alias,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
+    )
     return {"success": True}
 
 
@@ -198,8 +220,13 @@ async def export_bundle(
         {"alias": alias, "destinationPath": body.destination_path},
         request=request,
     )
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    await svc.export_bundle(alias, body.destination_path)
+    await svc.export_bundle(
+        alias, body.destination_path,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
+    )
     return {"success": True}
 
 
@@ -222,8 +249,11 @@ async def import_bundle(
         {"sourcePath": body.source_path, "targetAlias": body.target_alias, "overwrite": body.overwrite},
         request=request,
     )
+    identity = await _identity(request)
     svc = ProfileSettingsService(db)
     alias = await svc.import_bundle(
         body.source_path, body.target_alias, body.overwrite,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
     )
     return {"alias": alias}

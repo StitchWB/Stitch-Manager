@@ -63,16 +63,18 @@ async def caller_can_delete_credential(
     caller_uid: int | None,
     caller_role: str | None,
 ) -> bool:
-    """Deletion policy: delete anything EXCEPT group-shared rows you neither
-    added nor administer.
+    """Deletion policy: default-deny for foreign credentials.
 
     - app admin → always;
     - unauthenticated (web guest) → never (desktop guests resolve to admin
       upstream via STITCH_DESKTOP_MODE);
     - own credential → yes;
-    - not shared into any group → yes (delete anything);
-    - shared into a group → only its owner (above), an app admin (above), or
-      the owner of a group it is shared into.
+    - instance-shared (owner_id NULL) → admin only (visibility/use of a
+      shared credential never implies deletion authority);
+    - foreign private credential → only when the caller owns a group the
+      credential is shared into (group admins retire shared clutter);
+      otherwise DENIED — deletion is destructive and irreversible, so the
+      legacy "not group-shared → free to delete" hole is closed.
     """
     if caller_role == "admin":
         return True
@@ -80,6 +82,8 @@ async def caller_can_delete_credential(
         return False
     if credential.owner_id == caller_uid:
         return True
+    if credential.owner_id is None:
+        return False  # instance-shared → admin only
 
     from sqlalchemy import and_
 
@@ -94,7 +98,7 @@ async def caller_can_delete_credential(
         )
     ).scalars().all()
     if not shares:
-        return True  # not group-shared → free to delete
+        return False  # foreign private credential → default deny
 
     group_ids = [s.group_id for s in shares]
     owned = (

@@ -160,7 +160,10 @@ async def cmd_save_profile_settings(db: AsyncSession, params: dict) -> dict:
     owner_id = _caller_uid(params)
 
     svc = ProfileSettingsService(db)
-    await svc.save_settings(req.alias, req.settings, owner_id=owner_id)
+    await svc.save_settings(
+        req.alias, req.settings, owner_id=owner_id,
+        caller_role=params.get("_caller_role"),
+    )
 
     return {"success": True}
 
@@ -178,22 +181,35 @@ async def cmd_rename_profile_alias(db: AsyncSession, params: dict) -> dict:
     svc = ProfileSettingsService(db)
     await svc.rename_alias(
         req.current_alias, req.next_alias, owner_id=owner_id,
+        caller_role=params.get("_caller_role"),
     )
 
     return {"success": True}
 
 
-@command("export_profile_bundle_rust")
+@command(
+    "export_profile_bundle_rust",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_export_profile_bundle(db: AsyncSession, params: dict) -> dict:
     req = _parse(ExportBundleRequest, params)
 
     svc = ProfileSettingsService(db)
-    await svc.export_bundle(req.alias, req.destination_path)
+    await svc.export_bundle(
+        req.alias, req.destination_path,
+        owner_id=_caller_uid(params),
+        caller_role=params.get("_caller_role"),
+    )
 
     return {"success": True}
 
 
-@register_command("import_profile_bundle_rust")
+@register_command(
+    "import_profile_bundle_rust",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_import_profile_bundle(params: dict) -> str:
     """Import profile bundle and return alias as str."""
     req = _parse(ImportBundleRequest, params)
@@ -204,6 +220,7 @@ async def cmd_import_profile_bundle(params: dict) -> str:
         alias = await svc.import_bundle(
             req.source_path, req.target_alias, req.overwrite,
             owner_id=owner_id,
+            caller_role=params.get("_caller_role"),
         )
         return cast("str", alias)
 

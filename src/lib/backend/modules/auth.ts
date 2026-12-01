@@ -391,7 +391,11 @@ export async function getDeleteImpact(userId: string | number): Promise<DeleteIm
  * 404 not found, 409 when the delete is unsafe and no `transferTo` was passed
  * (message = backend `detail.message`).
  */
-export async function deleteUser(id: string | number, transferTo?: string | number): Promise<void> {
+export async function deleteUser(
+  id: string | number,
+  transferTo?: string | number,
+  operatorPassword?: string,
+): Promise<void> {
   const query =
     transferTo !== undefined && transferTo !== null && `${transferTo}` !== ''
       ? `?transfer_to=${encodeURIComponent(String(transferTo))}`
@@ -399,7 +403,8 @@ export async function deleteUser(id: string | number, transferTo?: string | numb
   const response = await fetch(`${getApiBaseUrl()}/api/auth/users/${id}${query}`, {
     method: 'DELETE',
     credentials: 'include',
-    headers: { Accept: 'application/json' },
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ operatorPassword }),
   });
 
   if (!response.ok) {

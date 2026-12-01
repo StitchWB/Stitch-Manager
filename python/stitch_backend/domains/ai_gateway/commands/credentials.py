@@ -12,6 +12,7 @@ from stitch_backend.core.exceptions import StitchError
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
+    _mutation_filter,
     _owner_filter,
     _owner_uid_for_create,
 )
@@ -133,7 +134,11 @@ async def cmd_get_credential(db: AsyncSession, params: dict) -> Any:
     return CredentialResponse.from_orm_model(credential) if credential else None
 
 
-@command("update_credential")
+@command(
+    "update_credential",
+    risk_categories=("control_plane_mutation",),
+    approval_class="once",
+)
 async def cmd_update_credential(db: AsyncSession, params: dict) -> Any:
     """Update label/enabled only — secret rotation is NOT accepted here.
 
@@ -143,13 +148,15 @@ async def cmd_update_credential(db: AsyncSession, params: dict) -> Any:
     updates = req.model_dump(exclude={"id"}, exclude_none=True)
     if "account_group" in req.model_fields_set:
         updates["account_group"] = req.account_group
-    owner_id = _caller_uid(params)
 
+    # Mutation scope, not visibility: shared (NULL-owner) credentials are
+    # use-only for non-admin users — group/instance sharing never implies
+    # update authority.
     result = await db.execute(
         select(Credential).where(
             and_(
                 Credential.id == req.id,
-                _owner_filter(Credential, owner_id),
+                _mutation_filter(Credential, params),
             )
         )
     )
@@ -177,7 +184,11 @@ async def cmd_update_credential(db: AsyncSession, params: dict) -> Any:
     return CredentialResponse.from_orm_model(credential)
 
 
-@command("rotate_credential_secret")
+@command(
+    "rotate_credential_secret",
+    risk_categories=("secret_access", "control_plane_mutation"),
+    approval_class="once",
+)
 async def cmd_rotate_credential_secret(db: AsyncSession, params: dict) -> Any:
     """Rotate the raw secret for a credential.
 
@@ -186,13 +197,12 @@ async def cmd_rotate_credential_secret(db: AsyncSession, params: dict) -> Any:
     secret is never returned in the response.
     """
     req = RotateCredentialSecretRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     result = await db.execute(
         select(Credential).where(
             and_(
                 Credential.id == req.id,
-                _owner_filter(Credential, owner_id),
+                _mutation_filter(Credential, params),
             )
         )
     )
@@ -208,17 +218,20 @@ async def cmd_rotate_credential_secret(db: AsyncSession, params: dict) -> Any:
     return CredentialResponse.from_orm_model(credential) if credential else None
 
 
-@register_command("delete_credential")
+@register_command(
+    "delete_credential",
+    risk_categories=("control_plane_mutation",),
+    approval_class="once",
+)
 async def cmd_delete_credential(params: dict) -> dict:
     req = CredentialIdRequest.model_validate(params)
-    owner_id = _caller_uid(params)
 
     async def _op(session):
         result = await session.execute(
             select(Credential).where(
                 and_(
                     Credential.id == req.id,
-                    _owner_filter(Credential, owner_id),
+                    _mutation_filter(Credential, params),
                 )
             )
         )
