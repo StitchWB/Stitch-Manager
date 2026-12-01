@@ -306,6 +306,11 @@ export function SecurityGuardSection() {
                 <div className="rounded bg-black/20 px-2 py-1 font-mono text-[10px] text-slate-500 break-all">
                   {approval.paramsSummary}
                 </div>
+                {approval.paramsReview && (
+                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-white/10 bg-black/30 px-2 py-1 font-mono text-[10px] leading-relaxed text-slate-300">
+                    {JSON.stringify(approval.paramsReview, null, 2)}
+                  </pre>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   {approval.categories.map(category => (
                     <span key={category} className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-400">

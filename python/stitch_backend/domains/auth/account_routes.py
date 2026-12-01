@@ -83,6 +83,18 @@ async def setup(
             user=UserPublic(id=0, username="", role="user", created_at="")
         )
 
+    # First-admin creation is a security boundary transition, not an ordinary
+    # public signup.  Route it through the same guard journal/defer machinery
+    # as other control-plane user mutations even though this endpoint is
+    # intentionally unauthenticated on a zero-user install.
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_user_create",
+        {"username": body.username, "role": "admin", "firstAdminSetup": True},
+        request=request,
+    )
+
     # If a dedicated operator proof has already been configured, it is the
     # only acceptable proof for first-admin bootstrap.  Otherwise an agent on a
     # zero-user install could create an attacker-controlled admin and use that

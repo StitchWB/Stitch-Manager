@@ -336,6 +336,23 @@ async def cmd_preview_bulk(db: AsyncSession, params: dict) -> dict:
 # ── Runtime URLs ──────────────────────────────────────────────────────────────
 
 
+def _can_export_proxy_secret(entry: ProxyLibraryEntry, params: dict) -> bool:
+    """Whether raw proxy credentials may leave the server for this caller.
+
+    Group/instance sharing authorizes server-side use of a proxy, not bulk
+    export of its username/password.  Desktop/no-auth remains the legacy
+    single-operator mode.
+    """
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return True
+    if params.get("_caller_role") == "admin":
+        return True
+    uid = params.get("_caller_user_id")
+    return isinstance(uid, int) and entry.owner_id == uid
+
+
 @command("get_proxy_library_runtime_proxy_url", readonly=True, risk_categories=("secret_access",))
 async def cmd_get_runtime_url(db: AsyncSession, params: dict) -> str | None:
     """Resolve a proxy library entry ID to a proxy URL.
@@ -354,6 +371,8 @@ async def cmd_get_runtime_url(db: AsyncSession, params: dict) -> str | None:
     )
     entry = result.scalar_one_or_none()
     if entry is None or not entry.enabled:
+        return None
+    if not _can_export_proxy_secret(entry, params):
         return None
     if account_id is not None:
         affinity_url = await _account_affinity_url(db, str(account_id), entry, uid)
@@ -391,7 +410,11 @@ async def cmd_get_runtime_map(db: AsyncSession, params: dict) -> dict[str, str]:
 
     group_ids = await group_ids_for_user(db, uid)
     items = await load_proxy_library(db, uid, group_ids=group_ids)
-    return {e.id: entry_to_proxy_url(e) for e in items if e.enabled}
+    return {
+        e.id: entry_to_proxy_url(e)
+        for e in items
+        if e.enabled and _can_export_proxy_secret(e, params)
+    }
 
 
 # ── Usage ─────────────────────────────────────────────────────────────────────

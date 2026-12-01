@@ -145,7 +145,7 @@ class InboxService:
                 match = pattern.search(body)
                 if match:
                     code = match.group(1)
-                    logger.info("Found verification code '%s' in UID %s", code, uid)
+                    logger.info("Found verification code in UID %s", uid)
                     return code
 
             await asyncio.sleep(poll_interval)

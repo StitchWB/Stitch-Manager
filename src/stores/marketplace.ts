@@ -1,7 +1,7 @@
 import {
   getMarketplace,
   installMarketplacePlugin,
-  uninstallMarketplacePlugin,
+  uninstallMarketplacePlugin, // permission-gate: admin_only — UI disables uninstall for non-admin and backend enforces admin_only
   BackendError,
   type MarketplaceFeeds,
   type MarketplaceItem,

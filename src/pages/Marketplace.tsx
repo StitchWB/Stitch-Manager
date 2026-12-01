@@ -97,6 +97,7 @@ export default function Marketplace() {
   };
 
   const handleUninstall = (item: MarketplaceItem) => {
+    if (!isAdmin) return;
     void uninstallPlugin(item.id, item.source).catch(err => {
       toast.error(
         err instanceof Error ? err.message : t('marketplace.errorToast'),

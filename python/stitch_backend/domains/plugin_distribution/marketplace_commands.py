@@ -27,6 +27,7 @@ from typing import Any
 import httpx
 
 from autoreg.plugin.crypto import load_embedded_pubkey
+from autoreg.plugin.manifest import _PLUGIN_ID_RE
 
 try:
     from autoreg.plugin.engine_pack import ENGINE_PACK_ID, locate_engine_pack
@@ -578,6 +579,8 @@ async def cmd_install_marketplace_plugin(params: dict) -> dict:
     source = str(params.get("source", ""))
     if not plugin_id or not source:
         return {"success": False, "error": "id and source required"}
+    if not _PLUGIN_ID_RE.fullmatch(plugin_id):
+        return {"success": False, "error": "invalid plugin id"}
 
     if source == "official":
         return await _install_official(plugin_id, params)
@@ -678,7 +681,7 @@ async def _install_community_latest(plugin_id: str) -> dict[str, Any]:
     return await install_community_plugin(plugin_id, latest)
 
 
-@register_command("uninstall_marketplace_plugin", risk_categories=("control_plane_mutation",), approval_class="once")
+@register_command("uninstall_marketplace_plugin", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_uninstall_marketplace_plugin(params: dict) -> dict:
     """Remove a locally installed plugin (official cache or community dir).
 
@@ -688,6 +691,8 @@ async def cmd_uninstall_marketplace_plugin(params: dict) -> dict:
     source = str(params.get("source", ""))
     if not plugin_id or not source:
         return {"success": False, "error": "id and source required"}
+    if not _PLUGIN_ID_RE.fullmatch(plugin_id):
+        return {"success": False, "error": "invalid plugin id"}
 
     if source == "official":
         return _uninstall_official(plugin_id)
@@ -700,7 +705,12 @@ async def cmd_uninstall_marketplace_plugin(params: dict) -> dict:
 
 def _uninstall_official(plugin_id: str) -> dict[str, Any]:
     """Remove all installed versions of an official plugin from the cache."""
-    plugin_root = plugins_cache_dir() / plugin_id
+    base = plugins_cache_dir().resolve()
+    plugin_root = (base / plugin_id).resolve()
+    try:
+        plugin_root.relative_to(base)
+    except ValueError:
+        return {"success": False, "error": "invalid plugin id"}
     if not plugin_root.is_dir():
         return {"success": False, "error": "not installed"}
     shutil.rmtree(plugin_root, ignore_errors=True)
@@ -711,7 +721,12 @@ def _uninstall_official(plugin_id: str) -> dict[str, Any]:
 
 def _uninstall_local(plugin_id: str) -> dict[str, Any]:
     """Remove a dev-installed package (copy or .stitch-link pointer dir)."""
-    root = plugins_local_dir() / plugin_id
+    base = plugins_local_dir().resolve()
+    root = (base / plugin_id).resolve()
+    try:
+        root.relative_to(base)
+    except ValueError:
+        return {"success": False, "error": "invalid plugin id"}
     if not root.is_dir():
         return {"success": False, "error": "not installed"}
     shutil.rmtree(root, ignore_errors=True)
@@ -722,7 +737,12 @@ def _uninstall_local(plugin_id: str) -> dict[str, Any]:
 
 def _uninstall_community(plugin_id: str) -> dict[str, Any]:
     """Remove a community plugin (all versions) from the community dir."""
-    root = _community_root() / plugin_id
+    base = _community_root().resolve()
+    root = (base / plugin_id).resolve()
+    try:
+        root.relative_to(base)
+    except ValueError:
+        return {"success": False, "error": "invalid plugin id"}
     if not root.is_dir():
         return {"success": False, "error": "not installed"}
     shutil.rmtree(root, ignore_errors=True)

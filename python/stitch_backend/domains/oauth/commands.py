@@ -89,7 +89,7 @@ async def cmd_poll_device_flow(params: dict) -> dict:
     }
 
 
-@register_command("refresh_oauth_token")
+@register_command("refresh_oauth_token", risk_categories=("secret_access",), approval_class="once")
 async def cmd_refresh_oauth_token(params: dict) -> dict:
     """Refresh an access token using a refresh token.
 
@@ -320,9 +320,21 @@ async def _refresh_account_token(account_id: str, params: dict) -> dict:
 
     logger.info("[OAuth] Token refreshed for account %s, expires_in: %s",
                 account_id, data.get("expires_in"))
+    # Shared-account use must not become shared-secret export.  The server
+    # writes the rotated credential back before returning; only the owner,
+    # an admin, or legacy desktop/no-auth callers receive token material.
+    if caller_role == "admin":
+        can_export_secret = True
+    elif isinstance(caller_user_id, int):
+        # An explicit non-admin user identity means multi-user semantics even
+        # in direct handler tests/embedded invocations: shared rows are use
+        # only, not export.
+        can_export_secret = account["owner_id"] == caller_user_id
+    else:
+        can_export_secret = not _auth_enabled()
     return {
-        "accessToken": new_access,
-        "refreshToken": new_refresh,
+        "accessToken": new_access if can_export_secret else None,
+        "refreshToken": new_refresh if can_export_secret else None,
         "expiresIn": data.get("expires_in"),
         "tokenType": data.get("token_type", "Bearer"),
         "accountId": account_id,

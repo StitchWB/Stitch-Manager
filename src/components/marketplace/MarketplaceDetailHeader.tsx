@@ -270,7 +270,8 @@ export function MarketplaceDetailHeader({
               className="text-rose-400 hover:text-rose-300 hover:bg-rose-500/10 border border-transparent"
               onClick={() => onUninstall(item)}
               isLoading={busy}
-              disabled={busy}
+              disabled={busy || !isAdmin}
+              title={!isAdmin ? t('permissions.requiresAdmin') : undefined}
               leftIcon={!busy ? <Trash2 className="w-3.5 h-3.5" /> : undefined}
             >
               {busy ? t('marketplace.removing') : t('marketplace.remove')}

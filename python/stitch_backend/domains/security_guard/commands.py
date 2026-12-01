@@ -266,18 +266,24 @@ async def _verify_operator_step_up(params: dict[str, Any]) -> None:
 
     verified = False
     proof_available = False
-    caller_id = params.get("_caller_user_id")
-    if isinstance(caller_id, int):
-        user = await run_in_read_session(lambda db: get_user(db, caller_id))
-        if user is not None:
-            proof_available = True
-            if verify_password(password, user.password_hash):
-                verified = True
     stored = await _operator_password_hash()
-    if not verified and stored is not None:
+    if stored is not None:
+        # A dedicated operator secret is a capability split: once configured,
+        # it is the only acceptable approval proof.  Otherwise an attacker who
+        # managed to create or compromise any admin account before bootstrap
+        # would retain permanent self-approval power through that account
+        # password even after the operator tried to separate the boundary.
         proof_available = True
         if verify_password(password, stored):
             verified = True
+    else:
+        caller_id = params.get("_caller_user_id")
+        if isinstance(caller_id, int):
+            user = await run_in_read_session(lambda db: get_user(db, caller_id))
+            if user is not None:
+                proof_available = True
+                if verify_password(password, user.password_hash):
+                    verified = True
 
     # Never copy an account password into the dedicated operator store as a
     # side effect of a successful approval.  Live account-password verification

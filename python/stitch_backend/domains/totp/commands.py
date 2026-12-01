@@ -130,7 +130,7 @@ async def cmd_list_totp_keys(db: AsyncSession, params: dict) -> list[dict]:
         if gname is not None:
             group_names_map[key.id].append(gname)
 
-    return [
+    rows = [
         _key_to_dict(
             key_map[kid],
             include_secret=True,
@@ -139,6 +139,16 @@ async def cmd_list_totp_keys(db: AsyncSession, params: dict) -> list[dict]:
         )
         for kid in key_map
     ]
+    # Group/instance sharing authorizes OTP use, not export of the permanent
+    # seed.  Owners/admins keep the legacy plaintext response needed by the
+    # desktop UI; shared rows expose only metadata to non-owners.
+    from stitch_backend.config import get_settings
+
+    if get_settings().auth_enabled and params.get("_caller_role") != "admin":
+        for row in rows:
+            if row.get("mine") is not True:
+                row["secret"] = None
+    return rows
 
 
 # ═════════════════════════════════════════════════════════════════════════════

@@ -233,7 +233,7 @@ def _redact_secret_strings(text: str) -> str:
     return value
 
 
-def redact_value(value: Any, depth: int = 0) -> Any:
+def redact_value(value: Any, depth: int = 0, string_limit: int | None = 500) -> Any:
     """Return a copy of *value* with secret-looking fields removed."""
     if depth > 5:
         return "..."
@@ -246,16 +246,57 @@ def redact_value(value: Any, depth: int = 0) -> Any:
             elif key_s.startswith("_caller_"):
                 continue
             else:
-                result[key_s] = redact_value(item, depth + 1)
+                result[key_s] = redact_value(item, depth + 1, string_limit)
         return result
     if isinstance(value, list):
-        return [redact_value(item, depth + 1) for item in value[:20]]
+        return [redact_value(item, depth + 1, string_limit) for item in value[:20]]
     if isinstance(value, str):
         scrubbed = _redact_secret_strings(value)
-        if len(scrubbed) > 500:
-            return scrubbed[:500] + "..."
+        if string_limit is not None and len(scrubbed) > string_limit:
+            return scrubbed[:string_limit] + "..."
         return scrubbed
     return value
+
+
+
+
+def _plugin_command_policy(name: str) -> tuple[bool | None, tuple[str, ...]]:
+    """Resolve manifest-declared plugin command policy.
+
+    Returns ``(readonly, risk_categories)``; readonly is None when the host or
+    command declaration cannot be resolved.  Plugin manifests may optionally
+    declare ``riskCategories``/``risk_categories`` on a command entry; unknown
+    keys are forward-compatible there.  Absent metadata falls back to the
+    readonly flag, never to permissive silence.
+    """
+    if not name.startswith("plugin."):
+        return None, ()
+    rest = name[len("plugin.") :]
+    dot = rest.find(".")
+    if dot < 0:
+        return None, ()
+    plugin_id, command_name = rest[:dot], rest[dot + 1 :]
+    try:
+        from stitch_backend.domains.plugin_runtime import get_manifest
+
+        manifest = get_manifest(plugin_id)
+        contributions = getattr(manifest, "contributions", None) or {}
+        commands = contributions.get("commands", []) if isinstance(contributions, dict) else []
+        for entry in commands:
+            if not isinstance(entry, dict) or entry.get("name") != command_name:
+                continue
+            risk = (
+                entry.get("riskCategories")
+                or entry.get("risk_categories")
+                or entry.get("risk")
+                or ()
+            )
+            if isinstance(risk, str):
+                risk = (risk,)
+            return bool(entry.get("readonly", False)), tuple(str(item) for item in risk)
+    except Exception:
+        pass
+    return None, ()
 
 
 def _registered_risk_categories(name: str) -> tuple[str, ...]:
@@ -324,9 +365,26 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         raise_to(Severity.HIGH, "security_weakening", "attempt to change security/auth enforcement")
     if _CONTROL_PATH_RE.search(text):
         raise_to(Severity.HIGH, "control_plane_write", "agent/control-plane path appears in command parameters")
+    if name == "security_guard_set_operator_password":
+        # Bootstrap cannot itself be deferred: on a fresh install there is no
+        # operator proof yet, so deferral would deadlock first setup.  It is
+        # nevertheless a high-severity security transition and must always be
+        # journaled/UI-alerted instead of silently self-attested.
+        raise_to(Severity.HIGH, "operator_bootstrap", "operator approval proof bootstrap or rotation")
     if name in _CONTROL_PLANE_MUTATION_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_mutation", "command installs or mutates executable control-plane state")
-    elif name in _CONTROL_PLANE_COMMANDS or name.startswith("plugin."):
+    elif name.startswith("plugin."):
+        plugin_readonly, plugin_risks = _plugin_command_policy(name)
+        plugin_deferrable = False
+        for category in plugin_risks:
+            if category in {"execution", "secret_access", "control_plane_mutation", "security_weakening"}:
+                raise_to(Severity.HIGH, category, "plugin command declares a trust-boundary risk")
+                plugin_deferrable = True
+        if not plugin_deferrable and plugin_readonly is False:
+            raise_to(Severity.HIGH, "control_plane_mutation", "plugin command mutates control-plane state")
+        elif not plugin_deferrable:
+            raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
+    elif name in _CONTROL_PLANE_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
     elif name.startswith(_HOST_TOUCHING_PREFIXES):
         raise_to(Severity.HIGH, "host_execution", "command starts or controls host processes/browser state")
@@ -403,5 +461,24 @@ def compact_params(params: dict[str, Any]) -> str:
         if len(rendered) > 2000:
             return rendered[:2000] + "...<truncated>"
         return rendered
+    except Exception:
+        return "{}"
+
+
+def review_params(params: dict[str, Any]) -> str:
+    """Untruncated operator-review rendering with credential values redacted.
+
+    ``compact_params`` is a journal summary, not a review surface.  Approving
+    a hash-bound action while seeing only a truncated prefix would make the
+    operator blind to the payload they authorize, so pending approvals keep
+    this complete redacted projection.  Secret-named values remain masked to
+    avoid creating a new at-rest credential store.
+    """
+    try:
+        return json.dumps(
+            redact_value(params, string_limit=None),
+            ensure_ascii=False,
+            sort_keys=True,
+        )
     except Exception:
         return "{}"
