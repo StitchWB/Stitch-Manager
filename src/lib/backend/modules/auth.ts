@@ -415,12 +415,12 @@ export async function deleteUser(id: string | number, transferTo?: string | numb
  * Admin-only; returns the persisted value.
  * @throws {Error} with `status` property = 401 (unauthenticated) or 403 (non-admin).
  */
-export async function setLoginPolicy(enforceLogin: boolean): Promise<boolean> {
+export async function setLoginPolicy(enforceLogin: boolean, operatorPassword?: string): Promise<boolean> {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/policy`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ enforce_login: enforceLogin }),
+    body: JSON.stringify({ enforce_login: enforceLogin, operatorPassword }),
   });
 
   const data = (await parseJson(response)) as { enforce_login?: boolean; detail?: string } | null;
@@ -514,12 +514,12 @@ export async function getPermissionsMatrix(): Promise<{
  * The admin column is immutable server-side; attempts to mutate it return 400.
  * @throws {Error} with `status` property = 400 on validation (admin column), 401/403 on auth.
  */
-export async function setPermission(role: string, key: string, allowed: boolean): Promise<void> {
+export async function setPermission(role: string, key: string, allowed: boolean, operatorPassword?: string): Promise<void> {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/admin/permissions`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ role, key, allowed }),
+    body: JSON.stringify({ role, key, allowed, operatorPassword }),
   });
 
   const data = (await parseJson(response)) as { detail?: string } | null;

@@ -119,11 +119,11 @@ async def apply_compression_config_update(body: CompressionConfigUpdate) -> dict
 @router.post("/config")
 async def compression_config_update(body: CompressionConfigUpdate, request: Request):
     """Update compression configuration (persisted to settings)."""
-    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+    from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard(
         "compression_config_update",
         body.model_dump(),
-        await request_caller_role(request),
+        request=request,
     )
     return await apply_compression_config_update(body)

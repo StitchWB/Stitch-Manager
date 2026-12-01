@@ -156,7 +156,19 @@ class SchedulerWorker:
     async def _run_task(self, task: ScheduledTask) -> str:
         """Execute the actual task logic."""
         tt = task.task_type
-        config = json.loads(task.config) if task.config else {}
+        raw_config = json.loads(task.config) if task.config else {}
+        if not isinstance(raw_config, dict):
+            raw_config = {}
+        # Task config is stored as an opaque JSON string, so dispatcher-time
+        # caller-metadata stripping cannot see inside it.  The worker is a
+        # server-side system actor: never trust identity keys smuggled in the
+        # serialized config, and execute provider handlers as admin instead.
+        from stitch_backend.core.invoke import strip_caller_metadata
+
+        config = strip_caller_metadata(raw_config)
+        if not isinstance(config, dict):
+            config = {}
+        config["_caller_role"] = "admin"
 
         if tt.type == "registerProvider":
             return await self._execute_register(tt.provider or "", config)
@@ -169,7 +181,7 @@ class SchedulerWorker:
         elif tt.type == "refreshTokenPool":
             return await self._execute_pool_refresh(tt.provider or "outlook", config)
         elif tt.type == "customScript":
-            return await self._execute_script(tt.script_path or "", config)
+            return await self._execute_script(tt.script_path or "", config, tt.script_sha256)
         else:
             raise RuntimeError(f"unknown task type: {tt.type}")
 
@@ -239,19 +251,63 @@ class SchedulerWorker:
         except Exception as exc:
             raise RuntimeError(f"Token pool refresh failed: {exc}") from exc
 
-    async def _execute_script(self, script_path: str, config: dict) -> str:
+    async def _execute_script(self, script_path: str, config: dict, expected_sha256: str | None = None) -> str:
+        """Run a scheduled customScript under the python_jobs sandbox semantics.
+
+        Fail-closed artifact binding: the digest pinned at creation/update time
+        must match the bytes on disk at execution time.  Legacy rows without a
+        pinned digest are refused — the worker runs with no operator context to
+        decide intent, so re-saving the task (which re-pins the digest through
+        the approval flow) is the only migration path.
+        """
+        import hashlib
+        from pathlib import Path
+
+        from stitch_backend.domains.python_jobs.sandbox import (
+            sanitized_subprocess_env,
+            validate_python_binary,
+            validate_python_script,
+        )
+        from stitch_backend.domains.scheduler.service import resolve_script_path
+
         logger.info("[TaskExecutor] Running script: %s", script_path)
+        if not script_path:
+            raise RuntimeError("customScript task has no scriptPath")
+        if not expected_sha256:
+            raise RuntimeError(
+                "customScript task has no pinned scriptSha256 — refusing to execute "
+                "an unbound artifact; re-save the task to pin the script digest"
+            )
+        try:
+            validated_script = validate_python_script(resolve_script_path(script_path))
+            python_binary = validate_python_binary(sys.executable)
+        except ValueError as exc:
+            raise RuntimeError(f"Script validation failed: {exc}") from exc
+        actual_sha256 = hashlib.sha256(Path(validated_script).read_bytes()).hexdigest()
+        if actual_sha256 != expected_sha256:
+            raise RuntimeError(
+                "script content does not match the digest pinned at scheduling time — "
+                "possible tampering; refusing to execute"
+            )
         try:
             proc = await asyncio.create_subprocess_exec(
                 # Scheduled user scripts must inherit the backend interpreter
                 # (venv/bundle), not whatever `python` resolves to on PATH.
-                sys.executable, script_path,
+                python_binary, validated_script,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
+                # Never inherit backend credentials (tokens, cookies, API keys).
+                env=sanitized_subprocess_env(),
             )
             stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=300)
             return stdout.decode(errors="replace")
         except TimeoutError:
+            if proc.returncode is None:
+                proc.kill()
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=5)
+                except TimeoutError:
+                    pass
             raise RuntimeError("Script timed out after 300s") from None
         except Exception as exc:
             raise RuntimeError(f"Script execution failed: {exc}") from exc

@@ -187,6 +187,7 @@ def install_package(
 
     try:
         _copy_tree(source_dir, staging)
+        _reject_bytecode_caches(staging)
         _verify_signature(staging, manifest, public_key_b64)
         _atomic_replace_dir(staging, target)
     except Exception:
@@ -246,6 +247,15 @@ def _copy_tree(src: Path, dst: Path) -> None:
             shutil.copytree(entry, target)
         else:
             shutil.copy2(entry, target)
+
+
+def _reject_bytecode_caches(root: Path) -> None:
+    """Fail closed on unsigned executable bytecode artifacts."""
+    for path in root.rglob("*"):
+        if path.is_dir() and path.name == "__pycache__":
+            raise InstallError("unsigned_bytecode", f"package contains bytecode cache directory: {path}")
+        if path.is_file() and path.suffix in {".pyc", ".pyo"}:
+            raise InstallError("unsigned_bytecode", f"package contains bytecode artifact: {path}")
 
 
 def _verify_signature(

@@ -472,11 +472,16 @@ async def cmd_initialize_app(params: dict) -> dict:
         registration_service = None  # type: ignore[assignment]
 
     async def _op(session):
-        # Get settings
-        settings = await SettingsService(session).get_all()
+        # Get settings for this caller only; nested JSON credentials are
+        # masked for non-admin bootstrap consumers below.
+        settings = await SettingsService(session).get_all(owner_id=params.get("_caller_user_id"))
 
         # Get accounts and serialize manually
-        accounts_list = await AccountService(session).list_accounts()
+        accounts_list = await AccountService(session).list_accounts(
+            owner_id=params.get("_caller_user_id"),
+            caller_uid=params.get("_caller_user_id"),
+            include_secrets=False,
+        )
         accounts = [acc.model_dump(mode="json", by_alias=True) for acc in accounts_list]
 
         # Get dashboard stats
@@ -487,11 +492,27 @@ async def cmd_initialize_app(params: dict) -> dict:
         total_accounts = total.scalar() or 0
         active_accounts_count = active.scalar() or 0
 
-        # Get TOTP keys — resolved via SPI so a healthy stitch-totp plugin
-        # store is served instead of the core table.
-        from stitch_backend.core.spi import SPI_TOTP, resolve
+        # Bootstrap must not become a cross-user TOTP export.  Prefer the
+        # caller-scoped domain command when available; SPI list_keys() itself
+        # is an operator/internal raw store view and intentionally includes
+        # every secret.
+        try:
+            from stitch_backend.core.spi import SPI_TOTP, resolve
 
-        totp_keys = await resolve(SPI_TOTP).list_keys()
+            totp_provider = resolve(SPI_TOTP)
+            list_visible = getattr(totp_provider, "list_visible_keys", None)
+            if list_visible is None:
+                totp_keys = []
+            else:
+                totp_keys = await list_visible(params.get("_caller_user_id"))
+        except Exception:
+            # Fail closed: SPI list_keys() is an unscoped raw secret-store export
+            # and must never become a bootstrap fallback.
+            totp_keys = []
+        if params.get("_caller_role") != "admin":
+            for key in totp_keys:
+                if isinstance(key, dict) and not key.get("mine"):
+                    key["secret"] = None
 
         # Get scheduled tasks
         tasks_list = await get_tasks(session)
@@ -512,8 +533,10 @@ async def cmd_initialize_app(params: dict) -> dict:
         else:
             background_manager_config = BackgroundManagerConfig.model_validate({}).model_dump(mode="json", by_alias=True)
 
+        from stitch_backend.domains.settings.commands import redact_settings_for_caller
+
         return {
-            "settings": settings,
+            "settings": redact_settings_for_caller(settings, params),
             "accounts": accounts,
             "activeAccounts": dict(_ACTIVE_ACCOUNTS),
             "dashboardStats": {
@@ -597,7 +620,14 @@ async def cmd_initialize_app(params: dict) -> dict:
             }
 
     registration_jobs = (
-        [registration_service.to_frontend_dict(j) for j in jobs]
+        [
+            registration_service.to_frontend_dict(
+                j,
+                caller_user_id=params.get("_caller_user_id"),
+                caller_role=params.get("_caller_role"),
+            )
+            for j in jobs
+        ]
         if registration_service is not None
         else []
     )
@@ -615,6 +645,28 @@ async def cmd_initialize_app(params: dict) -> dict:
 # Proxy config (replaces stubs — backed by settings table)
 # =============================================================================
 
+_PROXY_SECRET_KEYS = {"password", "managementkey", "freemodelapikey"}
+
+
+def _can_read_proxy_secrets(params: dict) -> bool:
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return True
+    return params.get("_caller_role") == "admin"
+
+
+def _mask_proxy_secrets(value):
+    if isinstance(value, dict):
+        return {
+            key: ("[redacted]" if str(key).lower() in _PROXY_SECRET_KEYS and val else _mask_proxy_secrets(val))
+            for key, val in value.items()
+        }
+    if isinstance(value, list):
+        return [_mask_proxy_secrets(item) for item in value]
+    return value
+
+
 @command("get_proxy_config", readonly=True)
 async def cmd_get_proxy_config(db: AsyncSession, params: dict) -> dict:
     """Return proxy configuration from settings."""
@@ -629,13 +681,14 @@ async def cmd_get_proxy_config(db: AsyncSession, params: dict) -> dict:
     row = result.first()
     if row and row[0]:
         try:
-            return cast("dict[str, Any]", json.loads(row[0]))
+            data = cast("dict[str, Any]", json.loads(row[0]))
+            return data if _can_read_proxy_secrets(params) else _mask_proxy_secrets(data)
         except (json.JSONDecodeError, TypeError):
             pass
     return {"enabled": False, "proxyType": "http", "proxies": []}
 
 
-@command("save_proxy_config")
+@command("save_proxy_config", admin_only=True, risk_categories=("control_plane_mutation", "network_egress"), approval_class="once")
 async def cmd_save_proxy_config(db: AsyncSession, params: dict) -> None:
     """Persist proxy configuration to settings."""
     import json
@@ -678,7 +731,8 @@ async def cmd_get_proxy_settings(db: AsyncSession, params: dict) -> dict:
         try:
             data = json.loads(row[0])
             if isinstance(data, dict):
-                return cast("dict[str, Any]", _strip_routing_strategy(data))
+                stripped = cast("dict[str, Any]", _strip_routing_strategy(data))
+                return stripped if _can_read_proxy_secrets(params) else _mask_proxy_secrets(stripped)
         except (json.JSONDecodeError, TypeError):
             pass
     return {
@@ -724,7 +778,7 @@ async def cmd_get_proxy_debug_logs(db: AsyncSession, params: dict) -> list:
     return cast("list[Any]", cast("dict[Any, Any]", result).get("logs", []))
 
 
-@command("clear_proxy_debug_logs")
+@command("clear_proxy_debug_logs", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_clear_proxy_debug_logs(db: AsyncSession, params: dict) -> int:
     """Clear proxy debug logs from app_logs table."""
     from stitch_backend.domains.logging.service import LoggingService
@@ -742,7 +796,7 @@ async def cmd_get_request_history(db: AsyncSession, params: dict) -> dict:
     return {"items": items, "total": len(items)}
 
 
-@command("clear_request_history")
+@command("clear_request_history", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_clear_request_history(db: AsyncSession, params: dict) -> int:
     """Clear the per-request trace buffer."""
     from stitch_backend.domains.ai_proxy.request_trace import get_request_trace_store

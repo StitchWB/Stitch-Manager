@@ -89,7 +89,7 @@ def _entry_to_response(
     ``sharedGroupNames`` mirrors the gateway CredentialResponse addition.
     """
     username = _load_secret(entry.username) if entry.username else None
-    password = _load_secret(entry.password) if entry.password else None
+    has_password = bool(entry.password)
     result: dict[str, Any] = {
         "id": entry.id,
         "label": entry.label,
@@ -103,8 +103,11 @@ def _entry_to_response(
     }
     if username is not None:
         result["username"] = username
-    if password is not None:
-        result["password"] = password
+    # Proxy passwords are write-only credential material.  Runtime resolution
+    # decrypts them server-side; ordinary list/get/mutation responses expose
+    # only presence metadata so a shared-library listing cannot become a
+    # credential export.
+    result["hasPassword"] = has_password
     if entry.notes is not None:
         result["notes"] = entry.notes
     if entry.last_test_at is not None:
@@ -333,7 +336,7 @@ async def cmd_preview_bulk(db: AsyncSession, params: dict) -> dict:
 # ── Runtime URLs ──────────────────────────────────────────────────────────────
 
 
-@command("get_proxy_library_runtime_proxy_url", readonly=True)
+@command("get_proxy_library_runtime_proxy_url", readonly=True, risk_categories=("secret_access",))
 async def cmd_get_runtime_url(db: AsyncSession, params: dict) -> str | None:
     """Resolve a proxy library entry ID to a proxy URL.
 
@@ -381,7 +384,7 @@ async def _account_affinity_url(
     return f"{entry.proxy_type}://{auth}@{entry.host}:{entry.port}"
 
 
-@command("get_proxy_library_runtime_proxy_map", readonly=True)
+@command("get_proxy_library_runtime_proxy_map", readonly=True, risk_categories=("secret_access",))
 async def cmd_get_runtime_map(db: AsyncSession, params: dict) -> dict[str, str]:
     """Get a map of entry ID → proxy URL for all enabled visible entries."""
     uid = _caller_uid(params)

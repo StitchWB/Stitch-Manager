@@ -27,7 +27,7 @@ import os
 from typing import Annotated, Any, cast
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from pydantic import BaseModel, Field
 
 from stitch_backend.core.command_registry import register_command
@@ -215,7 +215,7 @@ async def list_codes(unused_only: bool = Query(default=False)) -> DistCodesRespo
 
 
 @router.post("/issue-code", response_model=DistIssueResponse)
-async def issue_code(body: DistIssueRequest) -> DistIssueResponse:
+async def issue_code(body: DistIssueRequest, request: Request) -> DistIssueResponse:
     """POST /api/dist/issue-code — proxy to upstream ``POST /admin/issue-code``.
 
     Forwards ``entitlements``, ``count``, ``ttl_minutes``, ``label`` as given.
@@ -235,6 +235,10 @@ async def issue_code(body: DistIssueRequest) -> DistIssueResponse:
     if body.label is not None:
         payload["label"] = body.label
 
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard("dist_issue_code", payload, request=request)
+
     async with _make_client() as client:
         try:
             resp = await client.post(url, json=payload, headers=_upstream_headers())
@@ -252,7 +256,7 @@ async def issue_code(body: DistIssueRequest) -> DistIssueResponse:
 
 
 @router.post("/revoke-code", response_model=DistRevokeResponse)
-async def revoke_code(body: DistRevokeRequest) -> DistRevokeResponse:
+async def revoke_code(body: DistRevokeRequest, request: Request) -> DistRevokeResponse:
     """POST /api/dist/revoke-code — proxy to upstream ``POST /admin/revoke-code``.
 
     Forwards ``{code_id: int}``.  Upstream 404 (unknown code) and 409
@@ -264,6 +268,10 @@ async def revoke_code(body: DistRevokeRequest) -> DistRevokeResponse:
 
     url = f"{server_url()}/admin/revoke-code"
     payload = {"code_id": body.code_id}
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard("dist_revoke_code", payload, request=request)
+
     async with _make_client() as client:
         try:
             resp = await client.post(url, json=payload, headers=_upstream_headers())
@@ -405,6 +413,7 @@ async def list_plugin_audience() -> DistAudienceListResponse:
 async def set_plugin_audience(
     plugin_id: str,
     body: DistAudienceSetRequest,
+    request: Request,
     user: Annotated[User, Depends(require_role("admin"))],
 ) -> DistAudienceSetResponse:
     """PUT /api/dist/plugin-audience/{plugin_id} — set audience + kill-switch.
@@ -417,6 +426,14 @@ async def set_plugin_audience(
     pre = _check_preconditions()
     if pre is not None:
         raise pre
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "dist_audience_set",
+        {"pluginId": plugin_id, "audience": body.audience},
+        request=request,
+    )
 
     url = f"{server_url()}/admin/plugin-audience/{plugin_id}"
     async with _make_client() as client:
@@ -445,6 +462,7 @@ async def set_plugin_audience(
 )
 async def reset_plugin_audience(
     plugin_id: str,
+    request: Request,
 ) -> DistAudienceResetResponse:
     """DELETE /api/dist/plugin-audience/{plugin_id} — reset audience to public.
 
@@ -454,6 +472,14 @@ async def reset_plugin_audience(
     pre = _check_preconditions()
     if pre is not None:
         raise pre
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "dist_audience_reset",
+        {"pluginId": plugin_id},
+        request=request,
+    )
 
     url = f"{server_url()}/admin/plugin-audience/{plugin_id}"
     async with _make_client() as client:
@@ -473,7 +499,7 @@ async def reset_plugin_audience(
     )
 
 
-@register_command("ack_monitoring_alerts")
+@register_command("ack_monitoring_alerts", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_ack_monitoring_alerts(params: dict) -> dict:
     """Silence monitoring alerts for ``hours`` (admin-only dispatcher command).
 

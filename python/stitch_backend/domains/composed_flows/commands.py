@@ -15,7 +15,7 @@ def _caller_uid(params: dict) -> int | None:
     return params.get("_caller_user_id")
 
 
-@command("upsert_composed_flow")
+@command("upsert_composed_flow", risk_categories=("control_plane_mutation", "execution"), approval_class="once")
 async def cmd_upsert_composed_flow(db: AsyncSession, params: dict) -> dict:
     """Create or update a composed flow."""
     from stitch_backend.domains.composed_flows.service import ComposedFlowService
@@ -43,7 +43,7 @@ async def cmd_list_composed_flows(db: AsyncSession, params: dict) -> list:
     return await svc.list_by_alias(alias, limit, owner_id=owner_id)
 
 
-@command("delete_composed_flow")
+@command("delete_composed_flow", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_delete_composed_flow(db: AsyncSession, params: dict) -> dict:
     """Delete a composed flow by ID."""
     from stitch_backend.domains.composed_flows.service import ComposedFlowService

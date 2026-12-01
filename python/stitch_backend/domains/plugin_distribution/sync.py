@@ -200,11 +200,22 @@ class PluginSyncService:
     ) -> None:
         """Download zip, unzip to temp dir, install via autoreg.plugin.install.
 
+        TRUST ROOT: package signatures are verified against the client-
+        embedded pinned public key (:func:`load_embedded_pubkey`) — NEVER
+        the server-supplied ``pubkey`` from the activation response.  The
+        server key is at most a hint: a compromised/malicious server could
+        otherwise ship its own keypair and sign arbitrary packages.  When
+        no embedded key is present the install fails closed.  A mismatch
+        between the server hint and the embedded key is logged as a
+        warning (possible server compromise or misconfiguration).
+
         Sends the auto-detected platform tag so the server serves the matching
         compiled artifact for platform-specific (Nuitka) plugins.  Platform-neutral
         ``.py`` plugins ignore the param server-side and fall back to their
         package_path, so this is safe for all plugin kinds.
         """
+        verify_key = _embedded_verify_pubkey(server_hint=pubkey)
+
         url = f"{server_url()}/plugins/{plugin_id}/{version}"
         client = self._ensure_client()
         resp = await client.get(
@@ -218,7 +229,7 @@ class PluginSyncService:
         try:
             with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
                 safe_extract_zip(zf, tmp_dir)
-            install_package(tmp_dir, public_key_b64=pubkey)
+            install_package(tmp_dir, public_key_b64=verify_key)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -359,6 +370,33 @@ def _atomic_write_text(path: Path, text: str) -> None:
                 tmp.unlink()
             except OSError:
                 pass
+
+
+def _embedded_verify_pubkey(server_hint: str = "") -> str:
+    """Return the client-embedded pinned plugin verification pubkey.
+
+    This is the ONLY trust root for official package signature
+    verification.  The server-supplied activation pubkey is a hint at
+    most: it is never used for verification, and a mismatch with the
+    embedded key is logged as a warning (key rotation or server
+    compromise).  Raises ``RuntimeError`` when no embedded key is
+    configured — verification must fail closed, never fall back to the
+    server-supplied key.
+    """
+    from autoreg.plugin.crypto import load_embedded_pubkey
+
+    embedded = load_embedded_pubkey()
+    if not embedded:
+        raise RuntimeError(
+            "no embedded plugin verification pubkey — refusing to verify "
+            "packages against a server-supplied key (fail closed)"
+        )
+    if server_hint and server_hint != embedded:
+        logger.warning(
+            "server-supplied pubkey does not match the embedded trust root "
+            "— ignoring the server key (possible rotation or compromise)"
+        )
+    return embedded
 
 
 # ── Cohort + version helpers ─────────────────────────────────────────────────

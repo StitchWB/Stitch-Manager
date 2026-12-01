@@ -9,6 +9,7 @@ import asyncio
 import sys
 
 from stitch_backend.core.command_registry import register_command
+from stitch_backend.domains.security_guard.redaction import scrub_secret_text
 
 
 @register_command("start_python_job", risk_categories=("execution",), approval_class="once")
@@ -84,7 +85,7 @@ async def cmd_get_python_job_status(params: dict) -> dict | None:
     }
 
 
-@register_command("send_python_job_control")
+@register_command("send_python_job_control", risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_send_python_job_control(params: dict) -> bool:
     """Send a control command to a running Python job."""
     from stitch_backend.domains.python_jobs.service import get_job_manager
@@ -133,14 +134,20 @@ async def cmd_run_python_script(params: dict) -> str:
             proc.communicate(), timeout=timeout_secs
         )
         if proc.returncode != 0:
-            return stderr.decode("utf-8", errors="replace")[:2000]
-        return stdout.decode("utf-8", errors="replace")
+            return scrub_secret_text(stderr.decode("utf-8", errors="replace")[:2000])
+        return scrub_secret_text(stdout.decode("utf-8", errors="replace"))
     except TimeoutError:
+        if 'proc' in locals() and proc.returncode is None:
+            proc.kill()
+            try:
+                await asyncio.wait_for(proc.wait(), timeout=5)
+            except TimeoutError:
+                pass
         return f"error: script timed out after {timeout_secs:.0f}s"
     except FileNotFoundError:
         return f"error: Python binary not found: {python_binary}"
     except Exception as e:
-        return f"error: {e}"
+        return f"error: {scrub_secret_text(str(e))}"
 
 
 @register_command("start_composed_flow_job", risk_categories=("execution",), approval_class="once")

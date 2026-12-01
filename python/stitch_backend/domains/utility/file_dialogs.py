@@ -133,7 +133,7 @@ async def cmd_save_file_dialog(params: dict) -> dict:
     return {"selected": result or None}
 
 
-@register_command("read_file_text", admin_only=True)
+@register_command("read_file_text", admin_only=True, risk_categories=("secret_access",))
 async def cmd_read_file_text(params: dict) -> dict:
     """Read a text file by path. Replaces `convertFileSrc(path)` + fetch.
 
@@ -161,12 +161,26 @@ async def cmd_read_file_text(params: dict) -> dict:
     return {"content": content, "size": size, "path": str(p)}
 
 
+# Frontend-origin events that are legitimate cross-tab synchronization
+# signals.  Everything else must originate server-side; otherwise any caller
+# could forge privileged-looking account/registration/security events in every
+# connected client merely by invoking this utility command.
+_ALLOWED_FRONTEND_EVENTS = frozenset({
+    "SETTINGS_UPDATED",
+    "settings.updated",
+    "PROXY_CONFIG_UPDATED",
+    "proxy.config_updated",
+})
+
+
 @register_command("emit_event")
 async def cmd_emit_event(params: dict) -> dict:
-    """Forward a frontend emit to the Python EventBus (for WS broadcast).
+    """Forward an allowlisted frontend sync event to the EventBus.
 
     Used when frontend calls `emit('SETTINGS_UPDATED', data)` so that
-    other WS-connected tabs also receive the event.
+    other WS-connected tabs also receive the event.  The command is not a
+    generic event-injection primitive: privileged operational events are
+    server-emitted only.
     """
     from stitch_backend.core.event_bus import event_bus
 
@@ -174,6 +188,10 @@ async def cmd_emit_event(params: dict) -> dict:
     data = params.get("data", {})
     if not event_name:
         raise ValueError("Missing 'event' parameter")
+    if event_name not in _ALLOWED_FRONTEND_EVENTS:
+        raise PermissionError(f"Event '{event_name}' cannot be emitted by clients")
+    if not isinstance(data, dict):
+        raise ValueError("Event 'data' must be an object")
 
     await event_bus.emit(event_name, data)
     return {"ok": True}

@@ -14,7 +14,7 @@ import logging
 from typing import TYPE_CHECKING, Any
 
 import httpx
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 
 from stitch_backend.database import run_in_read_session
 from stitch_backend.domains.auth.router import get_current_user, require_role
@@ -107,20 +107,31 @@ async def list_channels(owner_tg_id: int | None = Query(default=None)) -> Any:
 
 
 @admin_router.post("")
-async def create_channel(body: dict[str, Any]) -> Any:
+async def create_channel(body: dict[str, Any], request: Request) -> Any:
     """POST /api/partners/channels — proxy to ``POST /admin/partner-channels``."""
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard("partner_channel_create", body, request=request)
     return await _proxy("POST", "/admin/partner-channels", json_body=body)
 
 
 @admin_router.put("/{channel_id}")
-async def update_channel(channel_id: str, body: dict[str, Any]) -> Any:
+async def update_channel(channel_id: str, body: dict[str, Any], request: Request) -> Any:
     """PUT /api/partners/channels/{id} — proxy to ``PUT /admin/partner-channels/{id}``."""
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "partner_channel_update", {"channelId": channel_id, **body}, request=request,
+    )
     return await _proxy("PUT", f"/admin/partner-channels/{channel_id}", json_body=body)
 
 
 @admin_router.delete("/{channel_id}")
-async def delete_channel(channel_id: str) -> Any:
+async def delete_channel(channel_id: str, request: Request) -> Any:
     """DELETE /api/partners/channels/{id} — proxy to ``DELETE /admin/partner-channels/{id}``."""
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard("partner_channel_delete", {"channelId": channel_id}, request=request)
     return await _proxy("DELETE", f"/admin/partner-channels/{channel_id}")
 
 

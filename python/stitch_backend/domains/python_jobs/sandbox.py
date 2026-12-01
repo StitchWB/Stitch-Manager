@@ -120,7 +120,14 @@ def validate_python_binary(python_binary: str) -> str:
 def validate_python_script(script_path: str) -> str:
     """Require an existing Python file rather than an arbitrary executable."""
     candidate = str(script_path)
-    path = Path(candidate)
+    path = Path(candidate).expanduser()
+    if not path.is_absolute():
+        try:
+            from stitch_backend.config import REPO_ROOT
+
+            path = REPO_ROOT / path
+        except Exception:
+            path = path.absolute()
     if path.suffix.lower() != ".py":
         raise ValueError("scriptPath must point to a .py file")
     if not path.exists() or not path.is_file():

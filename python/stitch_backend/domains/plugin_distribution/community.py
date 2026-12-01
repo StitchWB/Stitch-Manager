@@ -328,7 +328,10 @@ async def install_community_plugin(
     For entries with a ``source`` field: build a :class:`PluginSourceSpec`
     and delegate to :func:`sources.install_from_source` (reusing the
     existing git/release machinery + trust gates).  The TOFU pin is checked
-    and recorded via :mod:`pins`.
+    and recorded via :mod:`pins` — pin-first: for git sources the resolved
+    commit SHA is verified against the pin store BEFORE any bytes are
+    written into ``plugins-local/``, so a mismatch never overwrites (or
+    destroys) the prior trusted install.
 
     For legacy entries (no ``source``): fall back to the zip-based
     :func:`install_community` flow unchanged.
@@ -370,7 +373,7 @@ async def install_community_plugin(
         }
 
     # Source-index install: delegate to install_from_source.
-    from .pins import check_and_record
+    from .pins import PinMismatchError, pin_reservation
     from .sources import PluginSourceSpec, install_from_source
 
     if parsed["kind"] == "git":
@@ -389,42 +392,55 @@ async def install_community_plugin(
         )
         pin_url = parsed["url"]
 
-    # Release mode: the pin (sha256) is known upfront — check before install.
+    # Release mode: the pin (sha256) is known upfront.  Hold the TOFU
+    # reservation across the install, but record it only after success so a
+    # failed first install cannot poison future installs of the same plugin.
     if parsed["kind"] == "release":
-        ok, msg = check_and_record(
-            plugin_id,
-            new_sha=parsed["sha256"],
-            url=pin_url,
-            force=force,
-        )
-        if not ok:
-            return {"success": False, "error": msg}
+        try:
+            with pin_reservation(
+                plugin_id,
+                new_sha=parsed["sha256"],
+                url=pin_url,
+                force=force,
+            ) as commit_pin:
+                result = await install_from_source(spec, trust=trust)
+                if result.get("success"):
+                    commit_pin()
+                return result
+        except PinMismatchError as exc:
+            return {"success": False, "error": str(exc)}
 
-    result = await install_from_source(spec, trust=trust)
-    if not result.get("success"):
-        return result
+    # Git mode: the pin (commit SHA) is only known after clone.  The pin_gate
+    # closure is invoked by install_from_source AFTER the clone resolves the
+    # SHA but BEFORE anything is written into plugins-local.  The reservation
+    # stays held for the remainder of the install and is committed only on
+    # success.
+    reservation: dict[str, Any] = {}
 
-    # Git mode: the pin (commit SHA) is only known after clone — check now.
-    if parsed["kind"] == "git":
-        pinned_sha = result.get("pinned_sha")
-        if not pinned_sha:
-            return {
-                "success": False,
-                "error": "git install succeeded but no commit SHA was pinned",
-            }
-        ok, msg = check_and_record(
+    def _pin_gate(pinned_sha: str) -> str | None:
+        cm = pin_reservation(
             plugin_id,
             new_sha=pinned_sha,
             url=pin_url,
             force=force,
         )
-        if not ok:
-            # The new (untrusted) install overwrote the prior one.
-            # Remove it so the user is not left with an untrusted package.
-            _remove_local_install(result.get("plugin_id", plugin_id))
-            return {"success": False, "error": msg}
+        try:
+            commit = cm.__enter__()
+        except PinMismatchError as exc:
+            return str(exc)
+        reservation["cm"] = cm
+        reservation["commit"] = commit
+        return None
 
-    return result
+    try:
+        result = await install_from_source(spec, trust=trust, pin_gate=_pin_gate)
+        if result.get("success") and "commit" in reservation:
+            reservation["commit"]()
+        return result
+    finally:
+        cm = reservation.get("cm")
+        if cm is not None:
+            cm.__exit__(None, None, None)
 
 
 async def fetch_server_catalog() -> dict[str, Any]:
@@ -479,7 +495,7 @@ async def install_server_community(
             "error": f"server catalog entry has no release source: {plugin_id}@{version}",
         }
 
-    from .pins import check_and_record
+    from .pins import PinMismatchError, pin_reservation
 
     expected_sha = parsed["sha256"]
     url = parsed["url"]
@@ -523,21 +539,23 @@ async def install_server_community(
                 "reason": "checksum_mismatch",
             }
 
-        # TOFU gate against the verified canonical hash before installing.
-        ok, msg = check_and_record(plugin_id, new_sha=actual_sha, url=url, force=force)
-        if not ok:
-            return {"success": False, "error": msg}
-
-        target = _package_dir(plugin_id, version)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        staging = target.parent / f".{version}.tmp.{os.getpid()}"
-        if staging.exists():
-            shutil.rmtree(staging, ignore_errors=True)
-        shutil.copytree(src_pkg, staging)
+        # TOFU gate against the verified canonical hash before installing;
+        # record only after the atomic install succeeds.
         try:
-            _atomic_replace_dir(staging, target)
-        except OSError as exc:
-            return {"success": False, "error": f"install rename failed: {exc}"}
+            with pin_reservation(plugin_id, new_sha=actual_sha, url=url, force=force) as commit_pin:
+                target = _package_dir(plugin_id, version)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                staging = target.parent / f".{version}.tmp.{os.getpid()}"
+                if staging.exists():
+                    shutil.rmtree(staging, ignore_errors=True)
+                shutil.copytree(src_pkg, staging)
+                try:
+                    _atomic_replace_dir(staging, target)
+                except OSError as exc:
+                    return {"success": False, "error": f"install rename failed: {exc}"}
+                commit_pin()
+        except PinMismatchError as exc:
+            return {"success": False, "error": str(exc)}
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -557,18 +575,6 @@ def _find_package_in_extract(root: Path) -> Path | None:
     if len(entries) == 1 and (entries[0] / "plugin.json").is_file():
         return entries[0]
     return None
-
-
-def _remove_local_install(plugin_id: str) -> None:
-    """Best-effort remove a plugins-local/{id}/ install (TOFU rollback)."""
-    try:
-        from autoreg.plugin.layout import plugins_local_dir
-
-        dest = plugins_local_dir() / plugin_id
-        if dest.is_dir():
-            shutil.rmtree(dest, ignore_errors=True)
-    except Exception:  # noqa: BLE001 — best-effort cleanup
-        logger.warning("TOFU rollback: failed to remove %s", plugin_id)
 
 
 def _find_repo_root(extract_dir: Path) -> Path | None:

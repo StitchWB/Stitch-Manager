@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { safeInvoke } from '../lib/backend/core';
 import type { ProxyConfig } from '../types/generated';
+import { useEffectiveAdmin } from './useEffectiveAdmin';
 
 const defaultProxyConfig: ProxyConfig = {
   enabled: false,
@@ -11,6 +12,7 @@ const defaultProxyConfig: ProxyConfig = {
 };
 
 export function useProxyConfig() {
+  const isAdmin = useEffectiveAdmin();
   const [config, setConfig] = useState<ProxyConfig | null>(defaultProxyConfig);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +35,10 @@ export function useProxyConfig() {
   }, []);
 
   const saveConfig = useCallback(async (newConfig: ProxyConfig) => {
+    if (!isAdmin) {
+      setError('Admin role required');
+      return false;
+    }
     try {
       setError(null);
       await safeInvoke('save_proxy_config', { config: newConfig });
@@ -43,7 +49,7 @@ export function useProxyConfig() {
       setError(err instanceof Error ? err.message : 'Failed to save proxy config');
       return false;
     }
-  }, []);
+  }, [isAdmin]);
 
   useEffect(() => {
     queueMicrotask(() => {

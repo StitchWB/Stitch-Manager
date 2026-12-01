@@ -122,6 +122,7 @@ async def _credential_to_account(
     api_key: str | None = None
     oauth_token: str | None = None
     session_token: str | None = None
+    oauth_refresh_token: str | None = secret_row.refresh_token if secret_row else None
     if secret_row is not None:
         if credential.auth_type == "api_key":
             api_key = secret_row.secret_value
@@ -136,6 +137,7 @@ async def _credential_to_account(
             api_key = _mask_secret(api_key)
             oauth_token = _mask_secret(oauth_token)
             session_token = _mask_secret(session_token)
+            oauth_refresh_token = _mask_secret(oauth_refresh_token)
 
     now_ts = int(time.time())
 
@@ -156,7 +158,7 @@ async def _credential_to_account(
         "softQuotaRequestsDaily": metadata.get("softQuotaRequestsDaily"),
         "createdAt": _dt_to_ts(credential.created_at) or now_ts,
         "updatedAt": _dt_to_ts(credential.updated_at) or now_ts,
-        "oauthRefreshToken": secret_row.refresh_token if secret_row else None,
+        "oauthRefreshToken": oauth_refresh_token,
         "oauthExpiresAt": _dt_to_ts(secret_row.expires_at) if secret_row else None,
         "oauthScopes": metadata.get("oauthScopes"),
         "oauthTokenType": metadata.get("oauthTokenType"),

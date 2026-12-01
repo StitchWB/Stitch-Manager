@@ -7,6 +7,7 @@ import type { ProxyDebugLog } from '@/lib/backend/modules/aiProxy';
 import { Button, Checkbox, LoadingSpinner, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, askConfirm } from '@/components/ui';
 import { ButtonBase } from '@/components/ui/ButtonBase';
 import { useOverlayChrome } from '@/hooks/useOverlayChrome';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { t } from '@/lib/i18n';
 
 interface ProxyDebugDrawerProps {
@@ -20,6 +21,7 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
   const [selectedLog, setSelectedLog] = useState<ProxyDebugLog | null>(null);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const drawerRef = useOverlayChrome(isOpen, onClose);
+  const isAdmin = useEffectiveAdmin();
 
   const fetchLogs = useCallback(async () => {
     if (!isOpen) return;
@@ -101,14 +103,16 @@ export function ProxyDebugDrawer({ isOpen, onClose }: ProxyDebugDrawerProps) {
             >
               {loading ? <LoadingSpinner size="sm" /> : <RefreshCw className="w-3 h-3" />}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={handleClear}
-              className="h-7 px-2 text-xs text-red-400 hover:text-red-300"
-            >
-              <Trash2 className="w-3 h-3" />
-            </Button>
+            {isAdmin && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleClear}
+                className="h-7 px-2 text-xs text-red-400 hover:text-red-300"
+              >
+                <Trash2 className="w-3 h-3" />
+              </Button>
+            )}
             <ButtonBase
               onClick={onClose}
               className="p-1.5 text-slate-400 hover:text-white transition-colors"

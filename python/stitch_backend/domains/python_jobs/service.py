@@ -18,6 +18,11 @@ from datetime import UTC
 from pathlib import Path
 from typing import Any
 
+from stitch_backend.domains.security_guard.redaction import (
+    redact_secret_data,
+    scrub_secret_text,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -169,14 +174,18 @@ class PythonJobManager:
             job.exit_code = proc.returncode
             job.state = "succeeded" if proc.returncode == 0 else "failed"
             if proc.returncode != 0:
-                job.error = stderr.decode("utf-8", errors="replace")[:2000]
-            # Try to parse stdout as JSON result
+                job.error = scrub_secret_text(
+                    stderr.decode("utf-8", errors="replace")[:2000]
+                )
+            # Try to parse stdout as JSON result.  Job output is an
+            # observability surface: redact credentials before storing it in
+            # the manager because status queries and event consumers reuse it.
             out = stdout.decode("utf-8", errors="replace").strip()
             if out:
                 try:
-                    job.result_payload = json.loads(out)
+                    job.result_payload = redact_secret_data(json.loads(out))
                 except json.JSONDecodeError:
-                    job.result_payload = out
+                    job.result_payload = scrub_secret_text(out)
         except TimeoutError:
             job.state = "timedout"
             job.error = f"Job timed out after {timeout_secs:.0f}s"
@@ -186,7 +195,7 @@ class PythonJobManager:
                 pass
         except Exception as e:
             job.state = "failed"
-            job.error = str(e)
+            job.error = scrub_secret_text(str(e))
 
         job.finished_at = _iso_now()
 

@@ -527,7 +527,7 @@ async def cmd_get_kiro_patch_config(params: dict) -> dict[str, Any]:
     return result
 
 
-@register_command("apply_patch")
+@register_command("apply_patch", risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_apply_patch(params: dict) -> dict[str, Any]:
     """Apply patch to an IDE."""
     ide_type = params.get("ideType", "")
@@ -557,7 +557,7 @@ async def cmd_remove_patch(params: dict) -> dict[str, Any]:
     return result
 
 
-@register_command("restore_backup")
+@register_command("restore_backup", risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_restore_backup(params: dict) -> dict[str, Any]:
     """Restore a backup."""
     backup_id = params.get("backupId", "")
@@ -590,7 +590,7 @@ async def cmd_delete_backup(params: dict) -> None:
     _invalidate_ide_cache(ide_type)
 
 
-@register_command("launch_ide")
+@register_command("launch_ide", risk_categories=("execution",), approval_class="once")
 async def cmd_launch_ide(params: dict) -> dict[str, Any]:
     """Launch an IDE."""
     ide_id = params.get("ideId", "")

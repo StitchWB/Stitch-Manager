@@ -8,11 +8,13 @@ Tables are created via raw SQL in :func:`ensure_tables` (called from lifespan).
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import text
@@ -45,6 +47,10 @@ class TaskType:
     provider: str | None = None
     account_id: int | None = None
     script_path: str | None = None
+    # SHA-256 of the resolved script content, pinned server-side at
+    # creation / taskType-update time.  Executed only when the bytes on disk
+    # still match; rows without a digest fail closed (see worker).
+    script_sha256: str | None = None
 
 
 @dataclass
@@ -133,6 +139,8 @@ def _serialize_task_type(t: TaskType) -> str:
         d["accountId"] = t.account_id
     if t.script_path is not None:
         d["scriptPath"] = t.script_path
+    if t.script_sha256 is not None:
+        d["scriptSha256"] = t.script_sha256
     return json.dumps(d)
 
 
@@ -143,7 +151,55 @@ def _deserialize_task_type(raw: str) -> TaskType:
         provider=d.get("provider"),
         account_id=d.get("accountId"),
         script_path=d.get("scriptPath"),
+        # Absent in legacy rows -> None -> worker fails closed.
+        script_sha256=d.get("scriptSha256"),
     )
+
+
+# ── Script artifact binding ───────────────────────────────────────────────────
+
+
+def resolve_script_path(script_path: str) -> str:
+    """Resolve a task script path, relative paths anchored at REPO_ROOT.
+
+    Mirrors the python_jobs command behaviour so ``python/foo.py`` means the
+    same thing regardless of the backend process cwd.
+    """
+    from stitch_backend.config import REPO_ROOT
+
+    path = Path(script_path)
+    if not path.is_absolute():
+        path = REPO_ROOT / path
+    return str(path)
+
+
+def compute_script_sha256(script_path: str) -> str | None:
+    """Best-effort sha256 of the validated script content.
+
+    Returns None when the path is missing, not a ``.py`` file, or unreadable;
+    callers treat None as "unbound" and the worker fails closed on execution.
+    """
+    try:
+        from stitch_backend.domains.python_jobs.sandbox import validate_python_script
+
+        validated = validate_python_script(resolve_script_path(script_path))
+        return hashlib.sha256(Path(validated).read_bytes()).hexdigest()
+    except Exception:
+        return None
+
+
+def pin_script_digest(task_type: TaskType) -> None:
+    """Pin ``script_sha256`` server-side for customScript task types.
+
+    Always recomputed from the bytes on disk — a caller-supplied digest is
+    never trusted, since it would let the binding be detached from content.
+    """
+    if task_type.type != "customScript":
+        return
+    if not task_type.script_path:
+        task_type.script_sha256 = None
+        return
+    task_type.script_sha256 = compute_script_sha256(task_type.script_path)
 
 
 def _calculate_next_run(schedule: Schedule, from_time: int | None = None) -> int:
@@ -312,6 +368,9 @@ async def create_task(
 ) -> int:
     now = _now_ts()
     next_run = _calculate_next_run(schedule, now)
+    # Bind the exact approved script bytes at creation time; execution later
+    # re-verifies the digest so post-approval replacement fails closed.
+    pin_script_digest(task_type)
     result = await db.execute(text(
         "INSERT INTO scheduled_tasks (name, task_type, schedule, config, next_run, created_at, updated_at) "
         "VALUES (:name, :tt, :sched, :cfg, :nr, :now, :now)"

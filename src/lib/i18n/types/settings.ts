@@ -113,6 +113,9 @@ export interface SettingsTranslations {
       configOperatorPasswordPrompt: string;
       operatorSetupTitle: string;
       operatorSetupDescription: string;
+      operatorAccountProofTitle: string;
+      operatorAccountProofDescription: string;
+      currentOperatorPasswordPrompt: string;
       newOperatorPasswordPrompt: string;
       setOperatorPassword: string;
       operatorPasswordSaved: string;

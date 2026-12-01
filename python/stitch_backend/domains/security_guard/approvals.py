@@ -62,40 +62,40 @@ def _canonical_params(params: dict[str, Any]) -> str:
         return repr(sorted(stripped.items()))
 
 
-def _artifact_digest(value: Any) -> str | None:
+def _artifact_digest(value: Any) -> str:
     """Hash a local artifact file/directory used as an approval subject.
 
     Binding approval to bytes prevents the classic TOCTOU bypass where a path
     is approved while benign and replaced before the approved retry executes.
-    The digest is bounded and best-effort; unreadable or absent paths simply do
-    not contribute one.
+    Missing or unreadable artifacts are represented explicitly so retrying
+    after creation/repair cannot consume an approval granted for a different
+    byte-binding state.  Files are streamed rather than size-capped: omitting
+    bytes from the digest is worse than paying local disk I/O for a rare
+    operator-approved action.
     """
     if not isinstance(value, str) or not value:
-        return None
+        return "unavailable"
     try:
-        path = Path(value)
+        path = Path(value).expanduser()
         if not path.exists():
-            return None
+            return "missing"
         digest = hashlib.sha256()
-        total = 0
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
-        for file_path in files[:1000]:
+        for file_path in files:
             try:
                 rel = str(file_path.relative_to(path if path.is_dir() else path.parent))
-                data = file_path.read_bytes()
+                file_digest = hashlib.sha256()
+                with file_path.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+                        file_digest.update(chunk)
             except (OSError, ValueError):
-                continue
-            total += len(data)
-            if total > 64 * 1024 * 1024:
-                digest.update(b"<truncated>")
-                break
+                return "unreadable"
             digest.update(rel.encode("utf-8", errors="replace"))
-            digest.update(b"\x00")
-            digest.update(hashlib.sha256(data).digest())
+            digest.update(bytes([0]))
+            digest.update(file_digest.digest())
         return digest.hexdigest()
     except (OSError, ValueError):
-        return None
-
+        return "unreadable"
 
 def _canonical_artifact_value(key: str, value: Any, params: dict[str, Any]) -> Any:
     if not isinstance(value, str) or not value:
@@ -121,7 +121,8 @@ def _canonical_artifact_value(key: str, value: Any, params: dict[str, Any]) -> A
 def _artifact_digests(params: dict[str, Any]) -> dict[str, str]:
     keys = {
         "path", "pluginPath", "packagePath", "sourcePath", "archivePath", "artifactPath",
-        "scriptPath", "pythonBinary", "binaryPath", "executablePath", "filePath",
+        "scriptPath", "script", "pythonBinary", "binaryPath", "executablePath", "filePath",
+        "configPath", "inputFile", "csvPath",
     }
     result: dict[str, str] = {}
 
@@ -134,9 +135,7 @@ def _artifact_digests(params: dict[str, Any]) -> dict[str, str]:
                 label = f"{prefix}.{key_s}" if prefix else key_s
                 if key_s in keys:
                     canonical = _canonical_artifact_value(key_s, item, params)
-                    digest = _artifact_digest(canonical)
-                    if digest is not None:
-                        result[label] = digest
+                    result[label] = _artifact_digest(canonical)
                 if isinstance(item, (dict, list, tuple)):
                     walk(item, label, depth + 1)
         elif isinstance(value, (list, tuple)):

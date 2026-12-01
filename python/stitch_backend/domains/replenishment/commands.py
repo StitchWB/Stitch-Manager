@@ -33,7 +33,7 @@ async def cmd_get_status(params: dict) -> dict:
     return status
 
 
-@register_command("start_replenishment")
+@register_command("start_replenishment", risk_categories=("execution",), approval_class="once")
 async def cmd_start(params: dict) -> dict:
     """Start the background auto-replenishment loop."""
     from stitch_backend.domains.replenishment.service import get_replenishment_service
@@ -42,7 +42,7 @@ async def cmd_start(params: dict) -> dict:
     return {"running": True}
 
 
-@register_command("stop_replenishment")
+@register_command("stop_replenishment", risk_categories=("execution",), approval_class="once")
 async def cmd_stop(params: dict) -> dict:
     """Stop the background auto-replenishment loop."""
     from stitch_backend.domains.replenishment.service import get_replenishment_service
@@ -51,7 +51,7 @@ async def cmd_stop(params: dict) -> dict:
     return {"running": False}
 
 
-@register_command("trigger_replenishment")
+@register_command("trigger_replenishment", risk_categories=("execution",), approval_class="once")
 async def cmd_trigger(params: dict) -> dict:
     """Manually trigger one replenishment check cycle."""
     from stitch_backend.domains.replenishment.service import get_replenishment_service

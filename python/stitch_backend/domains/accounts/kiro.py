@@ -7,6 +7,7 @@ import logging
 from typing import TYPE_CHECKING
 
 from stitch_backend.domains.accounts.helpers import _to_response, _utcnow
+from stitch_backend.domains.accounts.listing import redact_account_response
 
 if TYPE_CHECKING:
     from stitch_backend.domains.accounts.service import AccountService
@@ -69,7 +70,7 @@ async def refresh_kiro_token(
                 "refreshed": False,
                 "message": "token still valid",
                 "expires_at": expires_at_str,
-                "account": _to_response(account),
+                "account": redact_account_response(_to_response(account)),
             }
 
     try:
@@ -113,7 +114,7 @@ async def refresh_kiro_token(
         "success": True,
         "refreshed": True,
         "expires_at": expires_at_str,
-        "account": _to_response(account),
+        "account": redact_account_response(_to_response(account)),
     }
 
 
@@ -165,7 +166,7 @@ async def check_kiro_account(
         return {
             "alive": False,
             "error": str(exc),
-            "account": _to_response(account),
+            "account": redact_account_response(_to_response(account)),
         }
 
     # Token expired — try refresh once
@@ -192,7 +193,7 @@ async def check_kiro_account(
                 return {
                     "alive": False,
                     "error": str(exc),
-                    "account": _to_response(account),
+                    "account": redact_account_response(_to_response(account)),
                 }
 
     # Update last_checked_at, status, quota, and error tracking
@@ -228,5 +229,5 @@ async def check_kiro_account(
         "region": health.region,
         "error": health.error,
         "checked_at": health.checked_at,
-        "account": _to_response(account),
+        "account": redact_account_response(_to_response(account)),
     }

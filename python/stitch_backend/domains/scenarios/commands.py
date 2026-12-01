@@ -124,7 +124,7 @@ async def cmd_list_recorded(params: dict) -> list:
     return items
 
 
-@register_command("upsert_recorded_scenario")
+@register_command("upsert_recorded_scenario", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_upsert_scenario(params: dict) -> dict:
     """Create or update a recorded scenario."""
     req = params.get("request", params)
@@ -175,7 +175,7 @@ async def cmd_upsert_scenario(params: dict) -> dict:
     }
 
 
-@register_command("update_recorded_scenario")
+@register_command("update_recorded_scenario", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_update_scenario(params: dict) -> dict:
     """Update a specific scenario by syncDir."""
     req = params.get("request", params)
@@ -478,7 +478,7 @@ async def cmd_list_revisions(params: dict) -> list:
     return revisions
 
 
-@register_command("rollback_recorded_scenario")
+@register_command("rollback_recorded_scenario", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_rollback_scenario(params: dict) -> dict:
     """Rollback a scenario to a previous version (simplified stub)."""
     req = params.get("request", params)

@@ -44,7 +44,7 @@ from .activation import ActivationService
 from .community import (
     _community_root,
     fetch_catalog,
-    install_community,
+    install_community_plugin,
     install_server_community,
     list_installed_community,
 )
@@ -675,7 +675,7 @@ async def _install_community_latest(plugin_id: str) -> dict[str, Any]:
     if not versions:
         return await install_server_community(plugin_id)
     latest = max(versions, key=lambda v: _safe_semver(v))
-    return await install_community(plugin_id, latest)
+    return await install_community_plugin(plugin_id, latest)
 
 
 @register_command("uninstall_marketplace_plugin", risk_categories=("control_plane_mutation",), approval_class="once")

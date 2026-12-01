@@ -27,10 +27,11 @@ import shutil
 import subprocess
 import tarfile
 import tempfile
+import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import httpx
 
@@ -40,6 +41,9 @@ from autoreg.plugin.layout import plugins_local_dir
 from autoreg.plugin.loader import _community_enabled, _community_services_enabled
 
 from .community import _atomic_replace_dir, _package_dir
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 
@@ -132,6 +136,33 @@ def _fetch_git(spec: PluginSourceSpec, dest_dir: Path) -> Path:
         shutil.rmtree(tmp_clone, ignore_errors=True)
 
 
+def _validate_git_url(url: str) -> None:
+    """Reject remote-helper transports and unsafe URL schemes.
+
+    ``ext::`` URLs can execute a transport command when enabled in local Git
+    configuration, so plugin source URLs are restricted to ordinary network
+    schemes, SCP-style SSH, or local filesystem paths used by development
+    fixtures.
+    """
+    from urllib.parse import urlsplit
+
+    stripped = url.strip()
+    if stripped != url or not stripped or any(ch.isspace() for ch in stripped):
+        raise SourceError("bad_url", f"unsafe git url: {url!r}")
+    if "::" in stripped:
+        raise SourceError("bad_url", f"remote-helper git urls are forbidden: {url!r}")
+    scheme = urlsplit(stripped).scheme.lower()
+    if scheme and scheme not in {"https", "ssh", "file"}:
+        raise SourceError("bad_url", f"unsupported git url scheme: {scheme!r}")
+
+
+def _git_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env["GIT_PROTOCOL_FROM_USER"] = "0"
+    env["GIT_ALLOW_PROTOCOL"] = "https:ssh:file"
+    return env
+
+
 def _git_clone(url: str, ref: str, dest: Path) -> None:
     """Clone url@ref into dest (depth 1 for branches/tags, full for SHA).
 
@@ -140,6 +171,7 @@ def _git_clone(url: str, ref: str, dest: Path) -> None:
     controlled values can never be parsed as git options (argument
     injection, e.g. ``--upload-pack=...``).
     """
+    _validate_git_url(url)
     if url.startswith("-"):
         raise SourceError(
             "bad_url", f"git url must not start with '-': {url!r}"
@@ -152,7 +184,7 @@ def _git_clone(url: str, ref: str, dest: Path) -> None:
         # Shallow clone by SHA is unreliable across git versions / hosts.
         result = subprocess.run(
             ["git", "clone", "--quiet", "--", url, str(dest)],
-            capture_output=True, text=True, timeout=_GIT_TIMEOUT,
+            capture_output=True, text=True, timeout=_GIT_TIMEOUT, env=_git_env(),
         )
         if result.returncode != 0:
             raise SourceError(
@@ -161,7 +193,7 @@ def _git_clone(url: str, ref: str, dest: Path) -> None:
             )
         result = subprocess.run(
             ["git", "-C", str(dest), "checkout", "--quiet", "--", ref],
-            capture_output=True, text=True, timeout=_GIT_TIMEOUT,
+            capture_output=True, text=True, timeout=_GIT_TIMEOUT, env=_git_env(),
         )
         if result.returncode != 0:
             raise SourceError(
@@ -171,7 +203,7 @@ def _git_clone(url: str, ref: str, dest: Path) -> None:
     else:
         result = subprocess.run(
             ["git", "clone", "--depth", "1", "--branch", ref, "--quiet", "--", url, str(dest)],
-            capture_output=True, text=True, timeout=_GIT_TIMEOUT,
+            capture_output=True, text=True, timeout=_GIT_TIMEOUT, env=_git_env(),
         )
         if result.returncode != 0:
             raise SourceError(
@@ -203,14 +235,24 @@ def _looks_like_sha(ref: str) -> bool:
 
 
 async def _fetch_release(spec: PluginSourceSpec, dest_dir: Path) -> Path:
-    """Download tarball, verify sha256 BEFORE extract, locate package dir."""
+    """Download tarball, verify sha256 BEFORE extract, locate package dir.
+
+    Fails closed: a release source without ``expected_sha256`` is refused
+    outright — an unverified mutable artifact must never be extracted or
+    installed (the checksum is what binds the install to the bytes the
+    user approved).
+    """
     if not spec.url:
         raise SourceError("no_url", "release source requires url")
+    if not spec.expected_sha256:
+        raise SourceError(
+            "no_checksum", "release source requires expected_sha256 (fail closed)"
+        )
 
     data = await _download_or_read(spec.url, auth_token=spec.auth_token)
 
     actual_sha = hashlib.sha256(data).hexdigest()
-    if spec.expected_sha256 and actual_sha != spec.expected_sha256:
+    if actual_sha != spec.expected_sha256:
         raise SourceError(
             "checksum_mismatch",
             f"sha256 mismatch: expected {spec.expected_sha256}, got {actual_sha}",
@@ -294,11 +336,23 @@ def _find_package_dir(root: Path, max_depth: int = 2) -> Path | None:
 
 
 def _copy_package(src: Path, dst: Path) -> None:
-    """Copy package tree from src to dst (overwrites dst)."""
-    if dst.exists():
-        shutil.rmtree(dst, ignore_errors=True)
+    """Copy package tree from src to dst (atomic-ish overwrite).
+
+    The tree is staged under a sibling temp name and swapped into place,
+    so a mid-copy failure never leaves ``dst`` half-written or deleted —
+    callers installing over a prior trusted copy keep it intact on error.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(src, dst)
+    staging = dst.parent / f".{dst.name}.tmp.{os.getpid()}.{uuid.uuid4().hex}"
+    if staging.exists():
+        shutil.rmtree(staging, ignore_errors=True)
+    try:
+        shutil.copytree(src, staging)
+        _atomic_replace_dir(staging, dst)
+    except Exception:
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        raise
 
 
 def _write_source_sidecar(pkg_dir: Path, data: dict[str, Any]) -> None:
@@ -317,22 +371,53 @@ def _now_iso() -> str:
 
 
 async def install_from_source(
-    spec: PluginSourceSpec, *, trust: bool = False,
+    spec: PluginSourceSpec,
+    *,
+    trust: bool = False,
+    pin_gate: Callable[[str], str | None] | None = None,
 ) -> dict[str, Any]:
     """Fetch + install a plugin from spec, respecting trust tiers.
+
+    ``pin_gate`` is an optional callable ``(pinned_sha: str) -> str | None``
+    invoked for git sources AFTER the clone resolves the commit SHA but
+    BEFORE anything is written into ``plugins-local/``.  When it returns a
+    non-None error message the install is refused (``reason=pin_mismatch``)
+    and any prior install is left byte-for-byte untouched — a TOFU pin
+    mismatch can never overwrite the trusted copy.  Because git refs are
+    mutable, the pinned commit SHA (not the ref) is what identifies the
+    installed bytes; it is resolved at clone time via ``git rev-parse``
+    and recorded in the ``.source.json`` sidecar.
 
     Returns ``{success, plugin_id, version, pinned_sha?}`` on success,
     or ``{success: False, error, reason?}`` on failure.
     """
     tmp_dir = Path(tempfile.mkdtemp(prefix="stitch-src-install-"))
     try:
+        if spec.type == "git":
+            # Trust policy is evaluated before any network/transport helper can run.
+            _gate_dev(trust)
         pkg_dir = await fetch(spec, tmp_dir)
         manifest = read_manifest(pkg_dir)
 
         if spec.type == "git":
-            _gate_dev(trust)
-            _install_to_local(pkg_dir, manifest)
             pinned = _read_sidecar_sha(pkg_dir)
+            if not pinned:
+                # Fail closed: a git install without a resolved commit SHA
+                # can never satisfy the pin-first contract.
+                return {
+                    "success": False,
+                    "error": "git fetch produced no pinned commit SHA",
+                    "reason": "no_pinned_sha",
+                }
+            if pin_gate is not None:
+                gate_error = pin_gate(pinned)
+                if gate_error:
+                    return {
+                        "success": False,
+                        "error": gate_error,
+                        "reason": "pin_mismatch",
+                    }
+            _install_to_local(pkg_dir, manifest)
             return {
                 "success": True,
                 "plugin_id": manifest.id,
@@ -399,23 +484,34 @@ def _gate_community(kind: str) -> None:
 def _install_to_local(pkg_dir: Path, manifest: Any) -> None:
     """Install to plugins-local/{id}/ (dev tier, like dev_install).
 
-    After copying, refreshes ``<pkg>/<module>/_vendor/`` from the canonical
-    ``autoreg/plugin/rpc.py`` so the git-source install is standalone —
-    same vendoring refresh ``publish.dev_install`` performs.  Import
-    direction note: ``stitch_plugin_tools`` never imports ``stitch_backend``
-    (zone-1), so this backend → tools import is acyclic; the lazy import
-    mirrors ``dev_install``.
+    Atomic-ish: the package is copied into a staging dir and vendored
+    THERE, then swapped into place with :func:`_atomic_replace_dir` (which
+    restores the previous install when the swap itself fails).  The prior
+    trusted install is NEVER deleted before the new package is fully
+    staged — a mid-copy or vendoring failure leaves it byte-for-byte
+    intact.  Import direction note: ``stitch_plugin_tools`` never imports
+    ``stitch_backend`` (zone-1), so this backend → tools import is
+    acyclic; the lazy import mirrors ``dev_install``.
     """
     dest = plugins_local_dir() / manifest.id
-    if dest.exists():
-        shutil.rmtree(dest, ignore_errors=True)
     dest.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copytree(pkg_dir, dest)
+    staging = dest.parent / f".{manifest.id}.tmp.{os.getpid()}.{uuid.uuid4().hex}"
+    if staging.exists():
+        shutil.rmtree(staging, ignore_errors=True)
+    try:
+        shutil.copytree(pkg_dir, staging)
 
-    module = manifest.entry.get("module") if manifest.entry else None
-    if module and (dest / module).is_dir():
-        from stitch_plugin_tools.vendoring import vendor_all
-        vendor_all(dest / module)
+        module = manifest.entry.get("module") if manifest.entry else None
+        if module and (staging / module).is_dir():
+            from stitch_plugin_tools.vendoring import vendor_all
+            vendor_all(staging / module)
+
+        _atomic_replace_dir(staging, dest)
+    except Exception:
+        # Staging never swapped in — clean it up; dest is untouched.
+        if staging.exists():
+            shutil.rmtree(staging, ignore_errors=True)
+        raise
 
 
 def _install_to_community(pkg_dir: Path, plugin_id: str, version: str) -> None:

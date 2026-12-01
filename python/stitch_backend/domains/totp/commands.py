@@ -97,7 +97,7 @@ def _key_to_dict(
 # list_totp_keys
 # ═════════════════════════════════════════════════════════════════════════════
 
-@command("list_totp_keys", readonly=True)
+@command("list_totp_keys", readonly=True, risk_categories=("secret_access",))
 async def cmd_list_totp_keys(db: AsyncSession, params: dict) -> list[dict]:
     """Return all TOTP keys visible to the caller (with secrets for frontend).
 
@@ -145,7 +145,7 @@ async def cmd_list_totp_keys(db: AsyncSession, params: dict) -> list[dict]:
 # add_totp_key
 # ═════════════════════════════════════════════════════════════════════════════
 
-@command("add_totp_key")
+@command("add_totp_key", risk_categories=("secret_access",), approval_class="once")
 async def cmd_add_totp_key(db: AsyncSession, params: dict) -> dict:
     """Add a new TOTP key. Returns the created key (with secret)."""
     uid = _caller_uid(params)
@@ -182,7 +182,7 @@ async def cmd_add_totp_key(db: AsyncSession, params: dict) -> dict:
 # update_totp_key
 # ═════════════════════════════════════════════════════════════════════════════
 
-@command("update_totp_key")
+@command("update_totp_key", risk_categories=("secret_access",), approval_class="once")
 async def cmd_update_totp_key(db: AsyncSession, params: dict) -> dict:
     """Update label, issuer, or account_id for an existing key."""
     uid = _caller_uid(params)
@@ -219,7 +219,7 @@ async def cmd_update_totp_key(db: AsyncSession, params: dict) -> dict:
 # remove_totp_key
 # ═════════════════════════════════════════════════════════════════════════════
 
-@command("remove_totp_key")
+@command("remove_totp_key", risk_categories=("secret_access",), approval_class="once")
 async def cmd_remove_totp_key(db: AsyncSession, params: dict) -> dict:
     """Delete a TOTP key by id."""
     uid = _caller_uid(params)
@@ -245,7 +245,7 @@ async def cmd_remove_totp_key(db: AsyncSession, params: dict) -> dict:
 # link_totp_key  — attach an existing TOTP key to an account
 # ═════════════════════════════════════════════════════════════════════════════
 
-@command("link_totp_key")
+@command("link_totp_key", risk_categories=("secret_access",), approval_class="once")
 async def cmd_link_totp_key(db: AsyncSession, params: dict) -> dict:
     """Link a TOTP key to an account (or unlink if accountId is null).
 
@@ -310,7 +310,7 @@ async def cmd_claim_totp_key(params: dict) -> dict:
 # ═════════════════════════════════════════════════════════════════════════════
 
 
-@command("totp_share_group")
+@command("totp_share_group", risk_categories=("secret_access",), approval_class="once")
 async def cmd_totp_share_group(db: AsyncSession, params: dict) -> dict:
     """Share a TOTP key to a group (key owner + group member; idempotent)."""
     totp_id = params.get("totpId") or params.get("totp_id")
@@ -358,7 +358,7 @@ async def cmd_totp_share_group(db: AsyncSession, params: dict) -> dict:
     return {"success": True}
 
 
-@command("totp_unshare_group")
+@command("totp_unshare_group", risk_categories=("secret_access",), approval_class="once")
 async def cmd_totp_unshare_group(db: AsyncSession, params: dict) -> dict:
     """Unshare a TOTP key (key owner OR group owner; idempotent)."""
     totp_id = params.get("totpId") or params.get("totp_id")

@@ -27,6 +27,7 @@ class ErrorCode(IntEnum):
     VALIDATION = 3
     WRITE_BLOCKED = 4
     SECURITY_GUARD = 5
+    PERMISSION_DENIED = 6
     INTERNAL = 99
 
 
@@ -78,6 +79,17 @@ class CommandNotFoundError(StitchError):
             code=ErrorCode.NOT_FOUND,
             message=f"Unknown command: '{command}'",
             details={"command": command},
+        )
+
+
+class PermissionDeniedError(StitchError):
+    """Raised when the resolved caller role may not invoke a command."""
+
+    def __init__(self, command: str, role: str | None):
+        super().__init__(
+            code=ErrorCode.PERMISSION_DENIED,
+            message=f"Command '{command}' requires admin role",
+            details={"command": command, "callerRole": role},
         )
 
 

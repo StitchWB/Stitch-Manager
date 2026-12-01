@@ -82,7 +82,7 @@ async def cmd_add_app_log(params: dict) -> dict:
 
 # ── Clear operations ─────────────────────────────────────────────────────────
 
-@command("clear_logs")
+@command("clear_logs", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_clear_logs(db: AsyncSession, params: dict) -> int:
     """Clear logs, optionally before a specific date.
 
@@ -96,7 +96,7 @@ async def cmd_clear_logs(db: AsyncSession, params: dict) -> int:
     return await LoggingService(db).clear_logs(before_date)
 
 
-@register_command("clear_app_logs")
+@register_command("clear_app_logs", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_clear_app_logs(params: dict) -> int:
     """Compatibility alias for ``clear_logs``."""
     return cast("int", await cmd_clear_logs(params))
@@ -104,7 +104,7 @@ async def cmd_clear_app_logs(params: dict) -> int:
 
 # ── Export operations ────────────────────────────────────────────────────────
 
-@command("export_logs", readonly=True)
+@command("export_logs", readonly=True, risk_categories=("secret_access",))
 async def cmd_export_logs(db: AsyncSession, params: dict) -> str:
     """Export logs to string (JSON, CSV, or TXT format).
 

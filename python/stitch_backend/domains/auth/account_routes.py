@@ -19,6 +19,7 @@ from stitch_backend.domains.auth.helpers import (
     _resolve_raw_token,
     _set_session_cookie,
     _user_public,
+    get_current_user,
     require_role,
 )
 from stitch_backend.domains.auth.roles import SELECTABLE_ROLES
@@ -49,12 +50,14 @@ class SetupRequest(BaseModel):
 
     username: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
+    operator_password: str | None = Field(default=None, alias="operatorPassword")
 
 
 class PolicyRequest(BaseModel):
     """Body for POST /api/auth/policy — admin-controllable login enforcement."""
 
     enforce_login: bool
+    operator_password: str | None = Field(default=None, alias="operatorPassword")
 
 
 class PolicyResponse(BaseModel):
@@ -80,6 +83,22 @@ async def setup(
             user=UserPublic(id=0, username="", role="user", created_at="")
         )
 
+    # If a dedicated operator proof has already been configured, it is the
+    # only acceptable proof for first-admin bootstrap.  Otherwise an agent on a
+    # zero-user install could create an attacker-controlled admin and use that
+    # account password to approve its own security-guard actions.
+    from stitch_backend.domains.auth.service import verify_password
+    from stitch_backend.domains.security_guard.commands import _operator_password_hash
+
+    stored_operator_hash = await _operator_password_hash()
+    if stored_operator_hash is not None and (
+        not body.operator_password or not verify_password(body.operator_password, stored_operator_hash)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Dedicated operator password is required for first-admin setup",
+        )
+
     async def _op(session: AsyncSession):
         count = await auth_service.count_users(session)
         if count > 0:
@@ -90,16 +109,14 @@ async def setup(
         user = await auth_service.create_user(
             session, username=body.username, password=body.password, role="admin"
         )
-        from stitch_backend.domains.security_guard.commands import _OPERATOR_PASSWORD_KEY
-        from stitch_backend.domains.settings.models import Setting
-
-        if await session.get(Setting, _OPERATOR_PASSWORD_KEY) is None:
-            session.add(
-                Setting(
-                    key=_OPERATOR_PASSWORD_KEY,
-                    value=auth_service.hash_password(body.password),
-                )
-            )
+        # Do not copy the first admin password into the dedicated security
+        # operator-proof store.  That bootstrap credential was supplied for
+        # authentication over an unauthenticated setup path; silently turning
+        # it into a long-lived approval secret would make later account-password
+        # rotation ineffective and would hide the trust boundary from the user.
+        # Operator proof is either the live account password verified against
+        # the current user row, or a dedicated approval password configured
+        # explicitly in the security-guard UI.
         raw_token, expires_at = await auth_service.create_session(session, user.id)
         return user, raw_token, expires_at
 
@@ -135,7 +152,7 @@ async def logout(request: Request, response: Response) -> dict[str, bool]:
     response_model=PolicyResponse,
     dependencies=[Depends(require_role("admin"))],
 )
-async def set_policy(body: PolicyRequest) -> PolicyResponse:
+async def set_policy(body: PolicyRequest, request: Request, current_user=Depends(get_current_user)) -> PolicyResponse:
     """Persist the ``enforce_login`` login-enforcement policy.  Admin-only.
 
     Turning ``enforce_login`` OFF does NOT invalidate the admin's session —
@@ -152,8 +169,17 @@ async def set_policy(body: PolicyRequest) -> PolicyResponse:
     await enforce_direct_guard(
         "auth_policy_update",
         {"enforce_login": body.enforce_login},
-        "admin",
+        request=request,
     )
+    from stitch_backend.domains.security_guard.commands import _verify_security_control_step_up
+
+    try:
+        await _verify_security_control_step_up({
+            "operatorPassword": body.operator_password,
+            "_caller_user_id": current_user.id,
+        })
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
     result = await run_in_session(
         lambda db: auth_service.set_enforce_login(db, body.enforce_login)
     )

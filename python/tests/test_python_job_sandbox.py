@@ -47,10 +47,13 @@ def test_python_script_must_exist_and_be_python(tmp_path):
 async def test_run_python_script_scrubs_secret_environment(monkeypatch, tmp_path):
     monkeypatch.setenv("TEST_BACKEND_API_KEY", "backend-secret")
     script = tmp_path / "print_env.py"
+    # Print presence booleans rather than raw secret-named values: stdout is
+    # intentionally scrubbed, so a raw ``secret=None`` probe would be masked
+    # even when the variable was correctly stripped from the child process.
     script.write_text(
         "import os\n"
-        "print('secret=' + str(os.environ.get('TEST_BACKEND_API_KEY')))\n"
-        "print('override=' + str(os.environ.get('OVERRIDE_TOKEN')))\n"
+        "print('inherited_absent=' + str(os.environ.get('TEST_BACKEND_API_KEY') is None))\n"
+        "print('override_absent=' + str(os.environ.get('OVERRIDE_TOKEN') is None))\n"
         "print('normal=' + str(os.environ.get('NORMAL_FLAG')))\n",
         encoding="utf-8",
     )
@@ -61,6 +64,51 @@ async def test_run_python_script_scrubs_secret_environment(monkeypatch, tmp_path
             "pythonBinary": sys.executable,
         }
     )
-    assert "secret=None" in output
-    assert "override=None" in output
+    assert "inherited_absent=True" in output
+    assert "override_absent=True" in output
     assert "normal=ok" in output
+
+
+async def test_run_python_script_redacts_credentials_in_stdout(monkeypatch, tmp_path):
+    script = tmp_path / "leak.py"
+    script.write_text(
+        "print('proxy=socks5h://user:pass@example.test:1080')\n"
+        "print('token=abcd123456789')\n",
+        encoding="utf-8",
+    )
+    output = await cmd_run_python_script(
+        {"scriptPath": str(script), "pythonBinary": sys.executable}
+    )
+    assert "user:pass" not in output
+    assert "abcd123456789" not in output
+    assert "***REDACTED***" in output
+
+
+async def test_python_job_manager_redacts_result_payload(tmp_path):
+    import asyncio
+
+    from stitch_backend.domains.python_jobs.service import PythonJobManager
+
+    script = tmp_path / "result.py"
+    script.write_text(
+        "import json\n"
+        "print(json.dumps({"
+        "'refreshToken': 'refresh-secret', "
+        "'proxy': 'socks5h://user:pass@example.test:1080', "
+        "'passwordLength': 12"
+        "}))\n",
+        encoding="utf-8",
+    )
+    manager = PythonJobManager()
+    job = await manager.start(
+        script_path=str(script), python_binary=sys.executable, timeout_ms=10_000
+    )
+    for _ in range(100):
+        if job.state != "running":
+            break
+        await asyncio.sleep(0.02)
+
+    assert job.state == "succeeded"
+    assert job.result_payload["refreshToken"] == "***REDACTED***"
+    assert job.result_payload["proxy"] == "socks5h://***REDACTED***@example.test:1080"
+    assert job.result_payload["passwordLength"] == 12

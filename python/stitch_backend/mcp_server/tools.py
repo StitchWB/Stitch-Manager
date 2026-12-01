@@ -21,7 +21,6 @@ from __future__ import annotations
 import asyncio
 import inspect
 import logging
-import os
 import re
 from typing import TYPE_CHECKING, Any, cast
 
@@ -38,6 +37,12 @@ from stitch_backend.core.command_registry import (
 from stitch_backend.core.invoke import (
     invoke_command_safe,
     strip_caller_metadata,
+)
+from stitch_backend.domains.security_guard.redaction import (
+    is_secret_key as _is_shared_secret_key,
+)
+from stitch_backend.domains.security_guard.redaction import (
+    redact_secret_data,
 )
 
 if TYPE_CHECKING:
@@ -56,17 +61,13 @@ def _as_structured(data: Any) -> dict[str, Any]:
 def _mcp_caller() -> dict[str, Any]:
     """Caller identity injected into every tool call.
 
-    The MCP server is a local stdio process with no request session, so callers
-    are treated as least-privilege agents by default.  An operator can explicitly
-    opt into broader access with ``STITCH_MCP_ROLE`` / ``STITCH_MCP_USER_ID``.
+    MCP is an agent surface, not an operator-authenticated surface.  Environment
+    variables such as ``STITCH_MCP_ROLE`` are self-attribution controlled by the
+    same launcher that runs the agent, so they must not become authorization.
+    Operator/administration flows belong in the authenticated UI/API where
+    step-up proof can be enforced.
     """
-    caller: dict[str, Any] = {
-        "_caller_role": os.getenv("STITCH_MCP_ROLE", "agent"),
-    }
-    user_id = os.getenv("STITCH_MCP_USER_ID")
-    if user_id:
-        caller["_caller_user_id"] = int(user_id) if user_id.isdigit() else user_id
-    return caller
+    return {"_caller_role": "agent"}
 
 
 # Operator-only security controls must never be reachable through the agent
@@ -188,7 +189,10 @@ _WORD_RE = re.compile(r"[A-Z]+(?=[A-Z][a-z])|[A-Z]?[a-z0-9]+|[A-Z]+")
 
 
 def _is_secret_key(key: str) -> bool:
+    """Legacy MCP key heuristic plus the broader shared credential-key list."""
     normalized = re.sub(r"[^a-z0-9]", "", key.lower())
+    if _is_shared_secret_key(key):
+        return True
     if any(s in normalized for s in _SECRET_SUBSTRINGS):
         return True
     words: list[str] = []
@@ -198,18 +202,29 @@ def _is_secret_key(key: str) -> bool:
 
 
 def _redact_secrets(value: Any) -> Any:
-    """Recursively replace secret-looking values with a mask (defence in depth)."""
+    """Recursively redact secret keys and credentials embedded in strings.
+
+    This intentionally delegates to the shared security_guard helper instead
+    of maintaining a key-name-only MCP copy: providers return SSO/session/JWT
+    material under inconsistent names, and JSON payloads are often nested
+    inside string fields.  The helper preserves scalar non-secret shape
+    (for example ``hasToken`` booleans and ``passwordLength`` numbers).
+    """
     if isinstance(value, dict):
-        return {
-            k: (
-                _MASK
-                if isinstance(k, str) and _is_secret_key(k) and v not in (None, "", {}, [])
-                else _redact_secrets(v)
+        result: dict[Any, Any] = {}
+        for key, item in value.items():
+            secret_key = isinstance(key, str) and _is_secret_key(key)
+            secret_value = (
+                isinstance(item, str) and bool(item)
+            ) or (
+                isinstance(item, (dict, list, tuple, set)) and bool(item)
             )
-            for k, v in value.items()
-        }
-    if isinstance(value, list):
-        return [_redact_secrets(v) for v in value]
+            result[key] = _MASK if secret_key and secret_value else _redact_secrets(item)
+        return result
+    if isinstance(value, (list, tuple)):
+        return [_redact_secrets(item) for item in value]
+    if isinstance(value, str):
+        return redact_secret_data(value)
     return value
 
 
@@ -240,6 +255,51 @@ def _finalize(data: Any, *, limit: int, offset: int, fields: list[str] | None) -
     except Exception:
         pass
     return _as_structured(_redact_secrets(bounded))
+
+
+def _alias_descriptions(meta: CommandMeta) -> dict[str, str]:
+    """Map exposed camelCase parameter names to their Python field names."""
+    if not meta.request_model:
+        return {}
+    result: dict[str, str] = {}
+    for field_name, field_info in meta.request_model.model_fields.items():
+        alias = field_info.alias or field_name
+        if alias != field_name:
+            result[alias] = field_name
+    return result
+
+
+def _tool_description(meta: CommandMeta) -> str:
+    """Tool description with explicit alias spelling guidance for agents."""
+    aliases = _alias_descriptions(meta)
+    if not aliases:
+        return meta.description
+    names = ", ".join(f"{alias} (Python field {field})" for alias, field in aliases.items())
+    return (
+        f"{meta.description}\n\n"
+        "MCP arguments use the advertised camelCase aliases exactly as spelled "
+        f"in the schema: {names}. Do not substitute snake_case field names."
+    )
+
+
+def _document_schema_aliases(tool: Tool, meta: CommandMeta) -> None:
+    """Annotate generated JSON schema properties for camelCase aliases."""
+    aliases = _alias_descriptions(meta)
+    if not aliases or not isinstance(tool.parameters, dict):
+        return
+    properties = tool.parameters.get("properties")
+    if not isinstance(properties, dict):
+        return
+    for alias, field_name in aliases.items():
+        prop = properties.get(alias)
+        if not isinstance(prop, dict):
+            continue
+        note = (
+            f"camelCase alias for Python field '{field_name}'. "
+            f"Use exactly '{alias}' in MCP calls; snake_case '{field_name}' is not accepted."
+        )
+        existing = prop.get("description")
+        prop["description"] = f"{existing}\n{note}" if existing else note
 
 
 def _build_tool_function(meta: CommandMeta) -> Callable[..., Any]:
@@ -410,9 +470,10 @@ def register_all_tools(
             tool = Tool.from_function(
                 fn,
                 name=meta.name,
-                description=meta.description,
+                description=_tool_description(meta),
                 annotations=annotations,
             )
+            _document_schema_aliases(tool, meta)
 
             mcp.add_tool(tool)
             registered += 1

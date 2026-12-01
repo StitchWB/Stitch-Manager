@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 
 from stitch_backend.core.exceptions import StitchError
@@ -65,7 +65,11 @@ async def list_users() -> list[UserPublic]:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_role("admin"))],
 )
-async def create_user(body: CreateUserRequest, current_user: User = Depends(get_current_user)) -> UserPublic:
+async def create_user(
+    body: CreateUserRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+) -> UserPublic:
     """Create a new user (admin only).  409 on duplicate username."""
     from stitch_backend.api.direct_guard import enforce_direct_guard
 
@@ -80,7 +84,7 @@ async def create_user(body: CreateUserRequest, current_user: User = Depends(get_
             "role": body.role,
             "passwordSha256": hashlib.sha256(body.password.encode("utf-8")).hexdigest(),
         },
-        "admin",
+        request=request,
     )
     try:
         user = await run_in_session(
@@ -120,6 +124,7 @@ class UpdateRoleRequest(BaseModel):
 async def update_user_role(
     user_id: int,
     body: UpdateRoleRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
 ) -> UserPublic:
     """Change a user's role/tier (admin only).
@@ -134,7 +139,7 @@ async def update_user_role(
     await enforce_direct_guard(
         "auth_user_update_role",
         {"userId": user_id, "role": body.role},
-        "admin",
+        request=request,
     )
     try:
         user = await run_in_session(
@@ -181,6 +186,7 @@ async def get_user_delete_impact(user_id: int) -> UserDeleteImpact:
 )
 async def delete_user(
     user_id: int,
+    request: Request,
     current_user: User = Depends(get_current_user),
     transfer_to: int | None = None,
 ) -> dict[str, bool]:
@@ -203,7 +209,7 @@ async def delete_user(
     await enforce_direct_guard(
         "auth_user_delete",
         {"userId": user_id, "transferTo": transfer_to},
-        "admin",
+        request=request,
     )
 
     async def _op(db: AsyncSession):
