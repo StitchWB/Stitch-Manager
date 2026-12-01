@@ -142,7 +142,7 @@ async def cmd_proxy_keys_list(params: dict) -> dict:
     return cast("dict[Any, Any]", result.model_dump(mode="json", by_alias=True))
 
 
-@register_command("proxy_keys_create")
+@register_command("proxy_keys_create", risk_categories=("secret_access",), approval_class="once")
 async def cmd_proxy_keys_create(params: dict) -> dict:
     """Create a new proxy key for the caller. Raw key is shown ONCE."""
     req = ProxyKeyCreateRequest.model_validate(params)
@@ -159,7 +159,7 @@ async def cmd_proxy_keys_create(params: dict) -> dict:
     return cast("dict[Any, Any]", result.model_dump(mode="json", by_alias=True))
 
 
-@register_command("proxy_keys_revoke")
+@register_command("proxy_keys_revoke", risk_categories=("secret_access",), approval_class="once")
 async def cmd_proxy_keys_revoke(params: dict) -> dict:
     """Revoke a proxy key (own only; default guarded)."""
     req = ProxyKeyRevokeRequest.model_validate(params)

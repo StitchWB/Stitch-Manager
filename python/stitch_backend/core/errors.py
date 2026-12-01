@@ -26,6 +26,7 @@ class ErrorCode(IntEnum):
     NOT_FOUND = 2
     VALIDATION = 3
     WRITE_BLOCKED = 4
+    SECURITY_GUARD = 5
     INTERNAL = 99
 
 
@@ -77,4 +78,22 @@ class CommandNotFoundError(StitchError):
             code=ErrorCode.NOT_FOUND,
             message=f"Unknown command: '{command}'",
             details={"command": command},
+        )
+
+
+class SecurityGuardError(StitchError):
+    """Raised when the security guard blocks or defers a command."""
+
+    def __init__(self, command: str, decision: str, reason: str, approval_id: str | None = None):
+        super().__init__(
+            code=ErrorCode.SECURITY_GUARD,
+            message=f"Security guard {decision} command '{command}': {reason}",
+            details={
+                "command": command,
+                "decision": decision,
+                "reason": reason,
+                "approvalId": approval_id,
+                "continuationId": approval_id,
+                "retryAfterApproval": decision == "defer",
+            },
         )

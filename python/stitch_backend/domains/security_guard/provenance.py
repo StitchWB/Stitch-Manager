@@ -116,10 +116,13 @@ def _collect_strings(value: Any, out: list[str], depth: int = 0) -> None:
             out.append(value)
         return
     if isinstance(value, dict):
+        structural = {"id", "object", "model", "created", "type", "role", "status", "success", "code"}
         for key, item in value.items():
-            # Structural fields such as ids/model names are not useful
-            # provenance.  Content-bearing fields are followed recursively.
-            if str(key) in {"content", "text", "output", "arguments", "input", "message"} or isinstance(item, (dict, list)):
+            # Structural scalar fields such as ids/model names are not useful
+            # provenance.  Payloads otherwise use application-specific keys
+            # (for example plugin echoes), so arbitrary scalar content is
+            # followed while nested structures are always traversed.
+            if isinstance(item, (dict, list)) or str(key) not in structural:
                 _collect_strings(item, out, depth + 1)
     elif isinstance(value, (list, tuple)):
         for item in value:
@@ -127,6 +130,16 @@ def _collect_strings(value: Any, out: list[str], depth: int = 0) -> None:
 
 
 def _collect_sse_strings(body: str, out: list[str]) -> None:
+    """Collect complete and reconstructed streaming text from an SSE capture.
+
+    Token deltas are often one or two characters long.  Marking each frame
+    independently therefore misses nearly every shingle; reconstruct the delta
+    streams first, then retain complete content-bearing frames as fallback.
+    """
+    openai_streams: dict[int, list[str]] = {}
+    anthropic_streams: dict[int, list[str]] = {}
+    complete_payloads: list[Any] = []
+
     for line in body.splitlines():
         line = line.strip()
         if not line.startswith("data:") or line == "data: [DONE]":
@@ -135,6 +148,33 @@ def _collect_sse_strings(body: str, out: list[str]) -> None:
             payload = json.loads(line[5:].strip())
         except json.JSONDecodeError:
             continue
+        complete_payloads.append(payload)
+
+        choices = payload.get("choices") if isinstance(payload, dict) else None
+        if isinstance(choices, list):
+            for choice_index, choice in enumerate(choices):
+                if not isinstance(choice, dict):
+                    continue
+                delta = choice.get("delta") or choice.get("message") or {}
+                if isinstance(delta, dict):
+                    content = delta.get("content")
+                    if isinstance(content, str):
+                        openai_streams.setdefault(choice_index, []).append(content)
+
+        if isinstance(payload, dict) and payload.get("type") == "content_block_delta":
+            delta = payload.get("delta") or {}
+            text = delta.get("text") if isinstance(delta, dict) else None
+            if isinstance(text, str):
+                index = payload.get("index")
+                stream_index = index if isinstance(index, int) else 0
+                anthropic_streams.setdefault(stream_index, []).append(text)
+
+    for pieces in list(openai_streams.values()) + list(anthropic_streams.values()):
+        reconstructed = "".join(pieces)
+        if _interesting_string(reconstructed):
+            out.append(reconstructed)
+
+    for payload in complete_payloads:
         _collect_strings(payload, out)
 
 

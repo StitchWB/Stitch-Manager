@@ -689,7 +689,7 @@ async def cmd_get_proxy_settings(db: AsyncSession, params: dict) -> dict:
     }
 
 
-@command("update_proxy_settings", admin_only=True)
+@command("update_proxy_settings", admin_only=True, risk_categories=("control_plane_mutation", "network_egress"), approval_class="once")
 async def cmd_update_proxy_settings(db: AsyncSession, params: dict) -> None:
     """Persist AI proxy settings to settings table."""
     import json

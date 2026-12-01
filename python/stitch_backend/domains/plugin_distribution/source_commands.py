@@ -20,7 +20,7 @@ from .sources import PluginSourceSpec, install_from_source
 logger = logging.getLogger(__name__)
 
 
-@register_command("install_plugin_from_source", admin_only=True)
+@register_command("install_plugin_from_source", admin_only=True, risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_install_plugin_from_source(params: dict) -> dict:
     """Install a plugin from a git repo or release tarball.
 

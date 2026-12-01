@@ -58,7 +58,7 @@ async def cmd_opencode_config_get(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("opencode_provider_upsert")
+@register_command("opencode_provider_upsert", risk_categories=("control_plane_mutation", "secret_access", "network_egress"), approval_class="once")
 async def cmd_opencode_provider_upsert(params: dict) -> dict:
     """Add or update a provider in the opencode config."""
     try:
@@ -95,7 +95,7 @@ async def cmd_opencode_provider_upsert(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("opencode_agent_assign")
+@register_command("opencode_agent_assign", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_opencode_agent_assign(params: dict) -> dict:
     """Set an agent's or category's model in the store that wins for it."""
     try:
@@ -160,7 +160,7 @@ async def cmd_opencode_agent_assign(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("opencode_config_restore")
+@register_command("opencode_config_restore", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_opencode_config_restore(params: dict) -> dict:
     """Restore a config file from a backup, keeping a safety copy of the current one."""
     try:
@@ -226,7 +226,7 @@ async def cmd_provider_balance(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("opencode_models_reconcile", timeout=-1)
+@register_command("opencode_models_reconcile", timeout=-1, risk_categories=("control_plane_mutation", "network_egress"), approval_class="once")
 async def cmd_opencode_models_reconcile(params: dict) -> dict:
     """Diff a provider's configured models against its live catalog; write on apply."""
     try:

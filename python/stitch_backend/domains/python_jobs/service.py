@@ -10,7 +10,6 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 import sys
 import time
 import uuid
@@ -73,10 +72,11 @@ class PythonJobManager:
         control_dir.mkdir(parents=True, exist_ok=True)
         control_file = control_dir / f"{job_id}.cmd.json"
 
-        # Build environment
-        proc_env = dict(os.environ)
-        if env:
-            proc_env.update(env)
+        # Build a minimal environment.  Jobs must not inherit backend-held
+        # provider/API credentials by default.
+        from stitch_backend.domains.python_jobs.sandbox import sanitized_subprocess_env
+
+        proc_env = sanitized_subprocess_env(env)
         proc_env["STITCH_JOB_ID"] = job_id
         proc_env["STITCH_CONTROL_FILE"] = str(control_file)
 

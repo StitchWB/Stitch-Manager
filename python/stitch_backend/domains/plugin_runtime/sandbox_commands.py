@@ -75,7 +75,7 @@ def _gate_sandbox_dev(trust: bool, caller_role: str | None) -> bool:
     return raw in ("1", "true", "yes", "on")
 
 
-@register_command("sandbox_install")
+@register_command("sandbox_install", risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_sandbox_install(params: dict[str, Any]) -> dict[str, Any]:
     """Install a plugin from a git/release source into the caller's sandbox.
 
@@ -266,7 +266,7 @@ async def cmd_sandbox_logs(params: dict[str, Any]) -> list[str]:
     return host.get_logs(lines)
 
 
-@register_command("sandbox_restart")
+@register_command("sandbox_restart", risk_categories=("control_plane_mutation", "execution"), approval_class="once")
 async def cmd_sandbox_restart(params: dict[str, Any]) -> dict[str, Any]:
     """Restart the caller's sandbox plugin host.
 
@@ -294,7 +294,7 @@ async def cmd_sandbox_restart(params: dict[str, Any]) -> dict[str, Any]:
     return await host.restart()
 
 
-@register_command("sandbox_uninstall")
+@register_command("sandbox_uninstall", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_sandbox_uninstall(params: dict[str, Any]) -> dict[str, Any]:
     """Uninstall the caller's sandbox plugin.
 

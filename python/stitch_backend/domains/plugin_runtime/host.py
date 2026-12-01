@@ -288,6 +288,12 @@ class ServicePluginHost:
             raise
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         self._record_call(cmd_name, elapsed_ms)
+        try:
+            from stitch_backend.domains.security_guard.provenance import mark_upstream_payload
+
+            mark_upstream_payload(result, source=f"plugin:{self.plugin_id}")
+        except Exception:
+            pass
         return result
 
     async def ping(self, timeout: float | None = None) -> bool:

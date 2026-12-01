@@ -1,7 +1,7 @@
 """Stitch Manager MCP Server — stdio transport via FastMCP.
 
 Exposes core commands as typed MCP tools plus meta tools (list_mcp_commands,
-execute_any, get_backend_health, get_safety_status, read_critical_journal,
+execute_any, get_backend_health, get_safety_status,
 get_mcp_doctor).  Write commands route through the safety layer
 (kill-switch, dry-run, journal).  STITCH_MCP_SURFACE selects the typed-tool
 surface: "meta" (none), "lite" (curated), "core" (default) or "full".
@@ -31,6 +31,7 @@ from stitch_backend.mcp_server.tools import (
     _invoke_with_policy,
     _mcp_caller,
     _redact_secrets,
+    _unwrap_tool_result,
     register_all_tools,
 )
 
@@ -181,7 +182,6 @@ _META_TOOLS = (
     "execute_any",
     "get_backend_health",
     "get_safety_status",
-    "read_critical_journal",
     "get_mcp_doctor",
 )
 
@@ -206,13 +206,22 @@ async def list_mcp_commands(filter: str = "") -> list[str]:
 
 @mcp.tool
 async def execute_any(command_name: str, args: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Invoke any registered backend command by name (escape hatch)."""
+    """Invoke a backend command exposed by the active MCP surface.
+
+    This is a schema fallback for surface commands, not a universal bypass:
+    commands outside the configured surface stay unreachable even when they
+    are registered in the backend.
+    """
+    allow = _surface_allowlist()
+    if allow is not None and command_name not in allow:
+        raise Exception(f"Command '{command_name}' is not exposed by MCP surface '{_surface()}'")
     if command_name in WRITE_COMMANDS:
         ensure_write_allowed(command_name)
     result = await _invoke_with_policy(command_name, {**(args or {}), **_mcp_caller()})
-    if not result["ok"]:
-        raise Exception(result["error"]["message"])
-    return _as_structured(_redact_secrets(result["data"]))
+    data = _unwrap_tool_result(result)
+    if isinstance(data, dict) and data.get("status") == "deferred":
+        return data
+    return _as_structured(_redact_secrets(data))
 
 
 @mcp.tool
@@ -250,27 +259,6 @@ async def get_safety_status() -> dict:
         "killSwitchActive": kill_switch.exists(),
         "criticalJournalPath": str(critical_journal_path()),
     }
-
-
-@mcp.tool
-async def read_critical_journal(limit: int = 20) -> list[dict]:
-    """Return the most recent entries of the MCP critical-action journal."""
-    from stitch_backend.domains.mcp_bridge.service import critical_journal_path
-
-    path = critical_journal_path()
-    if not path.exists():
-        return []
-    bounded = max(1, min(limit, 500))
-    entries: list[dict] = []
-    for raw_line in path.read_text(encoding="utf-8").splitlines()[-bounded:]:
-        stripped = raw_line.strip()
-        if not stripped:
-            continue
-        try:
-            entries.append(json.loads(stripped))
-        except ValueError:
-            continue
-    return entries
 
 
 @mcp.tool

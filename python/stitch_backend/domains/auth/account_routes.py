@@ -90,6 +90,16 @@ async def setup(
         user = await auth_service.create_user(
             session, username=body.username, password=body.password, role="admin"
         )
+        from stitch_backend.domains.security_guard.commands import _OPERATOR_PASSWORD_KEY
+        from stitch_backend.domains.settings.models import Setting
+
+        if await session.get(Setting, _OPERATOR_PASSWORD_KEY) is None:
+            session.add(
+                Setting(
+                    key=_OPERATOR_PASSWORD_KEY,
+                    value=auth_service.hash_password(body.password),
+                )
+            )
         raw_token, expires_at = await auth_service.create_session(session, user.id)
         return user, raw_token, expires_at
 
@@ -137,6 +147,13 @@ async def set_policy(body: PolicyRequest) -> PolicyResponse:
     Non-admin → 403 (via :func:`require_role`).  Unauthenticated → 401
     (via :func:`get_current_user` inside :func:`require_role`).
     """
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_policy_update",
+        {"enforce_login": body.enforce_login},
+        "admin",
+    )
     result = await run_in_session(
         lambda db: auth_service.set_enforce_login(db, body.enforce_login)
     )

@@ -107,7 +107,7 @@ async def cmd_delete_ai_proxy_account(db: AsyncSession, params: dict) -> None:
     await delete_account(db, int(account_id))
 
 
-@register_command("export_ai_proxy_accounts_payload")
+@register_command("export_ai_proxy_accounts_payload", risk_categories=("secret_access",), approval_class="once")
 async def cmd_export_ai_proxy_accounts_payload(params: dict) -> str:
     from stitch_backend.domains.ai_proxy.legacy_accounts_api import export_payload
     from stitch_backend.domains.auth.permissions import ensure_permission

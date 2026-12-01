@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from stitch_backend.core.event_bus import event_bus
@@ -41,10 +41,19 @@ async def holone_findings():
 
 
 @router.post("/config")
-async def holone_config_update(body: HoloneConfigUpdate):
+async def holone_config_update(body: HoloneConfigUpdate, request: Request = None):  # type: ignore[assignment]
     """Update HoloNe configuration (enabled, mode) and persist it."""
     if body.mode not in ("monitor", "block"):
         raise HTTPException(status_code=422, detail="mode must be 'monitor' or 'block'")
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+
+    caller_role = await request_caller_role(request) if request is not None else None
+    await enforce_direct_guard(
+        "holone_config_update",
+        {"enabled": body.enabled, "mode": body.mode},
+        caller_role,
+    )
     service = get_holone_service()
     service.config.enabled = body.enabled
     service.config.mode = body.mode

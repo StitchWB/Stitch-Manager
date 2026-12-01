@@ -106,7 +106,19 @@ export const settings: SettingsTranslations = {
       approvalResolveFailed: "Failed to resolve approval",
       actionApproved: "Action approved",
       actionApprovedDescription: "Retry the exact '{command}' action to execute it.",
-      actionRejected: "Action rejected"
+      actionRejected: "Action rejected",
+      actionDeferred: "Action requires approval",
+      actionDeferredDescription: "The exact action was added to pending approvals.",
+      approvalAttempts: "attempts",
+      fingerprint: "fingerprint",
+      operatorPasswordPrompt: "Re-enter your operator password to resolve this sensitive action",
+      configOperatorPasswordPrompt: "Operator password for security setting changes",
+      operatorSetupTitle: "Operator approval password required",
+      operatorSetupDescription: "This desktop install has no operator account password. Set a dedicated approval password so local agents cannot approve or weaken security actions by themselves.",
+      newOperatorPasswordPrompt: "New operator password (minimum 8 characters)",
+      setOperatorPassword: "Set password",
+      operatorPasswordSaved: "Operator approval password saved",
+      operatorPasswordSaveFailed: "Failed to save operator approval password"
     },
     domain: "Domain",
     emailCounter: {

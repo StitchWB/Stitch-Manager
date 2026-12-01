@@ -47,7 +47,7 @@ def _unwrap_single_dir(root: Path) -> Path:
     return root
 
 
-@register_command("install_local_plugin")
+@register_command("install_local_plugin", risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_install_local_plugin(params: dict) -> dict:
     raw_path = str(params.get("path", "")).strip()
     if not raw_path:
@@ -115,7 +115,7 @@ async def cmd_install_local_plugin(params: dict) -> dict:
             shutil.rmtree(tmp_dir, ignore_errors=True)
 
 
-@register_command("uninstall_local_plugin")
+@register_command("uninstall_local_plugin", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_uninstall_local_plugin(params: dict) -> dict:
     """Remove a package from plugins-local (manual/dev installs)."""
     plugin_id = str(params.get("id", "")).strip()

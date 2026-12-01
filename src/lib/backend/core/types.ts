@@ -20,6 +20,23 @@ export class BackendError extends Error {
 }
 
 /**
+ * Error raised when the security guard defers an action for operator approval.
+ * Unlike ordinary backend failures this is a continuation state: the caller may
+ * retry the exact command after the approval is granted.
+ */
+export class SecurityGuardDeferredError extends BackendError {
+  constructor(
+    message: string,
+    public readonly approvalId: string,
+    public readonly retryAfterApproval: boolean,
+    details?: unknown,
+  ) {
+    super(message, 'SECURITY_GUARD_DEFERRED', details);
+    this.name = 'SecurityGuardDeferredError';
+  }
+}
+
+/**
  * All provider IDs that have an autoreg flow.
  * Source of truth: src/constants/providerIds.ts → AUTOREG_PROVIDERS
  */

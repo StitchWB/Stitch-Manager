@@ -113,11 +113,29 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
             # auth-disabled desktop path.  Web guests (desktop_mode unset)
             # stay None — below every tier.
             caller_role = "admin"
-    # Overwrite any client-supplied _caller_* keys — they are NEVER trusted.
+    # Remove client-supplied caller metadata at every nesting level, then
+    # overwrite the top-level keys with server-resolved identity.  Nested
+    # request/payload objects must not become a side channel for role spoofing.
+    from stitch_backend.core.invoke import strip_caller_metadata
+
+    body = strip_caller_metadata(body)
     body["_caller_role"] = caller_role
     body["_caller_user_id"] = caller_user_id
     body["_caller_username"] = caller_username
     body["_caller_telegram_id"] = caller_telegram_id
+
+    # Basic authorization precedes approval queueing: a caller who could never
+    # execute an admin-only command must not be able to create plausible pending
+    # approvals for it.  Plugin/dual routes still receive the same guard below.
+    try:
+        preliminary_meta = get_command_meta(name)
+    except CommandNotFoundError:
+        preliminary_meta = None
+    if preliminary_meta is not None and preliminary_meta.admin_only and caller_role != "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Command '{name}' requires admin role",
+        )
 
     # Security guard runs before plugin/dual routing so every host-touching
     # command path gets the same policy decision. Ordinary commands always

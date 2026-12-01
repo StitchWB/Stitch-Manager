@@ -11,14 +11,14 @@ interface SecurityGuardPayload {
 /** Surface security-guard alerts without interrupting long-running work. */
 export function startSecurityGuardNotifications(): UnlistenFn {
   let disposed = false;
-  let stop: UnlistenFn | null = null;
+  const stops: UnlistenFn[] = [];
 
   void listen<SecurityGuardPayload>('security.guard.alert', (event) => {
     const data = event.payload ?? {};
     const severity = data.severity ?? 'medium';
     const command = data.command ?? 'unknown command';
     const reason = data.reason ?? 'security boundary event';
-    const decision = data.decision === 'block' ? 'blocked' : 'observed';
+    const decision = data.decision === 'block' ? 'blocked' : data.decision === 'defer' ? 'deferred' : 'observed';
     const message = `Security guard ${decision} ${command}: ${reason}`;
     if (severity === 'critical' || severity === 'high') {
       appToast.warning(message, 'security-guard');
@@ -27,11 +27,21 @@ export function startSecurityGuardNotifications(): UnlistenFn {
     }
   }).then((unlisten) => {
     if (disposed) unlisten();
-    else stop = unlisten;
+    else stops.push(unlisten);
+  });
+
+  void listen<SecurityGuardPayload>('security.guard.approval_requested', (event) => {
+    const data = event.payload ?? {};
+    const command = data.command ?? 'unknown command';
+    const reason = data.reason ?? 'operator approval required';
+    appToast.warning(`Approval required for ${command}: ${reason}`, 'security-guard-approval');
+  }).then((unlisten) => {
+    if (disposed) unlisten();
+    else stops.push(unlisten);
   });
 
   return () => {
     disposed = true;
-    stop?.();
+    for (const stop of stops) stop();
   };
 }

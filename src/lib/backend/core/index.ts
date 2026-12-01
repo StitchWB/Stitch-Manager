@@ -8,7 +8,7 @@
  * - Shared types
  */
 
-export { BackendError, SUPPORTED_PROVIDERS, type SupportedProvider, type Result } from './types';
+export { BackendError, SecurityGuardDeferredError, SUPPORTED_PROVIDERS, type SupportedProvider, type Result } from './types';
 export { safeInvoke, safeInvokeWithRetry, batchInvoke } from './invoke';
 export {
   isValidProvider,

@@ -119,7 +119,7 @@ async def cmd_export_logs(db: AsyncSession, params: dict) -> str:
     return await LoggingService(db).export_logs(filter_, fmt)
 
 
-@register_command("export_app_logs", readonly=True)
+@register_command("export_app_logs", readonly=True, risk_categories=("secret_access",))
 async def cmd_export_app_logs(params: dict) -> str:
     """Compatibility alias for ``export_logs``."""
     return cast("str", await cmd_export_logs(params))

@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 from stitch_backend.database import run_in_session
@@ -34,10 +34,18 @@ async def get_keys(provider: str):
 
 
 @router.put("/{provider}")
-async def set_keys(provider: str, payload: ApiKeysPayload):
+async def set_keys(provider: str, payload: ApiKeysPayload, request: Request):
     """Replace all API keys for a provider."""
     if provider not in PROVIDER_SCHEMAS:
         raise HTTPException(404, f"Unknown provider: {provider}")
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+
+    await enforce_direct_guard(
+        "api_keys_set",
+        {"provider": provider, "keys": payload.keys},
+        await request_caller_role(request),
+    )
 
     async def _op(session):
         svc = ApiKeysService(session)

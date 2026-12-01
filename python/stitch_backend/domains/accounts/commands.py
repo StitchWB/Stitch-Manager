@@ -58,6 +58,18 @@ def _parse(model_cls, params: dict):
     return model_cls.model_validate(params)
 
 
+def _include_secrets_for_caller(params: dict, requested: bool) -> bool:
+    """Agents never receive raw account secrets through generic listings.
+
+    A caller that needs credential material must use an explicitly classified
+    secret-access command and pass the guard approval flow.  This also makes the
+    safe behavior independent of client-supplied ``includeSecrets`` defaults.
+    """
+    if params.get("_caller_role") == "agent":
+        return False
+    return requested
+
+
 # ═════════════════════════════════════════════════════════════════════════════
 # Commands
 # ═════════════════════════════════════════════════════════════════════════════
@@ -78,7 +90,7 @@ async def cmd_list_accounts(db: AsyncSession, params: dict) -> list:
         caller_uid=owner_id,
         limit=req.limit,
         offset=req.offset,
-        include_secrets=req.include_secrets,
+        include_secrets=_include_secrets_for_caller(params, req.include_secrets),
     )
 
 
@@ -373,7 +385,7 @@ async def cmd_bulk_delete_accounts(params: dict) -> dict:
     return {"deleted": count}
 
 
-@register_command("bulk_export_accounts", readonly=True)
+@register_command("bulk_export_accounts", readonly=True, risk_categories=("secret_access",), approval_class="once")
 async def cmd_bulk_export_accounts(params: dict) -> list:
     """Export full account rows (secrets included) by provider or id list."""
     await ensure_permission(params, "action.export_accounts")
@@ -451,7 +463,7 @@ async def cmd_bulk_refresh_quota(params: dict) -> dict:
 
 # ── Additional accounts commands ────────────────────────────────────────────
 
-@register_command("get_windsurf_token")
+@register_command("get_windsurf_token", risk_categories=("secret_access",), approval_class="once")
 async def cmd_get_windsurf_token(params: dict) -> dict:
     """Get token for existing Windsurf account."""
     account_id = params.get("accountId", params.get("account_id", 0))

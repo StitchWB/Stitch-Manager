@@ -45,7 +45,7 @@ async def cmd_get_found_keys(params: dict) -> dict:
     return await fetch_found_keys(validated, role, _keys_sub(params))
 
 
-@register_command("get_found_key_secret", readonly=True)
+@register_command("get_found_key_secret", readonly=True, risk_categories=("secret_access",), approval_class="once")
 async def cmd_get_found_key_secret(params: dict) -> dict:
     """Return one decrypted key from AiApiRadar (VDS-only endpoint, VIP+).
 

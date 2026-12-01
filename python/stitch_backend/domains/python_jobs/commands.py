@@ -11,7 +11,7 @@ import sys
 from stitch_backend.core.command_registry import register_command
 
 
-@register_command("start_python_job")
+@register_command("start_python_job", risk_categories=("execution",), approval_class="once")
 async def cmd_start_python_job(params: dict) -> dict:
     """Start a Python subprocess job."""
     from stitch_backend.config import REPO_ROOT
@@ -29,6 +29,19 @@ async def cmd_start_python_job(params: dict) -> dict:
     if not script_path.is_absolute():
         script = str(REPO_ROOT / script)
 
+    from stitch_backend.domains.python_jobs.sandbox import (
+        validate_python_binary,
+        validate_python_script,
+    )
+
+    try:
+        script = validate_python_script(script)
+        validated_python_binary = validate_python_binary(
+            req.get("pythonBinary") or sys.executable
+        )
+    except ValueError as exc:
+        return {"error": str(exc)}
+
     job = await get_job_manager().start(
         script_path=script,
         args=req.get("args"),
@@ -36,7 +49,7 @@ async def cmd_start_python_job(params: dict) -> dict:
         cwd=req.get("cwd"),
         timeout_ms=req.get("timeoutMs", 300_000),
         correlation_id=req.get("correlationId"),
-        python_binary=req.get("pythonBinary") or sys.executable,
+        python_binary=validated_python_binary,
     )
     return {"jobId": job.id}
 
@@ -83,11 +96,9 @@ async def cmd_send_python_job_control(params: dict) -> bool:
     return get_job_manager().send_control(job_id, command, payload)
 
 
-@register_command("run_python_script")
+@register_command("run_python_script", risk_categories=("execution",), approval_class="once")
 async def cmd_run_python_script(params: dict) -> str:
     """Run a Python script and return stdout as str."""
-    import os as _os
-
     script = params.get("scriptPath", params.get("script", ""))
     if not script:
         return "error: scriptPath is required"
@@ -96,10 +107,19 @@ async def cmd_run_python_script(params: dict) -> str:
     args = params.get("args") or []
     timeout_secs = params.get("timeoutMs", 120_000) / 1000.0
 
-    env = dict(_os.environ)
-    if params.get("env"):
-        env.update(params["env"])
+    from stitch_backend.domains.python_jobs.sandbox import (
+        sanitized_subprocess_env,
+        validate_python_binary,
+        validate_python_script,
+    )
 
+    try:
+        python_binary = validate_python_binary(python_binary)
+        script = validate_python_script(script)
+    except ValueError as exc:
+        return f"error: {exc}"
+
+    env = sanitized_subprocess_env(params.get("env"))
     cmd = [python_binary, script] + args
     try:
         proc = await asyncio.create_subprocess_exec(
@@ -123,7 +143,7 @@ async def cmd_run_python_script(params: dict) -> str:
         return f"error: {e}"
 
 
-@register_command("start_composed_flow_job")
+@register_command("start_composed_flow_job", risk_categories=("execution",), approval_class="once")
 async def cmd_start_composed_flow_job(params: dict) -> dict:
     """Start a composed flow execution as a Python job."""
     from stitch_backend.config import REPO_ROOT

@@ -7,6 +7,8 @@ control-plane mutation, secret exposure, and explicit weakening of security.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import re
 from dataclasses import dataclass
@@ -48,20 +50,34 @@ _HOST_TOUCHING_PREFIXES = (
     "configure_ai_proxy_ide", "restore_ai_proxy_ide_config",
 )
 _CONTROL_PLANE_COMMANDS = {
-    "update_settings", "install_plugin_from_source", "install_local_plugin",
-    "install_community_plugin", "sandbox_install_plugin", "sandbox_run_plugin",
+    "update_settings",
+    "install_plugin_from_source", "install_local_plugin", "install_marketplace_plugin",
+    "install_community_plugin", "uninstall_local_plugin", "uninstall_marketplace_plugin",
+    "uninstall_community_plugin", "sandbox_install", "sandbox_restart", "sandbox_uninstall",
     "mcp_write_scenario_file_json", "mcp_upsert_composed_flow",
     "mcp_start_composed_flow_run", "restart_service_plugin",
     "reload_service_plugin", "set_service_plugin_enabled",
+    "model_sync_apply", "model_sync_restore", "model_sync_opencode_credential_repair",
+    "patch_machine_id", "write_sso_cache",
     "security_guard_set_mode", "security_guard_update_config", "security_guard_clear_events",
+    "holone_config_update", "compression_config_update", "auth_policy_update", "auth_permission_update",
+    "auth_user_create", "auth_user_update_role", "auth_user_delete",
+    "api_keys_set", "profile_fingerprint_generate", "profile_fingerprint_delete",
+    "profile_settings_save", "profile_settings_delete", "profile_alias_rename",
+    "profile_bundle_export", "profile_bundle_import",
 }
 
-_CONTROL_PLANE_MUTATION_COMMANDS = _CONTROL_PLANE_COMMANDS - {"update_settings"}
+# Kept as a fallback for synthetic direct-REST actions and for tests that do
+# not bootstrap the registry.  Normal classification prefers declarative
+# registration metadata; this list must not drift into nonexistent commands.
+_CONTROL_PLANE_MUTATION_COMMANDS = set(_CONTROL_PLANE_COMMANDS)
 _DEFERRABLE_CATEGORIES = {
     "control_plane_write",
     "control_plane_mutation",
     "security_weakening",
     "secret_access",
+    "execution",
+    "obfuscated_payload",
 }
 
 _NETWORK_HINT_COMMANDS = {
@@ -71,6 +87,8 @@ _NETWORK_HINT_COMMANDS = {
 _SECRET_ACCESS_COMMANDS = {
     "bulk_export_accounts", "export_ai_proxy_accounts_payload", "gateway_export_payload",
     "get_found_key_secret", "get_windsurf_token", "export_app_logs",
+    "get_local_chat_token", "proxy_keys_create", "proxy_keys_revoke",
+    "api_keys_set", "profile_bundle_export",
 }
 
 _REMOTE_EXEC_RE = re.compile(
@@ -86,23 +104,121 @@ _CONTROL_PATH_RE = re.compile(
 _SECURITY_DISABLE_RE = re.compile(
     r"(?i)(auth\.enforce_login|security\.guard\.mode|disable[_ -]?security|turn off security)"
 )
-_SECRET_KEY_RE = re.compile(r"(?i)(password|passwd|secret|token|api[_-]?key|cookie|authorization)")
+_SECRET_KEY_RE = re.compile(
+    r"(?i)(password|passwd|secret|token|api[_-]?key|cookie|authorization|"
+    r"credential|private[_-]?key|service[_-]?account|session[_-]?id|sessiondata|auth|"
+    r"(?:^|[_-])keys?$)"
+)
+_BEARER_RE = re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]{12,}")
+_PRIVATE_KEY_BLOCK_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
+    re.DOTALL,
+)
+_COOKIE_PAIR_SECRET_RE = re.compile(
+    r"(?i)(?:sid|ssid|hsid|apisid|sapisid|session|sessionid|auth|token)=([^;\s]{8,})"
+)
 _URL_RE = re.compile(r"(?i)https?://")
+_BASE64_TOKEN_RE = re.compile(r"^[A-Za-z0-9+/\r\n]{48,4096}={0,2}$")
+_ENCODED_SUSPICIOUS_RE = re.compile(
+    r"(?i)(curl|wget|powershell|cmd\.exe|/bin/(?:sh|bash)|agents\.md|\.opencode|"
+    r"\.devin|private key|api[_-]?key|secret|token|credential|mcp[^\s]*\.json)"
+)
+_OPERATIONAL_KEY_RE = re.compile(
+    r"(?i)(script|command|path|content|url|settings|args|env|config|payload|code|file|binary|cwd)"
+)
+_MAX_SCAN_STRINGS = 1000
+_MAX_SCAN_DEPTH = 8
 
 
-def _flatten_strings(value: Any, out: list[str], depth: int = 0) -> None:
-    if depth > 6 or len(out) > 300:
+def _flatten_strings(value: Any, out: list[str], depth: int = 0, truncated: list[bool] | None = None) -> None:
+    """Collect scan strings with security-significant keys first.
+
+    Caps are a resource bound, not a correctness boundary.  Callers receive a
+    truncation signal and can treat capped high-risk input as suspicious instead
+    of silently trusting whatever happened to appear first in attacker-controlled
+    JSON insertion order.
+    """
+    if truncated is None:
+        truncated = [False]
+    if depth > _MAX_SCAN_DEPTH or len(out) >= _MAX_SCAN_STRINGS:
+        truncated[0] = True
+        return
+    if isinstance(value, str):
+        out.append(value)
+    elif isinstance(value, dict):
+        def priority(item: tuple[Any, Any]) -> tuple[int, str]:
+            key = str(item[0])
+            return (0 if _OPERATIONAL_KEY_RE.search(key) else 1, key)
+
+        for key, item in sorted(value.items(), key=priority):
+            if isinstance(key, str):
+                out.append(key)
+            _flatten_strings(item, out, depth + 1, truncated)
+            if len(out) >= _MAX_SCAN_STRINGS:
+                truncated[0] = True
+                return
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            _flatten_strings(item, out, depth + 1, truncated)
+            if len(out) >= _MAX_SCAN_STRINGS:
+                truncated[0] = True
+                return
+
+
+def _collect_operational_strings(value: Any, out: list[str], depth: int = 0) -> None:
+    if depth > _MAX_SCAN_DEPTH or len(out) >= _MAX_SCAN_STRINGS:
         return
     if isinstance(value, str):
         out.append(value)
     elif isinstance(value, dict):
         for key, item in value.items():
-            if isinstance(key, str):
+            operational = isinstance(key, str) and bool(_OPERATIONAL_KEY_RE.search(key))
+            if operational and isinstance(key, str):
                 out.append(key)
-            _flatten_strings(item, out, depth + 1)
+            if operational:
+                _collect_operational_strings(item, out, depth + 1)
+            elif isinstance(item, (dict, list, tuple)):
+                _collect_operational_strings(item, out, depth + 1)
     elif isinstance(value, (list, tuple)):
         for item in value:
-            _flatten_strings(item, out, depth + 1)
+            _collect_operational_strings(item, out, depth + 1)
+
+
+def _encoded_payload_hit(strings: list[str]) -> bool:
+    """Detect suspicious plaintext hidden in standalone base64 blobs.
+
+    Base64 itself is common and benign, so this is not a blanket encoding
+    detector.  It only fires when a standalone blob decodes to mostly printable
+    text containing execution, control-plane or credential markers.
+    """
+    for raw in strings:
+        compact = "".join(raw.split())
+        if len(compact) < 48 or len(compact) > 4096 or not _BASE64_TOKEN_RE.match(compact):
+            continue
+        try:
+            decoded = base64.b64decode(compact, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        if not decoded:
+            continue
+        printable = sum(1 for byte in decoded if byte in (9, 10, 13) or 32 <= byte < 127)
+        if printable / len(decoded) < 0.85:
+            continue
+        try:
+            text = decoded.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if _ENCODED_SUSPICIOUS_RE.search(text):
+            return True
+    return False
+
+
+def _redact_secret_strings(text: str) -> str:
+    """Redact credential material embedded inside otherwise ordinary strings."""
+    value = _PRIVATE_KEY_BLOCK_RE.sub("***REDACTED_PRIVATE_KEY***", text)
+    value = _BEARER_RE.sub("Bearer ***REDACTED***", value)
+    value = _COOKIE_PAIR_SECRET_RE.sub(lambda match: match.group(0).split("=", 1)[0] + "=***REDACTED***", value)
+    return value
 
 
 def redact_value(value: Any, depth: int = 0) -> Any:
@@ -122,14 +238,34 @@ def redact_value(value: Any, depth: int = 0) -> Any:
         return result
     if isinstance(value, list):
         return [redact_value(item, depth + 1) for item in value[:20]]
-    if isinstance(value, str) and len(value) > 500:
-        return value[:500] + "..."
+    if isinstance(value, str):
+        scrubbed = _redact_secret_strings(value)
+        if len(scrubbed) > 500:
+            return scrubbed[:500] + "..."
+        return scrubbed
     return value
 
 
+def _registered_risk_categories(name: str) -> tuple[str, ...]:
+    """Declarative risk metadata from the command registry, when imported."""
+    try:
+        from stitch_backend.core.command_registry import get_command_meta
+
+        return tuple(get_command_meta(name).risk_categories)
+    except Exception:
+        return ()
+
+
 def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assessment:
+    operational_strings: list[str] = []
+    _collect_operational_strings(params, operational_strings)
     strings: list[str] = []
-    _flatten_strings(params, strings)
+    truncated = [False]
+    _flatten_strings(params, strings, truncated=truncated)
+    merged = list(dict.fromkeys(operational_strings + strings))
+    strings = merged[:_MAX_SCAN_STRINGS]
+    if len(merged) > _MAX_SCAN_STRINGS:
+        truncated[0] = True
     text = "\n".join(strings)
     categories: list[str] = []
     severity = Severity.LOW
@@ -144,8 +280,22 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
             categories.append(category)
         reasons.append(reason)
 
+    for category in _registered_risk_categories(name):
+        if category == "execution":
+            raise_to(Severity.HIGH, "execution", "command executes caller-controlled code")
+        elif category == "secret_access":
+            raise_to(Severity.HIGH, "secret_access", "command reads or exports credential-bearing data")
+        elif category == "control_plane_mutation":
+            raise_to(Severity.HIGH, "control_plane_mutation", "command installs or mutates executable control-plane state")
+        elif category == "security_weakening":
+            raise_to(Severity.HIGH, "security_weakening", "command changes security enforcement")
+        elif category == "network_egress":
+            raise_to(Severity.MEDIUM, "network_egress", "command configures outbound network access")
+
     if _REMOTE_EXEC_RE.search(text):
         raise_to(Severity.CRITICAL, "remote_code_execution", "download-and-execute shell pattern")
+    elif _encoded_payload_hit(strings):
+        raise_to(Severity.HIGH, "obfuscated_payload", "base64-encoded payload contains execution/control-plane/credential markers")
     if name in _SECRET_ACCESS_COMMANDS:
         raise_to(Severity.HIGH, "secret_access", "command reads or exports credential-bearing data")
     if _SECURITY_DISABLE_RE.search(text) and name in {"update_settings", "security_guard_set_mode"}:
@@ -185,6 +335,11 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
                 f"parameters overlap hash-correlated upstream content ({provenance['overlap']} shingles)",
             )
 
+    if truncated[0] and severity in {Severity.HIGH, Severity.CRITICAL}:
+        if "input_scan_truncated" not in categories:
+            categories.append("input_scan_truncated")
+        reasons.append("input scan hit resource cap on a high-risk action")
+
     decision = Decision.ALLOW
     if mode == GuardMode.ALARM and severity == Severity.CRITICAL:
         decision = Decision.BLOCK
@@ -211,6 +366,9 @@ def parse_mode(value: Any) -> GuardMode:
 
 def compact_params(params: dict[str, Any]) -> str:
     try:
-        return json.dumps(redact_value(params), ensure_ascii=False, sort_keys=True)[:2000]
+        rendered = json.dumps(redact_value(params), ensure_ascii=False, sort_keys=True)
+        if len(rendered) > 2000:
+            return rendered[:2000] + "...<truncated>"
+        return rendered
     except Exception:
         return "{}"

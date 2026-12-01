@@ -73,7 +73,7 @@ export interface TokenWriteResult {
  * List all accounts, optionally filtered by provider
  */
 export async function listAccounts(params?: ListAccountsParams): Promise<Account[]> {
-  return safeInvoke<Account[]>('list_accounts', { provider: params?.provider });
+  return safeInvoke<Account[]>('list_accounts', { provider: params?.provider, includeSecrets: true });
 }
 
 /**
@@ -85,6 +85,7 @@ export async function getAccounts(params?: GetAccountsParams): Promise<Account[]
     providerType: params?.providerType,
     providerSubtype: params?.providerSubtype,
     showArchived: params?.showArchived,
+    includeSecrets: true,
   });
 }
 

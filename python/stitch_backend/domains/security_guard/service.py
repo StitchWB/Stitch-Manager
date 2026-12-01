@@ -20,9 +20,12 @@ from stitch_backend.domains.settings.service import SettingsService
 
 from .approvals import (
     action_fingerprint,
+    active_rejection,
     approve_pending,
-    is_approved,
+    consume_approved,
+    continuation_status,
     list_pending,
+    pending_rate_exceeded,
     queue_pending,
     reject_pending,
 )
@@ -42,6 +45,20 @@ _MODE_KEY = "security.guard.mode"
 _NOTIFY_UI_KEY = "security.guard.notify_ui"
 _NOTIFY_LOG_KEY = "security.guard.notify_log"
 _MIN_SEVERITY_KEY = "security.guard.min_severity"
+
+# Commands for which an internal guard failure must not become an allow.
+# This is a conservative fallback for error paths; normal classification is
+# still centralized in policy.py.
+_SENSITIVE_FALLBACK_COMMANDS = {
+    "run_python_script",
+    "start_python_job",
+    "bulk_export_accounts",
+    "install_local_plugin",
+    "install_marketplace_plugin",
+    "write_file",
+    "delete_file",
+    "update_settings",
+}
 _CACHE_TTL_SECONDS = 2.0
 _MAX_EVENTS = 1000
 
@@ -138,6 +155,54 @@ def _append_event(event: dict[str, Any]) -> None:
         pass
 
 
+def websocket_safe_event(event: dict[str, Any]) -> dict[str, Any]:
+    """Return the broadcast-safe subset of a guard event.
+
+    Full redacted parameter summaries remain available through the admin-only
+    ``security_guard_events`` command.  They are deliberately not broadcast:
+    the event socket is shared by all connected frontend clients.
+    """
+    return {
+        key: event.get(key)
+        for key in (
+            "id",
+            "timestamp",
+            "command",
+            "severity",
+            "categories",
+            "reason",
+            "decision",
+            "mode",
+            "callerRole",
+            "approvalId",
+        )
+    }
+
+
+def approval_broadcast_view(record: dict[str, Any]) -> dict[str, Any]:
+    """Broadcast-safe approval metadata without parameter details."""
+    return {
+        key: record.get(key)
+        for key in (
+            "id",
+            "command",
+            "callerRole",
+            "callerUserId",
+            "callerUsername",
+            "severity",
+            "categories",
+            "reason",
+            "createdAt",
+            "lastSeenAt",
+            "attempts",
+            "status",
+            "approvedAt",
+            "rejectedAt",
+            "expiresAt",
+        )
+    }
+
+
 async def record_event(
     name: str,
     params: dict[str, Any],
@@ -173,7 +238,7 @@ async def record_event(
             assessment.decision.value,
         )
     if cfg["notifyUi"]:
-        await event_bus.emit("security.guard.alert", event)
+        await event_bus.emit("security.guard.alert", websocket_safe_event(event))
     return event
 
 
@@ -187,20 +252,54 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
         assessment = assess_command(name, params, mode)
         if assessment.decision == Decision.DEFER:
             fingerprint = action_fingerprint(name, params, caller_role)
-            if is_approved(fingerprint):
+            rejection = active_rejection(fingerprint)
+            if rejection is not None:
+                assessment = replace(
+                    assessment,
+                    decision=Decision.BLOCK,
+                    reason=f"{assessment.reason}; exact action rejected by operator",
+                )
+            elif consume_approved(fingerprint):
                 assessment = replace(
                     assessment,
                     decision=Decision.ALLOW,
-                    reason=f"{assessment.reason}; exact action approved by operator",
+                    reason=f"{assessment.reason}; exact action approved by operator for one retry",
+                )
+            elif pending_rate_exceeded(caller_role, params.get("_caller_user_id")):
+                assessment = replace(
+                    assessment,
+                    decision=Decision.BLOCK,
+                    reason=f"{assessment.reason}; approval inbox rate limit exceeded for caller",
                 )
             else:
                 pending = queue_pending(name, params, caller_role, assessment)
                 assessment = replace(assessment, approval_id=str(pending["id"]))
+                await event_bus.emit(
+                    "security.guard.approval_requested",
+                    approval_broadcast_view(pending),
+                )
         if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
             await record_event(name, params, caller_role, assessment, mode)
         return assessment
     except Exception:
-        logger.exception("security guard failed open for command %s", name)
+        logger.exception("security guard failed for command %s", name)
+        try:
+            from stitch_backend.core.command_registry import get_command_meta
+
+            meta = get_command_meta(name)
+            sensitive = bool(meta.risk_categories) or meta.admin_only or not meta.readonly
+        except Exception:
+            sensitive = (
+                name in _SENSITIVE_FALLBACK_COMMANDS
+                or name.startswith(("plugin.", "security_guard_"))
+            )
+        if sensitive:
+            return Assessment(
+                Severity.HIGH,
+                ("guard_error",),
+                "security guard error; sensitive action denied fail-closed",
+                Decision.BLOCK,
+            )
         return Assessment(Severity.LOW, (), "guard error", Decision.ALLOW)
 
 
@@ -224,3 +323,7 @@ def approve_action(approval_id: str) -> dict[str, Any] | None:
 
 def reject_action(approval_id: str) -> dict[str, Any] | None:
     return reject_pending(approval_id)
+
+
+def get_continuation(continuation_id: str) -> dict[str, Any] | None:
+    return continuation_status(continuation_id)

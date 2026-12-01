@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .service import get_compression_service
@@ -66,9 +66,8 @@ async def compression_stats() -> CompressionStatsResponse:
     return CompressionStatsResponse(**stats)
 
 
-@router.post("/config")
-async def compression_config_update(body: CompressionConfigUpdate):
-    """Update compression configuration (persisted to settings)."""
+async def apply_compression_config_update(body: CompressionConfigUpdate) -> dict:
+    """Apply and persist a compression configuration update."""
     if body.caveman_level not in ("lite", "full", "ultra"):
         raise HTTPException(
             status_code=422,
@@ -115,3 +114,16 @@ async def compression_config_update(body: CompressionConfigUpdate):
         "preserve_system_prompt": service.config.preserve_system_prompt,
         "auto_trigger_threshold": service.config.auto_trigger_threshold,
     }
+
+
+@router.post("/config")
+async def compression_config_update(body: CompressionConfigUpdate, request: Request):
+    """Update compression configuration (persisted to settings)."""
+    from stitch_backend.api.direct_guard import enforce_direct_guard, request_caller_role
+
+    await enforce_direct_guard(
+        "compression_config_update",
+        body.model_dump(),
+        await request_caller_role(request),
+    )
+    return await apply_compression_config_update(body)
