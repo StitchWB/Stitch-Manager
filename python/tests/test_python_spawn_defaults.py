@@ -7,6 +7,7 @@ from the application venv/bundle onto a system Python with different packages.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import sys
 from types import SimpleNamespace
 
@@ -81,7 +82,7 @@ async def test_run_python_script_defaults_to_sys_executable(monkeypatch, tmp_pat
     assert captured[0][0] == sys.executable
 
 
-async def test_scheduler_custom_script_uses_sys_executable(monkeypatch) -> None:
+async def test_scheduler_custom_script_uses_sys_executable(monkeypatch, tmp_path) -> None:
     captured: list[tuple[object, ...]] = []
 
     async def fake_exec(*args, **kwargs):  # noqa: ANN002, ANN003, ANN202
@@ -89,9 +90,12 @@ async def test_scheduler_custom_script_uses_sys_executable(monkeypatch) -> None:
         return _FakeProcess()
 
     monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_exec)
-    output = await SchedulerWorker()._execute_script("scheduled.py", {})
+    script = tmp_path / "scheduled.py"
+    script.write_text("print(1)", encoding="utf-8")
+    digest = hashlib.sha256(script.read_bytes()).hexdigest()
+    output = await SchedulerWorker()._execute_script(str(script), {}, digest)
 
     assert output == "ok"
     assert captured
     assert captured[0][0] == sys.executable
-    assert captured[0][1] == "scheduled.py"
+    assert captured[0][1] == str(script)
