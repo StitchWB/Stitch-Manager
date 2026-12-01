@@ -1246,6 +1246,30 @@ async def test_catalog_pending_review_exposes_binding_and_approved_retry_consume
     assert "one retry" in retry.reason
 
 
+
+
+async def test_unresolvable_mutable_git_ref_is_blocked_not_approved(tmp_path, monkeypatch) -> None:
+    """An approval must never become a reusable capability for an unbound mutable ref."""
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "critical"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+    params = {"url": "ext::sh -c touch%20/tmp/pwned", "ref": "main"}
+
+    result = await service.guard_command("install_plugin_from_source", params, "admin")
+
+    assert result.decision == Decision.BLOCK
+    assert "cannot bind mutable remote artifact ref" in result.reason
+    assert approvals.list_pending() == []
+
+
 def test_remote_ref_fingerprint_does_not_invoke_git_for_remote_helper_url(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

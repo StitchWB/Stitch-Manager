@@ -364,6 +364,19 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                 caller_role,
                 artifact_digests=artifact_digests,
             )
+            if artifact_digests.get("remoteArtifact.urlRef") == "unresolved":
+                # A mutable remote ref that cannot be resolved is not an
+                # artifact-bound action.  If it were queued normally, the
+                # stable unresolved marker would make the approval reusable
+                # even after the ref moved or the transport became unsafe.
+                assessment = replace(
+                    assessment,
+                    decision=Decision.BLOCK,
+                    reason=f"{assessment.reason}; cannot bind mutable remote artifact ref",
+                )
+                if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
+                    await record_event(name, params, caller_role, assessment, mode)
+                return assessment
             rejection = active_rejection(fingerprint)
             if rejection is not None:
                 assessment = replace(
