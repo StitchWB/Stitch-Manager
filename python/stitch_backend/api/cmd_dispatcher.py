@@ -119,6 +119,19 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
     body["_caller_username"] = caller_username
     body["_caller_telegram_id"] = caller_telegram_id
 
+    # Security guard runs before plugin/dual routing so every host-touching
+    # command path gets the same policy decision. Ordinary commands always
+    # pass; alarm mode blocks only critical trust-boundary violations.
+    from stitch_backend.domains.security_guard.policy import Decision
+    from stitch_backend.domains.security_guard.service import guard_command
+
+    guard_assessment = await guard_command(name, body, caller_role)
+    if guard_assessment.decision == Decision.BLOCK:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Security guard blocked '{name}': {guard_assessment.reason}",
+        )
+
     # ── Plugin command routing ──────────────────────────────────────────────
     # Namespaced commands ``plugin.{id}.{cmd}`` are routed to the plugin
     # runtime BEFORE the command-registry lookup.  This avoids dynamic

@@ -62,7 +62,11 @@ PROBE_BACKOFF_CAP_SECONDS = 3600
 # catalog must not remove the desired entry.
 RoleChainStep = tuple[str, str]
 # Live inventory truth, probed directly against ReformBoss upstream on
-# 2026-11-26.  ``RETIRED_UPSTREAM_MODELS`` return ``model_not_found`` at the
+# 2026-11-29 (re-probe: deepseek-v4.1-flash-1017 answers real completions again
+# and left RETIRED; bare kimi-k3.1-pro/kimi-k3/glm-5.4/claude-sonnet-5-5/
+# muse-wonder still return model_not_found — the k3 family survives only under
+# the moonshotai/ prefix, which is a different upstream id).
+# ``RETIRED_UPSTREAM_MODELS`` return ``model_not_found`` at the
 # gateway — they are gone for every key class, so desired entries only cost
 # probe budget and are kept out of the chains.  ``PROVEN_LIVE_MODELS`` answered
 # exact probes with real completions; every chain must end with one of them so
@@ -75,17 +79,29 @@ RoleChainStep = tuple[str, str]
 RETIRED_UPSTREAM_MODELS = frozenset(
     {
         "kimi-k3",
+        "kimi-k3.1-pro",
         "glm-5.4",
         "gemini-4-argon",
-        "deepseek-v4.1-flash-1017",
+        "claude-sonnet-5-5",
+        "muse-wonder",
     }
 )
 PROVEN_LIVE_MODELS = frozenset(
     {
         "deepseek-v4-pro",
         "deepseek-v4.1-flash",
+        "deepseek-v4.1-flash-1017",
         "gpt-6-luna",
         "glm-5.3",
+        "glm-4-flash",
+        "qwen-max",
+        "qwen4-max",
+        "qwen3.8-max",
+        "grok-composer-2.5-fast",
+        "swe-2-1-medium",
+        "swe-2-1-high",
+        "swe-2-1-xhigh",
+        "swe-2-1-max",
     }
 )
 

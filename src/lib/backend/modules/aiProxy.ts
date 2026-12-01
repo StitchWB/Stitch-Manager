@@ -112,6 +112,26 @@ export interface AuthImportResult {
 
 export type AiProxyAccountsExportFormat = 'json' | 'csv';
 
+export interface ProviderAuthFlowStartResult {
+  sessionId: string;
+  authUrl: string;
+  state: string;
+  expiresAt?: number | null;
+  flowType: 'device_code' | 'auth_code';
+  userCode: string | null;
+  verificationUri: string | null;
+}
+
+export interface ProviderAuthFlowStatusResult {
+  sessionId: string;
+  provider: string;
+  phase: string;
+  state: string;
+  authUrl: string;
+  error?: string | null;
+  flowType: 'device_code' | 'auth_code';
+}
+
 /**
  * Start the AI Proxy server
  */
@@ -262,6 +282,35 @@ export async function testProviderConnection(
     provider,
     model_id: modelId,
   });
+}
+
+export async function providerAuthFlowStart(params: {
+  provider: string;
+  redirectUrl?: string;
+  callbackUrl?: string;
+  flowType?: 'device_code' | 'auth_code' | 'oauth';
+}): Promise<ProviderAuthFlowStartResult> {
+  const raw = await safeInvoke<Partial<ProviderAuthFlowStartResult> & {
+    sessionId: string;
+    authUrl: string;
+    state: string;
+  }>('provider_auth_flow_start', params);
+  return {
+    ...raw,
+    flowType: raw.flowType === 'device_code' ? 'device_code' : 'auth_code',
+    userCode: raw.userCode ?? null,
+    verificationUri: raw.verificationUri ?? raw.authUrl ?? null,
+  };
+}
+
+export async function providerAuthFlowStatus(params: {
+  sessionId: string;
+}): Promise<ProviderAuthFlowStatusResult> {
+  const result = await safeInvoke<ProviderAuthFlowStatusResult | null>('provider_auth_flow_status', params);
+  if (!result) {
+    throw new Error('Provider auth flow session not found');
+  }
+  return result;
 }
 
 /**

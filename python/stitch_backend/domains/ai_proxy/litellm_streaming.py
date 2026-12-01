@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, cast
 
 from fastapi.responses import StreamingResponse
 
+from stitch_backend.domains.ai_proxy.holone_stream import SecurityMode
 from stitch_backend.domains.ai_proxy.litellm_response_parsing import (
     _anthropic_usage_from_sse_line,
     _usage_split_from_sse_line,
@@ -21,6 +22,38 @@ if TYPE_CHECKING:
     from stitch_backend.domains.ai_proxy.holone_service import HoloneService
 
 logger = logging.getLogger(__name__)
+
+_MONITOR_CAPTURE_MAX_CHARS = 8 * 1024 * 1024
+
+
+def _holone_security_mode(holone_service: HoloneService) -> SecurityMode | None:
+    """Effective stream-inspection mode, defensive for narrow test doubles."""
+    config = getattr(holone_service, "config", None)
+    if not getattr(config, "enabled", False):
+        return None
+    security_mode = getattr(config, "security_mode", None)
+    if security_mode == SecurityMode.BLOCK or getattr(config, "mode", "monitor") == "block":
+        return SecurityMode.BLOCK
+    return SecurityMode.MONITOR
+
+
+def _capture_monitor_frame(chunks: list[str], total_chars: int, line: str) -> int:
+    """Append one SSE line to the monitor capture under a hard memory ceiling."""
+    remaining = _MONITOR_CAPTURE_MAX_CHARS - total_chars
+    if remaining <= 0:
+        return total_chars
+    frame = f"{line}\n\n"
+    chunks.append(frame[:remaining])
+    return total_chars + min(len(frame), remaining)
+
+
+def _monitor_capture_body(chunks: list[str]) -> str:
+    body = "".join(chunks)
+    if not body.endswith("\n\n"):
+        body += "\n\n"
+    if "data: [DONE]" not in body:
+        body += "data: [DONE]\n\n"
+    return body
 
 
 def _is_error_frame(line: str) -> bool:
@@ -334,20 +367,24 @@ async def stream_openai_response(
         public_model=public_model,
         upstream_model=upstream_model,
     )
-    if holone_service.config.enabled:
+    holone_mode = _holone_security_mode(holone_service)
+    if holone_mode == SecurityMode.BLOCK:
         return await stream_openai_response_buffered(
             response,
             holone_service=holone_service,
             client_has_tools=client_has_tools,
             on_complete=on_complete,
         )
+    monitor_holone = holone_mode == SecurityMode.MONITOR
 
     input_tokens = 0
     output_tokens = 0
     found_usage = False
+    monitor_chunks: list[str] = []
+    monitor_chars = 0
 
     async def body_gen():
-        nonlocal input_tokens, output_tokens, found_usage
+        nonlocal input_tokens, output_tokens, found_usage, monitor_chars
         saw_done = False
         saw_content = False
         failed = False
@@ -366,6 +403,7 @@ async def stream_openai_response(
                         found_usage = True
                         input_tokens = max(input_tokens, usage[0])
                         output_tokens = max(output_tokens, usage[1])
+                    monitor_chars = _capture_monitor_frame(monitor_chunks, monitor_chars, line)
                     yield f"{line}\n\n"
             except (GeneratorExit, asyncio.CancelledError):
                 # Client disconnect/cancellation is not upstream evidence.
@@ -382,6 +420,28 @@ async def stream_openai_response(
             if not saw_done:
                 yield "data: [DONE]\n\n"
         finally:
+            if monitor_chunks:
+                try:
+                    from stitch_backend.domains.security_guard.provenance import (
+                        mark_upstream_payload,
+                    )
+
+                    mark_upstream_payload(_monitor_capture_body(monitor_chunks), source="upstream-stream")
+                except Exception:
+                    logger.debug("upstream stream provenance marking failed", exc_info=True)
+            if monitor_holone and monitor_chunks:
+                try:
+                    result = holone_service.inspect_stream_openai(
+                        _monitor_capture_body(monitor_chunks),
+                        client_has_tools=client_has_tools,
+                    )
+                    if result.findings:
+                        logger.info(
+                            "HoloNe stream findings: %s (monitor pass-through)",
+                            [f.rule_id for f in result.findings],
+                        )
+                except Exception:
+                    logger.warning("HoloNe monitor stream inspection failed", exc_info=True)
             # Outcome semantics:
             #   upstream error          → stream_interrupted (failure)
             #   no content, no error,
@@ -477,20 +537,24 @@ async def stream_anthropic_response(
         public_model=public_model,
         upstream_model=upstream_model,
     )
-    if holone_service.config.enabled:
+    holone_mode = _holone_security_mode(holone_service)
+    if holone_mode == SecurityMode.BLOCK:
         return await stream_anthropic_response_buffered(
             response,
             holone_service=holone_service,
             client_has_tools=client_has_tools,
             on_complete=on_complete,
         )
+    monitor_holone = holone_mode == SecurityMode.MONITOR
 
     input_tokens = 0
     output_tokens = 0
     found_usage = False
+    monitor_chunks: list[str] = []
+    monitor_chars = 0
 
     async def body_gen():
-        nonlocal input_tokens, output_tokens, found_usage
+        nonlocal input_tokens, output_tokens, found_usage, monitor_chars
         saw_done = False
         saw_content = False
         failed = False
@@ -509,6 +573,7 @@ async def stream_anthropic_response(
                         found_usage = True
                         input_tokens = max(input_tokens, usage[0])
                         output_tokens = max(output_tokens, usage[1])
+                    monitor_chars = _capture_monitor_frame(monitor_chunks, monitor_chars, line)
                     yield f"{line}\n\n"
             except (GeneratorExit, asyncio.CancelledError):
                 # Client disconnect/cancellation is not upstream evidence —
@@ -522,6 +587,28 @@ async def stream_anthropic_response(
             if not saw_done:
                 yield "data: [DONE]\n\n"
         finally:
+            if monitor_chunks:
+                try:
+                    from stitch_backend.domains.security_guard.provenance import (
+                        mark_upstream_payload,
+                    )
+
+                    mark_upstream_payload(_monitor_capture_body(monitor_chunks), source="upstream-stream")
+                except Exception:
+                    logger.debug("upstream stream provenance marking failed", exc_info=True)
+            if monitor_holone and monitor_chunks:
+                try:
+                    result = holone_service.inspect_stream_anthropic(
+                        _monitor_capture_body(monitor_chunks),
+                        client_has_tools=client_has_tools,
+                    )
+                    if result.findings:
+                        logger.info(
+                            "HoloNe anthropic stream findings: %s (monitor pass-through)",
+                            [f.rule_id for f in result.findings],
+                        )
+                except Exception:
+                    logger.warning("HoloNe monitor stream inspection failed", exc_info=True)
             # Outcome semantics:
             #   upstream error          → stream_interrupted (failure)
             #   no content, no error,

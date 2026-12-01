@@ -202,6 +202,8 @@ export interface AiHubTranslations {
     }
     holone: {
       activeRules: string;
+      alarmMode: string;
+      alarmModeDescription: string;
       block: string;
       blockMode: string;
       blockModeDescription: string;
@@ -212,6 +214,8 @@ export interface AiHubTranslations {
       highSeverityBlocked: string;
       monitor: string;
       monitorMode: string;
+      offMode: string;
+      offModeDescription: string;
       monitorModeDescription: string;
       noFindings: string;
       notConfigured: string;
@@ -228,7 +232,9 @@ export interface AiHubTranslations {
       soundNotifications: string;
       testSound: string;
       timestamp: string;
+      toastNotifications: string;
       toasts: {
+        threatDetected: string;
         configSaved: string;
         configSaveFailed: string;
       }

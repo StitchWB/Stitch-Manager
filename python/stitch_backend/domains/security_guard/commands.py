@@ -1,0 +1,43 @@
+"""Security guard operator commands."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from stitch_backend.core.command_registry import register_command
+
+from .service import clear_events, get_config, list_events, set_config
+
+
+@register_command("security_guard_status", readonly=True)
+async def cmd_security_guard_status(params: dict) -> dict[str, Any]:
+    cfg = await get_config()
+    return {**cfg, "mode": cfg["mode"].value, "events": len(list_events(500))}
+
+
+@register_command("security_guard_events", readonly=True, admin_only=True)
+async def cmd_security_guard_events(params: dict) -> list[dict[str, Any]]:
+    return list_events(int(params.get("limit", 100) or 100))
+
+
+@register_command("security_guard_set_mode", admin_only=True)
+async def cmd_security_guard_set_mode(params: dict) -> dict[str, Any]:
+    cfg = await set_config(mode=str(params.get("mode", "monitor")))
+    return {**cfg, "mode": cfg["mode"].value}
+
+
+@register_command("security_guard_update_config", admin_only=True)
+async def cmd_security_guard_update_config(params: dict) -> dict[str, Any]:
+    cfg = await set_config(
+        mode=params.get("mode"),
+        notify_ui=params.get("notifyUi"),
+        notify_log=params.get("notifyLog"),
+        min_severity=params.get("minSeverity"),
+    )
+    return {**cfg, "mode": cfg["mode"].value}
+
+
+@register_command("security_guard_clear_events", admin_only=True)
+async def cmd_security_guard_clear_events(params: dict) -> dict[str, bool]:
+    clear_events()
+    return {"success": True}

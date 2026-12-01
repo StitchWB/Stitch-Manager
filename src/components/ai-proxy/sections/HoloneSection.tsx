@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { API_BASE_URL } from '@/lib/backend/core/invoke';
 import { listen, type UnlistenFn } from '@/lib/events';
+import { HOLONE_TOAST_ENABLED_KEY } from '@/lib/events/holoneNotifications';
 import { t } from '@/lib/i18n';
-import { Eye, Shield, ShieldAlert, Volume2, VolumeX } from 'lucide-react';
+import { Shield, Volume2, VolumeX } from 'lucide-react';
 import { Button, EmptyState, GlassCard, PageHeader, RangeSlider, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Toggle } from '@/components/ui';
 import { cn, formatTime } from '@/lib/utils';
 
@@ -71,6 +72,9 @@ export function HoloneSection() {
   const [soundEnabled, setSoundEnabled] = useState(() => {
     return localStorage.getItem('holone_sound_enabled') !== 'false';
   });
+  const [toastEnabled, setToastEnabled] = useState(() => {
+    return localStorage.getItem(HOLONE_TOAST_ENABLED_KEY) !== 'false';
+  });
   const [soundVolume, setSoundVolume] = useState(() => {
     const saved = localStorage.getItem('holone_sound_volume');
     return saved ? parseFloat(saved) : 0.5;
@@ -107,6 +111,10 @@ export function HoloneSection() {
   useEffect(() => {
     localStorage.setItem('holone_sound_enabled', String(soundEnabled));
   }, [soundEnabled]);
+
+  useEffect(() => {
+    localStorage.setItem(HOLONE_TOAST_ENABLED_KEY, String(toastEnabled));
+  }, [toastEnabled]);
 
   useEffect(() => {
     localStorage.setItem('holone_sound_volume', String(soundVolume));
@@ -157,9 +165,22 @@ export function HoloneSection() {
       if (disposed) return;
       setStatus(event.payload);
     });
-    const findingsPromise = listen<{ findings: Finding[] }>('holone.findings_changed', (event) => {
+    const findingsPromise = listen<{ findings: Finding[] }>('holone.alert', (event) => {
       if (disposed) return;
-      setFindings(event.payload.findings);
+      const incoming = event.payload.findings ?? [];
+      if (incoming.length === 0) return;
+      setFindings((current) => {
+        const seen = new Set(current.map(item => `${item.timestamp}:${item.rule_id}:${item.excerpt}`));
+        const merged = [...current];
+        for (const item of incoming) {
+          const key = `${item.timestamp}:${item.rule_id}:${item.excerpt}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(item);
+          }
+        }
+        return merged.slice(-200);
+      });
     });
 
     // 60s heartbeat — safety net (paused when window hidden)
@@ -229,7 +250,7 @@ export function HoloneSection() {
     return m || 1;
   }, [buckets]);
 
-  const recentFindings = useMemo(() => findings.slice(0, 50), [findings]);
+  const recentFindings = useMemo(() => findings.slice(-50).reverse(), [findings]);
 
   const severityCounts = useMemo(() => {
     let low = 0, medium = 0, high = 0;
@@ -250,6 +271,28 @@ export function HoloneSection() {
     }
     lastHighFindingCount.current = highCount;
   }, [severityCounts.high, playSound]);
+
+  const protectionMode: 'off' | 'monitor' | 'alarm' = !enabled
+    ? 'off'
+    : mode === 'block'
+      ? 'alarm'
+      : 'monitor';
+
+  const protectionModeDescription = protectionMode === 'off'
+    ? t('aiHub.holone.offModeDescription')
+    : protectionMode === 'monitor'
+      ? t('aiHub.holone.monitorModeDescription')
+      : t('aiHub.holone.alarmModeDescription');
+
+  const applyProtectionMode = useCallback((next: 'off' | 'monitor' | 'alarm') => {
+    if (next === 'off') {
+      void applyConfig({ enabled: false, mode: 'monitor' });
+    } else if (next === 'monitor') {
+      void applyConfig({ enabled: true, mode: 'monitor' });
+    } else {
+      void applyConfig({ enabled: true, mode: 'block' });
+    }
+  }, [applyConfig]);
 
   // ── Render ─────────────────────────────────────────────────────────────
 
@@ -273,68 +316,23 @@ export function HoloneSection() {
               <p className="text-xs text-slate-400">
                 {t('aiHub.holone.protectionDescription')}
               </p>
+              <p className="mt-1 text-[11px] text-amber-200/80">
+                {protectionModeDescription}
+              </p>
             </div>
-            <Toggle
-              checked={enabled}
-              onChange={(next) => void applyConfig({ enabled: next, mode })}
+            <select
+              className="rounded-md border border-white/10 bg-slate-900 px-2 py-1.5 text-xs text-slate-200"
+              value={protectionMode}
               disabled={isSaving}
-              label={t('aiHub.holone.enabled')}
-            />
+              onChange={event => applyProtectionMode(event.target.value as 'off' | 'monitor' | 'alarm')}
+              aria-label={t('aiHub.holone.protectionMode')}
+            >
+              <option value="off">{t('aiHub.holone.offMode')}</option>
+              <option value="monitor">{t('aiHub.holone.monitorMode')}</option>
+              <option value="alarm">{t('aiHub.holone.alarmMode')}</option>
+            </select>
           </div>
         </GlassCard>
-
-        {/* ── Mode Selector ────────────────────────────────────────────── */}
-        {enabled && (
-          <GlassCard className="p-3">
-            <h3 className="text-xs font-medium text-white mb-2">
-              {t('aiHub.holone.protectionMode')}
-            </h3>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                variant="secondary"
-                onClick={() => void applyConfig({ enabled, mode: 'monitor' })}
-                disabled={isSaving}
-                className={cn(
-                  '!flex-col !items-start !text-left w-full p-3 h-auto',
-                  mode === 'monitor'
-                    ? '!border-amber-500 !bg-amber-500/10'
-                    : '!border-white/10 !bg-white/[0.02] hover:!border-white/20',
-                )}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <Eye size={14} className="text-amber-400" />
-                  <span className="text-xs font-medium text-white">
-                    {t('aiHub.holone.monitorMode')}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-tight whitespace-normal">
-                  {t('aiHub.holone.monitorModeDescription')}
-                </p>
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={() => void applyConfig({ enabled, mode: 'block' })}
-                disabled={isSaving}
-                className={cn(
-                  '!flex-col !items-start !text-left w-full p-3 h-auto',
-                  mode === 'block'
-                    ? '!border-red-500 !bg-red-500/10'
-                    : '!border-white/10 !bg-white/[0.02] hover:!border-white/20',
-                )}
-              >
-                <div className="flex items-center gap-2 mb-1">
-                  <ShieldAlert size={14} className="text-red-400" />
-                  <span className="text-xs font-medium text-white">
-                    {t('aiHub.holone.blockMode')}
-                  </span>
-                </div>
-                <p className="text-[10px] text-slate-400 leading-tight whitespace-normal">
-                  {t('aiHub.holone.blockModeDescription')}
-                </p>
-              </Button>
-            </div>
-          </GlassCard>
-        )}
 
         {/* ── Stats Overview ───────────────────────────────────────────── */}
         {enabled && (
@@ -471,6 +469,17 @@ export function HoloneSection() {
                   checked={soundEnabled}
                   onChange={setSoundEnabled}
                   label={t('aiHub.holone.soundEnabled')}
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="text-xs text-slate-300">
+                  {t('aiHub.holone.toastNotifications')}
+                </span>
+                <Toggle
+                  checked={toastEnabled}
+                  onChange={setToastEnabled}
+                  label={t('aiHub.holone.toastNotifications')}
                 />
               </div>
 
