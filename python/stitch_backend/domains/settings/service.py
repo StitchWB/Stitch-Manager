@@ -65,6 +65,8 @@ _BOOL_KEYS = {
     "ai_gateway_desktop_shared_backfill_v1_done",
     # Key-health semantic chat probe — opt-in, default off (key_health domain).
     "keyHealthProbeEnabled",
+    # Security guard notification toggles.
+    "security.guard.notify_ui", "security.guard.notify_log",
 }
 _FLOAT_KEYS = {"uiScale", "speedMultiplier"}
 _JSON_KEYS = {"customIdePaths", "fleetTargets"}

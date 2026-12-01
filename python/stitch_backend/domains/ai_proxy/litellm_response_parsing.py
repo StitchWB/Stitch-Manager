@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict, is_dataclass
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
@@ -78,8 +79,17 @@ def _integer(value: object) -> int:
 
 
 def _json_object(response: JsonObject | BaseModel) -> JsonObject:
+    if isinstance(response, dict):
+        return response
     if isinstance(response, BaseModel):
         return response.model_dump(mode="json")
+    if is_dataclass(response) and not isinstance(response, type):
+        return asdict(response)
+    model_dump = getattr(response, "model_dump", None)
+    if callable(model_dump):
+        dumped = model_dump(mode="json")
+        if isinstance(dumped, dict):
+            return dumped
     return response
 
 

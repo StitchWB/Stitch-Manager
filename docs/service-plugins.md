@@ -1453,6 +1453,7 @@ test.
 | `pack-engine <out_dir> [--version …]` | Assemble an engine-pack (captcha solvers). |
 | `pack-service <package_dir> <out>` | Assemble a clean, signable copy of a service-plugin package. |
 | `pack-provider <provider_id> <out> [--version …]` | Assemble a kind=provider CODE plugin package from a providers tree. |
+| `publishable-providers` | Emit the provider publish matrix as JSON. Scans `providers/*/plugin.json`; `distribution.channel == "none"` withholds a provider from publication. |
 | `manifest-lint <paths/globs…>` | Validate plugin manifest UI contributions (CI). |
 | `validate <package_dir>` | Validate a plugin manifest + cross-check UI contributions. |
 | `typegen <package_dir> [--check]` | Generate `_types.py` + `ui-types.d.ts` from command params schemas; `--check` fails on drift. |

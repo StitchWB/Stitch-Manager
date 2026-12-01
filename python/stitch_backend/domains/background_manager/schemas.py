@@ -58,7 +58,7 @@ class BackgroundManagerConfig(BaseModel):
     rate_limit_policies: list[RateLimitPolicy] = Field(
         default_factory=list, alias="rateLimitPolicies", max_length=1_000
     )
-    holone_enabled: bool = Field(False, alias="holoneEnabled")
+    holone_enabled: bool = Field(True, alias="holoneEnabled")
     holone_mode: str = Field("monitor", alias="holoneMode")  # "monitor" or "block"
     compression_enabled: bool = Field(False, alias="compressionEnabled")
     rtk_enabled: bool = Field(True, alias="rtkEnabled")

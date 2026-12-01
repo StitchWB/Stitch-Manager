@@ -2,10 +2,10 @@
  * HoloneSection auto-save tests.
  *
  * Covers:
- *   - Toggling protection immediately POSTs /api/holone/config and shows a
- *     success toast (no save bar in the DOM).
- *   - Switching the mode card POSTs the new mode.
- *   - On POST failure the toggle reverts and an error toast is shown.
+ *   - Switching protection to Off immediately POSTs /api/holone/config and
+ *     shows a success toast (no save bar in the DOM).
+ *   - Switching protection to Alarm POSTs block mode.
+ *   - On POST failure the selector reverts and an error toast is shown.
  *
  * Mocks: i18n (t = identity), sonner toast, @/lib/events (listen),
  * API_BASE_URL, UI primitives, global.fetch.
@@ -94,7 +94,7 @@ function configPostCalls(): { url: string; body: any }[] {
 async function renderLoaded() {
   render(<HoloneSection />);
   await waitFor(() => {
-    expect(screen.getByRole('switch', { name: 'aiHub.holone.enabled' })).toBeTruthy();
+    expect(screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/holone/status'));
   });
   await waitFor(() => {
@@ -119,7 +119,7 @@ describe('HoloneSection auto-save', () => {
     expect(screen.queryByText('aiHub.holone.saveChanges')).toBeNull();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'aiHub.holone.enabled' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }), { target: { value: 'off' } });
     });
 
     await waitFor(() => {
@@ -130,16 +130,15 @@ describe('HoloneSection auto-save', () => {
     await waitFor(() => {
       expect(toast.success).toHaveBeenCalledWith('aiHub.holone.toasts.configSaved');
     });
-    expect(screen.getByRole('switch', { name: 'aiHub.holone.enabled' }).getAttribute('aria-checked')).toBe('false');
+    expect((screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }) as HTMLSelectElement).value).toBe('off');
     expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('POSTs config when a mode card is clicked', async () => {
     await renderLoaded();
 
-    const blockCard = screen.getByText('aiHub.holone.blockMode').closest('button')!;
     await act(async () => {
-      fireEvent.click(blockCard);
+      fireEvent.change(screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }), { target: { value: 'alarm' } });
     });
 
     await waitFor(() => {
@@ -157,22 +156,21 @@ describe('HoloneSection auto-save', () => {
     await renderLoaded();
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('switch', { name: 'aiHub.holone.enabled' }));
+      fireEvent.change(screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }), { target: { value: 'off' } });
     });
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('aiHub.holone.toasts.configSaveFailed');
     });
-    expect(screen.getByRole('switch', { name: 'aiHub.holone.enabled' }).getAttribute('aria-checked')).toBe('true');
+    expect((screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }) as HTMLSelectElement).value).toBe('monitor');
     expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('does not POST when the clicked mode is already active', async () => {
     await renderLoaded();
 
-    const monitorCard = screen.getByText('aiHub.holone.monitorMode').closest('button')!;
     await act(async () => {
-      fireEvent.click(monitorCard);
+      fireEvent.change(screen.getByRole('combobox', { name: 'aiHub.holone.protectionMode' }), { target: { value: 'monitor' } });
     });
 
     expect(configPostCalls()).toEqual([]);

@@ -312,6 +312,7 @@ def import_command_modules() -> None:
     import stitch_backend.domains.router.commands  # noqa: F401
     import stitch_backend.domains.scenarios.commands  # noqa: F401
     import stitch_backend.domains.scheduler.commands  # noqa: F401
+    import stitch_backend.domains.security_guard.commands  # noqa: F401
     import stitch_backend.domains.settings.commands  # noqa: F401
     import stitch_backend.domains.totp.commands  # noqa: F401
     from stitch_backend.domains.plugin_runtime.totp_dual import (

@@ -34,6 +34,51 @@ class ProxyAccount(TypedDict, total=False):
     machineId: str | None
 
 
+_DEFAULT_MODEL_ID = "claude-sonnet-4.5"
+_MODEL_ID_MAP = {
+    "claude-sonnet-4-20250514": "claude-sonnet-4",
+    "claude-3-5-sonnet": _DEFAULT_MODEL_ID,
+    "claude-3-opus": _DEFAULT_MODEL_ID,
+    "gpt-4": _DEFAULT_MODEL_ID,
+    "gpt-4o": _DEFAULT_MODEL_ID,
+}
+
+
+def map_model_id(model: str | None) -> str:
+    """Map inbound OpenAI/Claude model aliases to the Kiro model namespace."""
+    raw = (model or "").strip()
+    if not raw:
+        return _DEFAULT_MODEL_ID
+    if raw.startswith("CLAUDE_"):
+        return raw
+    normalized = raw.lower()
+    if normalized in _MODEL_ID_MAP:
+        return _MODEL_ID_MAP[normalized]
+    for family in ("sonnet", "haiku", "opus"):
+        prefix = f"claude-{family}-"
+        if normalized.startswith(prefix):
+            version = normalized[len(prefix):]
+            parts = version.split("-", 1)
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit() and len(parts[1]) == 1:
+                return f"{prefix}{parts[0]}.{parts[1]}"
+            if "." in version:
+                return normalized
+    return _DEFAULT_MODEL_ID
+
+
+def detect_model_capabilities(model: KiroModel) -> dict[str, bool]:
+    """Infer optional request capabilities advertised by a Kiro catalog row."""
+    schema = model.get("additionalModelRequestFieldsSchema") or {}
+    properties = schema.get("properties") if isinstance(schema, dict) else None
+    if not isinstance(properties, dict):
+        properties = {}
+    caching = model.get("promptCaching") or {}
+    return {
+        "thinking": "output_config" in properties or "reasoning" in properties,
+        "caching": bool(caching.get("supportsPromptCaching")),
+    }
+
+
 def _get_q_service_endpoint(region: str | None) -> str:
     if region and region.startswith("eu-"):
         return "https://q.eu-central-1.amazonaws.com"

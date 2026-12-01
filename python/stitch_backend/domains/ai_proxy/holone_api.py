@@ -37,7 +37,7 @@ async def holone_status() -> HoloneStatusResponse:
 async def holone_findings():
     """Get last 100 findings with timestamps."""
     service = get_holone_service()
-    return {"findings": service.findings}
+    return {"findings": service.journal_payload() or service.findings}
 
 
 @router.post("/config")

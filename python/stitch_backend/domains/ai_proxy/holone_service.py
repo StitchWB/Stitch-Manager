@@ -1,12 +1,16 @@
 from __future__ import annotations
 
+import json
 import logging
+import os
 import re
 import time
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
+from pathlib import Path
 from typing import Any
 
+from stitch_backend.config import _app_data_dir
 from stitch_backend.core.event_bus import event_bus
 from stitch_backend.domains.ai_proxy.holone_inspector import (
     Finding,
@@ -24,6 +28,52 @@ from stitch_backend.domains.ai_proxy.holone_stream import (
 )
 
 logger = logging.getLogger(__name__)
+
+_JOURNAL_MAX_BYTES = 1024 * 1024
+_JOURNAL_KEEP_LINES = 1000
+
+
+def _findings_journal_path():
+    override = os.environ.get("STITCH_HOLONE_JOURNAL_PATH", "").strip()
+    if override:
+        path = Path(override)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return path
+    root = _app_data_dir() / "stitch-manager"
+    root.mkdir(parents=True, exist_ok=True)
+    return root / "holone-findings.ndjson"
+
+
+def _entry_payload(entry: _FindingEntry) -> dict[str, Any]:
+    return {
+        "timestamp": entry.timestamp,
+        "rule_id": entry.finding.rule_id,
+        "category": entry.finding.category,
+        "severity": entry.finding.severity.name,
+        "match": entry.finding.match,
+        "excerpt": entry.finding.excerpt,
+        "source": entry.finding.source,
+        "description": entry.finding.description,
+    }
+
+
+def _append_findings_journal(payloads: list[dict[str, Any]]) -> None:
+    """Persist sanitized findings for post-incident audit; never raise into traffic."""
+    if not payloads:
+        return
+    try:
+        path = _findings_journal_path()
+        with path.open("a", encoding="utf-8") as handle:
+            for payload in payloads:
+                handle.write(json.dumps(payload, ensure_ascii=False, sort_keys=True) + "\n")
+        if path.stat().st_size > _JOURNAL_MAX_BYTES:
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+            path.write_text(
+                "\n".join(lines[-_JOURNAL_KEEP_LINES:]) + "\n",
+                encoding="utf-8",
+            )
+    except OSError:
+        logger.warning("HoloNe findings journal write failed", exc_info=True)
 
 
 def _extract_file_path(args: str) -> str | None:
@@ -120,7 +170,7 @@ def _request_text(messages: list[dict[str, Any]]) -> str:
 
 @dataclass
 class HoloneConfig:
-    enabled: bool = False
+    enabled: bool = True
     mode: str = "monitor"  # "monitor" or "block"
 
     @property
@@ -375,29 +425,47 @@ class HoloneService:
 
     def _record(self, findings: list[Finding]) -> None:
         now = time.time()
+        new_entries: list[_FindingEntry] = []
         for f in findings:
-            self._findings.append(_FindingEntry(timestamp=now, finding=_sanitize(f)))
+            entry = _FindingEntry(timestamp=now, finding=_sanitize(f))
+            self._findings.append(entry)
+            new_entries.append(entry)
         # Trim to max
         if len(self._findings) > self._max_findings:
             self._findings = self._findings[-self._max_findings :]
+        new_payloads = [_entry_payload(entry) for entry in new_entries]
+        _append_findings_journal(new_payloads)
         event_bus.emit_sync("holone.findings_changed", {"findings": self.findings})
+        event_bus.emit_sync("holone.alert", {"findings": new_payloads})
 
     @property
     def findings(self) -> list[dict[str, Any]]:
         """Return findings as serializable dicts."""
-        return [
-            {
-                "timestamp": entry.timestamp,
-                "rule_id": entry.finding.rule_id,
-                "category": entry.finding.category,
-                "severity": entry.finding.severity.name,
-                "match": entry.finding.match,
-                "excerpt": entry.finding.excerpt,
-                "source": entry.finding.source,
-                "description": entry.finding.description,
-            }
-            for entry in self._findings
-        ]
+        return [_entry_payload(entry) for entry in self._findings]
+
+    def journal_payload(self, limit: int = 100) -> list[dict[str, Any]]:
+        """Return the newest persisted findings, oldest first.
+
+        The in-memory list is reset when the backend restarts. The journal is the
+        operator-facing audit source of truth across restarts; malformed lines are
+        ignored rather than failing the read-only API.
+        """
+        path = _findings_journal_path()
+        try:
+            if not path.is_file():
+                return []
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()[-limit:]
+        except OSError:
+            return []
+        payload: list[dict[str, Any]] = []
+        for line in lines:
+            try:
+                item = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(item, dict):
+                payload.append(item)
+        return payload
 
     @property
     def rule_count(self) -> int:

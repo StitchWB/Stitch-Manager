@@ -13,6 +13,9 @@ from stitch_backend.domains.ai_gateway import account_ledger, model_latency, usa
 from stitch_backend.domains.ai_gateway.adapters.error_vocab import parse_envelope
 from stitch_backend.domains.ai_gateway.adapters.utils import _sanitize_error
 from stitch_backend.domains.ai_proxy.holone_inspector import (
+    Severity as _HoloneSeverity,
+)
+from stitch_backend.domains.ai_proxy.holone_inspector import (
     default_engine as _holone_default_engine,
 )
 from stitch_backend.domains.ai_proxy.litellm_response_parsing import (
@@ -207,6 +210,11 @@ async def _emit_slowness_event(kind: str, routing_result: Any, payload_model: st
         logger.debug("Failed to emit %s event", kind, exc_info=True)
 
 
+def _has_high_severity_holone_finding(findings: Any) -> bool:
+    """True only for findings severe enough to justify an alarm-mode request block."""
+    return any(getattr(finding, "severity", None) == _HoloneSeverity.HIGH for finding in findings or [])
+
+
 class UpstreamErrorEnvelopeError(RuntimeError):
     """Upstream answered HTTP 200 with a top-level ``{\"error\": ...}`` body.
 
@@ -357,6 +365,24 @@ def _sanitize_usage_arithmetic(
     usage.pop("prompt_tokens_details", None)
 
 
+
+
+def _mark_upstream_provenance(result: Any, routing_result: Any) -> None:
+    """Hash-mark untrusted upstream text for later command correlation."""
+    try:
+        from stitch_backend.domains.security_guard.provenance import mark_upstream_payload
+
+        endpoint = getattr(routing_result, "endpoint", None)
+        upstream = getattr(routing_result, "upstream_model", None)
+        source = "/".join(part for part in (
+            getattr(endpoint, "name", None) or getattr(endpoint, "base_url", None) or "upstream",
+            getattr(upstream, "upstream_model_id", None),
+        ) if part)
+        mark_upstream_payload(result, source=source)
+    except Exception:
+        logger.debug("upstream provenance marking failed", exc_info=True)
+
+
 def _http_status_from_exc(exc: BaseException) -> int | None:
     """Best-effort HTTP status extraction from an adapter-raised error.
 
@@ -416,7 +442,12 @@ def _classify_invoke_failure(
             scope="key",
         )
     if http_status is not None:
-        return adapter.classify_error(exc, http_status=http_status)
+        try:
+            return adapter.classify_error(exc, http_status=http_status)
+        except TypeError as type_error:
+            if "http_status" not in str(type_error):
+                raise
+            return adapter.classify_error(exc)
     return adapter.classify_error(exc)
 
 
@@ -734,7 +765,7 @@ async def invoke_via_gateway(
     # HoloNe request inspection
     if holone_service.config.enabled:
         request_findings = holone_service.inspect_request(_required_messages(payload))
-        if request_findings and holone_service.config.mode == "block":
+        if _has_high_severity_holone_finding(request_findings) and holone_service.config.mode == "block":
             logger.warning("HoloNe blocked request: %s", [f.rule_id for f in request_findings])
             raise HTTPException(status_code=403, detail="Blocked by HoloNe")
 
@@ -815,6 +846,7 @@ async def invoke_via_gateway(
             _sanitize_usage_arithmetic(
                 result, routing_result, request_text_chars=_request_text_chars(messages),
             )
+            _mark_upstream_provenance(result, routing_result)
             if holone_service.config.enabled:
                 result, findings, blocked = holone_service.inspect_response_openai(
                     result, client_has_tools=client_has_tools
@@ -967,7 +999,7 @@ async def invoke_via_gateway_messages(
     # HoloNe request inspection
     if holone_service.config.enabled:
         request_findings = holone_service.inspect_request(_required_messages(payload))
-        if request_findings and holone_service.config.mode == "block":
+        if _has_high_severity_holone_finding(request_findings) and holone_service.config.mode == "block":
             logger.warning("HoloNe blocked request: %s", [f.rule_id for f in request_findings])
             raise HTTPException(status_code=403, detail="Blocked by HoloNe")
 
@@ -1204,7 +1236,7 @@ async def invoke_via_gateway_responses(
     if holone_service.config.enabled and payload.input:
         text = json.dumps(payload.input) if isinstance(payload.input, (dict, list)) else str(payload.input)
         request_findings = _holone_default_engine().inspect(text, source="request")
-        if request_findings and holone_service.config.mode == "block":
+        if _has_high_severity_holone_finding(request_findings) and holone_service.config.mode == "block":
             logger.warning("HoloNe blocked request: %s", [f.rule_id for f in request_findings])
             raise HTTPException(status_code=403, detail="Blocked by HoloNe")
 
@@ -1297,6 +1329,7 @@ async def invoke_via_gateway_responses(
             _sanitize_usage_arithmetic(
                 result, routing_result, request_text_chars=request_chars,
             )
+            _mark_upstream_provenance(result, routing_result)
             if compression_service.config.enabled:
                 result = compression_service.compress_output(result)
             if holone_service.config.enabled:

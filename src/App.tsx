@@ -24,6 +24,8 @@ import { AdminRoute } from './components/auth/AdminRoute';
 import { SectionRoute } from './components/auth/SectionRoute';
 import { LEGACY_REDIRECTS, LegacyRedirectRoutes } from './components/ai-proxy/LegacyRedirects';
 import { startGatewayFailoverNotifications } from './lib/events/gatewayFailover';
+import { startHoloneNotifications } from './lib/events/holoneNotifications';
+import { startSecurityGuardNotifications } from './lib/events/securityGuardNotifications';
 import { resolveRestoreRoute } from './lib/routing/restoreRoute';
 import { safeInvoke } from './lib/backend';
 import { isDesktopApp } from '@/lib/backend/core/url';
@@ -363,6 +365,8 @@ function App() {
   }, [theme]);
 
   useEffect(() => startGatewayFailoverNotifications(), []);
+  useEffect(() => startSecurityGuardNotifications(), []);
+  useEffect(() => startHoloneNotifications(), []);
 
   // Initialize auth state first. The app gate below waits for `authChecked`
   // before rendering either the loading splash, the setup page, the login
