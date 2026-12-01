@@ -211,7 +211,7 @@ async def _list_service_plugins(params: dict[str, Any]) -> list[dict[str, Any]]:
     return result
 
 
-@register_command("restart_service_plugin", admin_only=True)
+@register_command("restart_service_plugin", admin_only=True, risk_categories=("control_plane_mutation", "execution"), approval_class="once")
 async def _restart_service_plugin(params: dict[str, Any]) -> dict[str, Any]:
     """Restart a service-plugin host (admin-only).
 
@@ -242,7 +242,7 @@ async def _restart_service_plugin(params: dict[str, Any]) -> dict[str, Any]:
     return {"id": plugin_id, "enabled": True, "status": result}
 
 
-@register_command("reload_service_plugin", admin_only=True)
+@register_command("reload_service_plugin", admin_only=True, risk_categories=("control_plane_mutation", "execution"), approval_class="once")
 async def _reload_service_plugin(params: dict[str, Any]) -> dict[str, Any]:
     """Reload a service-plugin host from disk (admin-only).
 
@@ -263,7 +263,7 @@ async def _reload_service_plugin(params: dict[str, Any]) -> dict[str, Any]:
     return result.status or {}
 
 
-@register_command("set_service_plugin_enabled", admin_only=True)
+@register_command("set_service_plugin_enabled", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def _set_service_plugin_enabled(params: dict[str, Any]) -> dict[str, Any]:
     """Enable/disable a service-plugin host without uninstalling (admin-only).
 

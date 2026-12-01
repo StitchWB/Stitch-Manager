@@ -92,6 +92,13 @@ async def set_permission_endpoint(body: PermissionUpdateRequest) -> dict[str, bo
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Unknown permission key: {body.key!r}",
         )
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_permission_update",
+        {"role": body.role, "key": body.key, "allowed": body.allowed},
+        "admin",
+    )
     await run_in_session(
         lambda db: set_perm(db, body.role, body.key, body.allowed)
     )

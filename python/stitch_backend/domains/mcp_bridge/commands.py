@@ -54,7 +54,7 @@ async def cmd_mcp_read_scenario_file_json(params: dict) -> dict:
     return cast("dict[Any, Any]", json.loads(raw))
 
 
-@register_command("mcp_write_scenario_file_json")
+@register_command("mcp_write_scenario_file_json", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_mcp_write_scenario_file_json(params: dict) -> bool:
     """Write a scenario JSON file with safety guards."""
     ensure_write_allowed("mcp_write_scenario_file_json")
@@ -83,7 +83,7 @@ async def cmd_mcp_list_composed_flows(params: dict) -> list:
     return cast("list[Any]", await handler(params))
 
 
-@register_command("mcp_upsert_composed_flow")
+@register_command("mcp_upsert_composed_flow", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_mcp_upsert_composed_flow(params: dict) -> dict:
     """Create or update a composed flow with safety guards."""
     from stitch_backend.core.command_registry import get_command_handler
@@ -107,7 +107,7 @@ async def cmd_mcp_upsert_composed_flow(params: dict) -> dict:
     return cast("dict[Any, Any]", result)
 
 
-@register_command("mcp_start_composed_flow_run")
+@register_command("mcp_start_composed_flow_run", risk_categories=("execution",), approval_class="once")
 async def cmd_mcp_start_composed_flow_run(params: dict) -> dict:
     """Start a composed flow execution with safety guards."""
     from stitch_backend.config import REPO_ROOT

@@ -2,7 +2,7 @@
  * Core API invoke wrapper with error handling (Python/FastAPI version)
  */
 
-import { BackendError } from './types';
+import { BackendError, SecurityGuardDeferredError } from './types';
 import { getApiBaseUrl } from './url';
 import { demoInvoke, isDemoBackend } from './demoBackend';
 import { t } from '../../i18n';
@@ -270,6 +270,25 @@ export async function safeInvoke<T>(
           'BACKEND_OFFLINE',
           { command, args, error }
         );
+      }
+      const rawDetail =
+        error && typeof error === 'object'
+          ? (error as Record<string, unknown>).detail
+          : undefined;
+      if (rawDetail && typeof rawDetail === 'object' && !Array.isArray(rawDetail)) {
+        const detail = rawDetail as Record<string, unknown>;
+        if (
+          detail.error === 'security_guard_deferred' &&
+          typeof detail.approvalId === 'string' &&
+          detail.approvalId
+        ) {
+          throw new SecurityGuardDeferredError(
+            typeof detail.message === 'string' ? detail.message : 'Security guard deferred this action',
+            detail.approvalId,
+            detail.retryAfterApproval === true,
+            { command, args, error },
+          );
+        }
       }
       const message = extractInvokeErrorMessage(error) || 'Unknown error occurred';
       throw new BackendError(message, 'INVOKE_ERROR', { command, args, error });

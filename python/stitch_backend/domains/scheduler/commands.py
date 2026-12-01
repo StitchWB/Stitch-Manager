@@ -106,7 +106,7 @@ async def cmd_get_tasks(db: AsyncSession, params: dict) -> list[dict]:
     return [task_to_dict(t) for t in tasks]
 
 
-@register_command("create_scheduled_task", admin_only=True)
+@register_command("create_scheduled_task", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_create_task(params: dict) -> int:
     """Create a new scheduled task."""
     name = str(params.get("name", ""))
@@ -124,7 +124,7 @@ async def cmd_create_task(params: dict) -> int:
     return task_id
 
 
-@register_command("update_scheduled_task", admin_only=True)
+@register_command("update_scheduled_task", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_update_task(params: dict) -> dict:
     """Update an existing scheduled task."""
     task_data = params.get("task", params)
@@ -171,7 +171,7 @@ async def cmd_delete_task(params: dict) -> dict:
     return result
 
 
-@register_command("toggle_scheduled_task", admin_only=True)
+@register_command("toggle_scheduled_task", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_toggle_task(params: dict) -> dict:
     """Toggle a task's enabled state."""
     task_id = int(params.get("taskId", params.get("task_id", 0)))
@@ -195,7 +195,7 @@ async def cmd_toggle_task(params: dict) -> dict:
 # ── Execution ─────────────────────────────────────────────────────────────────
 
 
-@register_command("execute_task_now", timeout=-1, admin_only=True)
+@register_command("execute_task_now", timeout=-1, admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_execute_now(params: dict) -> str:
     """Execute a task immediately.
 

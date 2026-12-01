@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
 import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
-import { Button, Select, Toggle } from '@/components/ui';
+import { Button, Input, Select, Toggle } from '@/components/ui';
 import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
+import { SecurityGuardDeferredError } from '@/lib/backend/core/types';
+import { listen, type UnlistenFn } from '@/lib/events';
 import {
   approveSecurityGuardAction,
   getSecurityGuardStatus,
   listSecurityGuardEvents,
   listSecurityGuardPending,
   rejectSecurityGuardAction,
+  setSecurityGuardOperatorPassword,
   updateSecurityGuardConfig,
   type SecurityGuardApproval,
   type SecurityGuardConfig,
@@ -24,6 +27,11 @@ export function SecurityGuardSection() {
   const [minSeverity, setMinSeverity] = useState<SecurityGuardConfig['minSeverity']>('medium');
   const [events, setEvents] = useState<SecurityGuardEvent[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<SecurityGuardApproval[]>([]);
+  const [requiresOperatorProof, setRequiresOperatorProof] = useState(false);
+  const [operatorProofConfigured, setOperatorProofConfigured] = useState(false);
+  const [operatorPasswords, setOperatorPasswords] = useState<Record<string, string>>({});
+  const [configOperatorPassword, setConfigOperatorPassword] = useState('');
+  const [newOperatorPassword, setNewOperatorPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const isAdmin = useEffectiveAdmin();
 
@@ -40,23 +48,45 @@ export function SecurityGuardSection() {
     }
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    void getSecurityGuardStatus().then(cfg => {
-      if (cancelled) return;
+  async function refreshGuardConfig() {
+    try {
+      const cfg = await getSecurityGuardStatus();
       setMode(cfg.mode);
       setNotifyUi(cfg.notifyUi);
       setNotifyLog(cfg.notifyLog);
       setMinSeverity(cfg.minSeverity);
-    }).catch(error => {
+      setRequiresOperatorProof(cfg.requiresOperatorProof === true);
+      setOperatorProofConfigured(cfg.operatorProofConfigured === true);
+    } catch (error) {
       console.error('Failed to load security guard config:', error);
-    });
+    }
+  }
+
+  useEffect(() => {
     const refreshTimer = window.setTimeout(() => {
+      void refreshGuardConfig();
       void refreshGuardData();
     }, 0);
     return () => {
-      cancelled = true;
       window.clearTimeout(refreshTimer);
+    };
+  }, []);
+
+  useEffect(() => {
+    let disposed = false;
+    const unlisteners: UnlistenFn[] = [];
+    const subscribe = async (eventName: string) => {
+      const unlisten = await listen(eventName, () => {
+        void refreshGuardData();
+      });
+      if (disposed) unlisten();
+      else unlisteners.push(unlisten);
+    };
+    void subscribe('security.guard.approval_requested');
+    void subscribe('security.guard.approval_resolved');
+    return () => {
+      disposed = true;
+      for (const unlisten of unlisteners) unlisten();
     };
   }, []);
 
@@ -64,13 +94,26 @@ export function SecurityGuardSection() {
     if (!isAdmin) return;
     setBusy(true);
     try {
-      const cfg = await updateSecurityGuardConfig(patch);
+      const needsInlineProof = mode !== 'alarm';
+      const cfg = await updateSecurityGuardConfig({
+        ...patch,
+        operatorPassword: needsInlineProof && configOperatorPassword ? configOperatorPassword : undefined,
+      });
+      setConfigOperatorPassword('');
       setMode(cfg.mode);
       setNotifyUi(cfg.notifyUi);
       setNotifyLog(cfg.notifyLog);
       setMinSeverity(cfg.minSeverity);
     } catch (error) {
-      toast.error(t('settings.securityGuard.saveFailed'), { description: String(error) });
+      if (error instanceof SecurityGuardDeferredError) {
+        toast.warning(t('settings.securityGuard.actionDeferred'), {
+          description: t('settings.securityGuard.actionDeferredDescription'),
+        });
+        await refreshGuardData();
+      } else {
+        toast.error(t('settings.securityGuard.saveFailed'), { description: String(error) });
+      }
+      await refreshGuardConfig();
     } finally {
       setBusy(false);
     }
@@ -79,18 +122,37 @@ export function SecurityGuardSection() {
   const resolveApproval = async (approval: SecurityGuardApproval, action: 'approve' | 'reject') => {
     setBusy(true);
     try {
+      const operatorPassword = requiresOperatorProof ? operatorPasswords[approval.id] : undefined;
+      if (requiresOperatorProof && !operatorPassword) return;
       if (action === 'approve') {
-        await approveSecurityGuardAction(approval.id);
+        await approveSecurityGuardAction(approval.id, operatorPassword || undefined);
+        setOperatorPasswords(current => ({ ...current, [approval.id]: '' }));
         toast.success(t('settings.securityGuard.actionApproved'), {
           description: t('settings.securityGuard.actionApprovedDescription', { command: approval.command }),
         });
       } else {
-        await rejectSecurityGuardAction(approval.id);
+        await rejectSecurityGuardAction(approval.id, operatorPassword || undefined);
+        setOperatorPasswords(current => ({ ...current, [approval.id]: '' }));
         toast.success(t('settings.securityGuard.actionRejected'));
       }
       await refreshGuardData();
     } catch (error) {
       toast.error(t('settings.securityGuard.approvalResolveFailed'), { description: String(error) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const bootstrapOperatorPassword = async () => {
+    if (!newOperatorPassword) return;
+    setBusy(true);
+    try {
+      await setSecurityGuardOperatorPassword(newOperatorPassword);
+      setNewOperatorPassword('');
+      toast.success(t('settings.securityGuard.operatorPasswordSaved'));
+      await refreshGuardConfig();
+    } catch (error) {
+      toast.error(t('settings.securityGuard.operatorPasswordSaveFailed'), { description: String(error) });
     } finally {
       setBusy(false);
     }
@@ -123,6 +185,37 @@ export function SecurityGuardSection() {
           </p>
         </div>
       </div>
+      {!operatorProofConfigured && (
+        <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
+          <div className="text-xs font-medium text-amber-200">{t('settings.securityGuard.operatorSetupTitle')}</div>
+          <div className="text-xs text-slate-500 leading-relaxed">{t('settings.securityGuard.operatorSetupDescription')}</div>
+          <div className="flex flex-wrap items-end gap-2">
+            <Input
+              type="password"
+              value={newOperatorPassword}
+              placeholder={t('settings.securityGuard.newOperatorPasswordPrompt')}
+              containerClassName="w-72"
+              disabled={busy}
+              autoComplete="new-password"
+              onChange={event => setNewOperatorPassword(event.target.value)}
+            />
+            <Button size="xs" variant="secondary" disabled={busy || newOperatorPassword.length < 8} onClick={() => void bootstrapOperatorPassword()}>
+              {t('settings.securityGuard.setOperatorPassword')}
+            </Button>
+          </div>
+        </div>
+      )}
+      {operatorProofConfigured && mode !== 'alarm' && (
+        <Input
+          type="password"
+          label={t('settings.securityGuard.configOperatorPasswordPrompt')}
+          value={configOperatorPassword}
+          containerClassName="max-w-96"
+          disabled={busy}
+          autoComplete="current-password"
+          onChange={event => setConfigOperatorPassword(event.target.value)}
+        />
+      )}
       <div className="grid gap-3 md:grid-cols-3 md:items-center">
         <Select
           label={t('settings.securityGuard.mode')}
@@ -130,9 +223,7 @@ export function SecurityGuardSection() {
           options={modeOptions}
           disabled={busy}
           onValueChange={value => {
-            const next = value as SecurityGuardMode;
-            setMode(next);
-            void save({ mode: next });
+            void save({ mode: value as SecurityGuardMode });
           }}
         />
         <Toggle
@@ -140,7 +231,6 @@ export function SecurityGuardSection() {
           checked={notifyUi}
           disabled={busy}
           onChange={value => {
-            setNotifyUi(value);
             void save({ notifyUi: value });
           }}
         />
@@ -149,7 +239,6 @@ export function SecurityGuardSection() {
           checked={notifyLog}
           disabled={busy}
           onChange={value => {
-            setNotifyLog(value);
             void save({ notifyLog: value });
           }}
         />
@@ -161,9 +250,7 @@ export function SecurityGuardSection() {
         options={severityOptions}
         disabled={busy}
         onValueChange={value => {
-          const next = value as SecurityGuardConfig['minSeverity'];
-          setMinSeverity(next);
-          void save({ minSeverity: next });
+          void save({ minSeverity: value as SecurityGuardConfig['minSeverity'] });
         }}
       />
       <div className="space-y-2">
@@ -193,7 +280,27 @@ export function SecurityGuardSection() {
                       {category}
                     </span>
                   ))}
+                  <span className="text-[10px] text-slate-600">
+                    {approval.attempts ?? 1} {t('settings.securityGuard.approvalAttempts')}
+                  </span>
+                  <span className="text-[10px] text-slate-700 font-mono">
+                    {t('settings.securityGuard.fingerprint')} {approval.fingerprint.slice(0, 12)}
+                  </span>
                   <span className="text-[10px] text-slate-600">{t('settings.securityGuard.exactApprovalHint')}</span>
+                  {requiresOperatorProof && (
+                    <Input
+                      type="password"
+                      value={operatorPasswords[approval.id] || ''}
+                      placeholder={t('settings.securityGuard.operatorPasswordPrompt')}
+                      containerClassName="w-56 shrink-0"
+                      disabled={busy}
+                      autoComplete="current-password"
+                      onChange={event => setOperatorPasswords(current => ({
+                        ...current,
+                        [approval.id]: event.target.value,
+                      }))}
+                    />
+                  )}
                   <div className="ml-auto flex gap-2">
                     <Button size="xs" variant="secondary" disabled={busy} onClick={() => void resolveApproval(approval, 'reject')}>
                       {t('settings.securityGuard.reject')}

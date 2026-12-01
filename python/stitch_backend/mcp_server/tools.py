@@ -37,6 +37,7 @@ from stitch_backend.core.command_registry import (
 )
 from stitch_backend.core.invoke import (
     invoke_command_safe,
+    strip_caller_metadata,
 )
 
 if TYPE_CHECKING:
@@ -55,17 +56,37 @@ def _as_structured(data: Any) -> dict[str, Any]:
 def _mcp_caller() -> dict[str, Any]:
     """Caller identity injected into every tool call.
 
-    The MCP server is a local stdio process with no request session, so it acts
-    with admin trust by default (same posture as the HTTP dispatcher in desktop
-    mode).  Override with ``STITCH_MCP_ROLE`` / ``STITCH_MCP_USER_ID``.
+    The MCP server is a local stdio process with no request session, so callers
+    are treated as least-privilege agents by default.  An operator can explicitly
+    opt into broader access with ``STITCH_MCP_ROLE`` / ``STITCH_MCP_USER_ID``.
     """
     caller: dict[str, Any] = {
-        "_caller_role": os.getenv("STITCH_MCP_ROLE", "admin"),
+        "_caller_role": os.getenv("STITCH_MCP_ROLE", "agent"),
     }
     user_id = os.getenv("STITCH_MCP_USER_ID")
     if user_id:
         caller["_caller_user_id"] = int(user_id) if user_id.isdigit() else user_id
     return caller
+
+
+# Operator-only security controls must never be reachable through the agent
+# surface.  In particular, an autonomous caller must not approve its own
+# deferred action or weaken the guard through the execute_any escape hatch.
+_MCP_FORBIDDEN_COMMANDS = frozenset({
+    "security_guard_approve",
+    "security_guard_reject",
+    "security_guard_set_mode",
+    "security_guard_update_config",
+    "security_guard_clear_events",
+    "security_guard_events",
+    "security_guard_pending",
+    "security_guard_set_operator_password",
+})
+
+_MCP_SECURITY_GUARD_ALLOWLIST = frozenset({
+    "security_guard_status",
+    "security_guard_continuation",
+})
 
 
 # Bounded, secret-free defaults for MCP listings (HTTP/UI keeps full rows).
@@ -85,9 +106,23 @@ async def _invoke_with_policy(name: str, args: dict[str, Any]) -> dict[str, Any]
     is the only place that applies ``CommandMeta.admin_only`` and per-command
     ``timeout``.  Mirroring them here keeps the two surfaces equivalent.
     """
-    policy = _get_registry_meta(name)
+    caller = _mcp_caller()
+    clean_args = {**strip_caller_metadata(args), **caller}
 
-    if policy.admin_only and args.get("_caller_role") != "admin":
+    if name in _MCP_FORBIDDEN_COMMANDS or (
+        name.startswith("security_guard_") and name not in _MCP_SECURITY_GUARD_ALLOWLIST
+    ):
+        return {
+            "ok": False,
+            "error": {
+                "code": "permission_denied",
+                "message": f"Command '{name}' is operator-only and unavailable through MCP",
+                "details": {},
+            },
+        }
+
+    policy = _get_registry_meta(name)
+    if policy.admin_only and caller.get("_caller_role") != "admin":
         return {
             "ok": False,
             "error": {
@@ -98,11 +133,14 @@ async def _invoke_with_policy(name: str, args: dict[str, Any]) -> dict[str, Any]
         }
 
     if policy.timeout == -1:
-        return await invoke_command_safe(name, args)
+        return await invoke_command_safe(name, clean_args, trusted_caller=caller)
 
     timeout = _DEFAULT_COMMAND_TIMEOUT if policy.timeout is None else policy.timeout
     try:
-        return await asyncio.wait_for(invoke_command_safe(name, args), timeout=timeout)
+        return await asyncio.wait_for(
+            invoke_command_safe(name, clean_args, trusted_caller=caller),
+            timeout=timeout,
+        )
     except TimeoutError:
         return {
             "ok": False,
@@ -112,6 +150,25 @@ async def _invoke_with_policy(name: str, args: dict[str, Any]) -> dict[str, Any]
                 "details": {},
             },
         }
+
+
+def _unwrap_tool_result(result: dict[str, Any]) -> Any:
+    """Return handler data, preserving deferred approvals as structured state."""
+    if result["ok"]:
+        return result["data"]
+    error = result.get("error") or {}
+    details = error.get("details") or {}
+    approval_id = details.get("approvalId")
+    if approval_id:
+        return {
+            "ok": False,
+            "status": "deferred",
+            "approvalId": approval_id,
+            "continuationId": approval_id,
+            "retryAfterApproval": details.get("retryAfterApproval") is True,
+            "message": error.get("message", "security guard deferred action"),
+        }
+    raise Exception(error.get("message", "command failed"))
 
 
 # ── Result shaping ──────────────────────────────────────────────────────────────
@@ -176,6 +233,12 @@ def _apply_list_policy(
 
 def _finalize(data: Any, *, limit: int, offset: int, fields: list[str] | None) -> dict[str, Any]:
     bounded = _apply_list_policy(data, limit=limit, offset=offset, fields=fields)
+    try:
+        from stitch_backend.domains.security_guard.provenance import mark_upstream_payload
+
+        mark_upstream_payload(bounded, source="mcp-tool-result")
+    except Exception:
+        pass
     return _as_structured(_redact_secrets(bounded))
 
 
@@ -216,9 +279,10 @@ def _build_tool_function(meta: CommandMeta) -> Callable[..., Any]:
             limit: int = 0, offset: int = 0, fields: list[str] | None = None
         ) -> dict[str, Any]:
             result = await _invoke_with_policy(meta.name, _mcp_caller())
-            if not result["ok"]:
-                raise Exception(result["error"]["message"])
-            return _finalize(result["data"], limit=limit, offset=offset, fields=fields)
+            data = _unwrap_tool_result(result)
+            if isinstance(data, dict) and data.get("status") == "deferred":
+                return data
+            return _finalize(data, limit=limit, offset=offset, fields=fields)
 
         _no_arg_fn.__name__ = meta.name
         _no_arg_fn.__doc__ = meta.description
@@ -232,9 +296,10 @@ def _build_tool_function(meta: CommandMeta) -> Callable[..., Any]:
             fields: list[str] | None = None,
         ) -> dict[str, Any]:
             result = await _invoke_with_policy(meta.name, {**(args or {}), **_mcp_caller()})
-            if not result["ok"]:
-                raise Exception(result["error"]["message"])
-            return _finalize(result["data"], limit=limit, offset=offset, fields=fields)
+            data = _unwrap_tool_result(result)
+            if isinstance(data, dict) and data.get("status") == "deferred":
+                return data
+            return _finalize(data, limit=limit, offset=offset, fields=fields)
 
         tool_fn.__name__ = meta.name
         tool_fn.__doc__ = meta.description
@@ -276,9 +341,10 @@ def _build_tool_function(meta: CommandMeta) -> Callable[..., Any]:
             offset = kwargs.pop("offset", 0)
             fields = kwargs.pop("fields", None)
         result = await _invoke_with_policy(meta.name, {**kwargs, **_mcp_caller()})
-        if not result["ok"]:
-            raise Exception(result["error"]["message"])
-        return _finalize(result["data"], limit=limit, offset=offset, fields=fields)
+        data = _unwrap_tool_result(result)
+        if isinstance(data, dict) and data.get("status") == "deferred":
+            return data
+        return _finalize(data, limit=limit, offset=offset, fields=fields)
 
     _tool_fn.__name__ = meta.name
     _tool_fn.__doc__ = meta.description

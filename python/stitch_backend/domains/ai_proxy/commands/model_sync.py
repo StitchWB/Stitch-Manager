@@ -46,7 +46,7 @@ async def cmd_model_sync_preview(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("model_sync_apply", admin_only=True)
+@register_command("model_sync_apply", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_model_sync_apply(params: dict) -> dict:
     """Write configs.  Requires the expectedSha256 map from model_sync_preview."""
     try:
@@ -55,7 +55,7 @@ async def cmd_model_sync_apply(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("model_sync_opencode_credential_repair", timeout=90, admin_only=True)
+@register_command("model_sync_opencode_credential_repair", timeout=90, admin_only=True, risk_categories=("control_plane_mutation", "secret_access"), approval_class="once")
 async def cmd_model_sync_opencode_credential_repair(params: dict) -> dict:
     """Repair the opencode v2 credential for the currently configured managed key.
 
@@ -96,7 +96,7 @@ async def cmd_model_sync_opencode_credential_repair(params: dict) -> dict:
         return {"ok": False, "error": _error(exc)}
 
 
-@register_command("model_sync_restore", admin_only=True)
+@register_command("model_sync_restore", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_model_sync_restore(params: dict) -> dict:
     """Restore one or more files from backups written by apply."""
     try:

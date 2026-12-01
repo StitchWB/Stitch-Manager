@@ -123,7 +123,11 @@ export default function Users() {
 
     setCreating(true);
     try {
-      await createUser(newUsername, newPassword, newRole);
+      const operatorPassword = newRole === 'admin'
+        ? window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined
+        : undefined;
+      if (newRole === 'admin' && !operatorPassword) return;
+      await createUser(newUsername, newPassword, newRole, operatorPassword);
       toast.success(t('auth.users.created'));
       setNewUsername('');
       setNewPassword('');
@@ -201,7 +205,9 @@ export default function Users() {
     if (nextRole === user.role) return;
     setRoleUpdatingId(user.id);
     try {
-      await updateUserRole(user.id, nextRole);
+      const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+      if (!operatorPassword) return;
+      await updateUserRole(user.id, nextRole, operatorPassword);
       toast.success(t('auth.users.updated'));
       await refresh();
     } catch (err) {

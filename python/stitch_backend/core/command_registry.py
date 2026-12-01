@@ -75,11 +75,20 @@ class CommandMeta(NamedTuple):
             read/write dialogs, DB path, migrations) set this so a regular
             web user can never reach the host through the dispatcher.
             Ignored when auth is disabled (single-trusted-user desktop).
+        risk_categories: Declarative security categories consumed by the
+            security guard (for example ``execution``, ``secret_access`` or
+            ``control_plane_mutation``).  Registration-time metadata is the
+            inventory source for CI drift checks.
+        approval_class: Optional approval semantics hint (``once``,
+            ``digest``).  Current enforcement defaults sensitive approvals to
+            one-shot; the field is metadata for policy/UX evolution.
     """
 
     readonly: bool = False
     timeout: float | None = None
     admin_only: bool = False
+    risk_categories: tuple[str, ...] = ()
+    approval_class: str | None = None
 
 
 def register_command(
@@ -88,6 +97,8 @@ def register_command(
     readonly: bool = False,
     timeout: float | None = None,
     admin_only: bool = False,
+    risk_categories: tuple[str, ...] | list[str] = (),
+    approval_class: str | None = None,
 ) -> Callable[[CommandHandler], CommandHandler]:
     """Decorator: register *handler* as the handler for command *name*.
 
@@ -101,6 +112,8 @@ def register_command(
             the dispatcher default (25.0s).  ``-1`` disables the timeout.
         admin_only: If True, the dispatcher rejects non-admin sessions with
             403 when auth is enabled.  Defaults to False.
+        risk_categories: Declarative security categories for the guard.
+        approval_class: Approval semantics hint for sensitive operations.
     """
 
     def decorator(handler: CommandHandler) -> CommandHandler:
@@ -108,7 +121,11 @@ def register_command(
             logger.warning("Command '%s' already registered — overwriting", name)
         _COMMAND_REGISTRY[name] = handler
         _COMMAND_META[name] = CommandMeta(
-            readonly=readonly, timeout=timeout, admin_only=admin_only
+            readonly=readonly,
+            timeout=timeout,
+            admin_only=admin_only,
+            risk_categories=tuple(risk_categories),
+            approval_class=approval_class,
         )
         return handler
 

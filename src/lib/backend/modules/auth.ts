@@ -277,12 +277,17 @@ export async function listUsers(): Promise<AuthUser[]> {
  * POST /api/auth/users — create a new user (admin only).
  * @throws {Error} with `status` property = 409 on duplicate username, 400 on validation, 401/403 on auth.
  */
-export async function createUser(username: string, password: string, role: AuthUser['role']): Promise<AuthUser> {
+export async function createUser(
+  username: string,
+  password: string,
+  role: AuthUser['role'],
+  operatorPassword?: string,
+): Promise<AuthUser> {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/users`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ username, password, role }),
+    body: JSON.stringify({ username, password, role, operatorPassword }),
   });
 
   const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
@@ -306,12 +311,16 @@ export async function createUser(username: string, password: string, role: AuthU
  * PUT /api/auth/users/{id}/role — update a user's role (admin only).
  * @throws {Error} with `status` property = 400 on validation (e.g. last-admin guard), 401/403 on auth.
  */
-export async function updateUserRole(id: string | number, role: string): Promise<AuthUser> {
+export async function updateUserRole(
+  id: string | number,
+  role: string,
+  operatorPassword?: string,
+): Promise<AuthUser> {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/users/${id}/role`, {
     method: 'PUT',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ role }),
+    body: JSON.stringify({ role, operatorPassword }),
   });
 
   const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;

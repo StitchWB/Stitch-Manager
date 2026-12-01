@@ -206,7 +206,7 @@ class ListAccountsRequest(BaseModel):
     show_archived: bool = Field(False, alias="showArchived")
     limit: int | None = None
     offset: int = 0
-    include_secrets: bool = Field(True, alias="includeSecrets")
+    include_secrets: bool = Field(False, alias="includeSecrets")
 
 
 class AddAccountRequest(BaseModel):

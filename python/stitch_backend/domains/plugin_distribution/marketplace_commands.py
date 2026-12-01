@@ -567,7 +567,7 @@ async def cmd_get_marketplace(params: dict) -> dict:
     }
 
 
-@register_command("install_marketplace_plugin")
+@register_command("install_marketplace_plugin", risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_install_marketplace_plugin(params: dict) -> dict:
     """Install a plugin from the official or community channel.
 
@@ -678,7 +678,7 @@ async def _install_community_latest(plugin_id: str) -> dict[str, Any]:
     return await install_community(plugin_id, latest)
 
 
-@register_command("uninstall_marketplace_plugin")
+@register_command("uninstall_marketplace_plugin", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_uninstall_marketplace_plugin(params: dict) -> dict:
     """Remove a locally installed plugin (official cache or community dir).
 

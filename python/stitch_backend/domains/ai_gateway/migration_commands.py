@@ -50,7 +50,7 @@ async def cmd_migrate_ai_gateway_legacy_data(params: dict) -> dict:
 # ── Gateway export / import (same payload schema as legacy ai_proxy export) ──
 
 
-@register_command("gateway_export_payload", admin_only=True)
+@register_command("gateway_export_payload", admin_only=True, risk_categories=("secret_access",), approval_class="once")
 async def cmd_gateway_export_payload(params: dict) -> str:
     """Export ai_gateway credentials using the legacy ai_proxy payload schema.
 

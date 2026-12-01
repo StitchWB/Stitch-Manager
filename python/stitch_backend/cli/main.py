@@ -108,7 +108,7 @@ def cmd_create_admin(
 
     from stitch_backend.config import get_settings
     from stitch_backend.database import get_db
-    from stitch_backend.domains.auth.service import create_user
+    from stitch_backend.domains.auth.service import count_users, create_user
 
     settings = get_settings()
     resolved_password = password or settings.admin_password or os.environ.get("STITCH_ADMIN_PASSWORD")
@@ -124,6 +124,8 @@ def cmd_create_admin(
         # Shielded lifecycle: get_db auto-commits on success; the success line
         # prints only after the commit has landed.
         async with get_db() as db:
+            if await count_users(db) > 0:
+                raise RuntimeError("CLI create-admin is only allowed for the first user bootstrap")
             user = await create_user(db, username=username, password=resolved_password, role="admin")
             created = {"id": user.id, "username": user.username, "role": user.role}
         print(json.dumps(created))

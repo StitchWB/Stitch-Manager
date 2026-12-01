@@ -8,6 +8,19 @@ from stitch_backend.domains.auth.permissions import ensure_permission
 from stitch_backend.domains.settings.service import SettingsService
 
 
+def _contains_security_control_key(value) -> bool:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            key_s = str(key)
+            if key_s == "auth.enforce_login" or key_s.startswith("security.guard."):
+                return True
+            if _contains_security_control_key(item):
+                return True
+    elif isinstance(value, list):
+        return any(_contains_security_control_key(item) for item in value)
+    return False
+
+
 @register_command("get_settings", readonly=True)
 async def cmd_get_settings(params: dict) -> dict:
     """Return all application settings (secret fields masked)."""
@@ -21,11 +34,15 @@ async def cmd_get_settings(params: dict) -> dict:
     return await run_in_read_session(_op)
 
 
-@register_command("update_settings")
+@register_command("update_settings", risk_categories=("control_plane_mutation",))
 async def cmd_update_settings(params: dict) -> dict:
     """Update application settings from a key/value object."""
     await ensure_permission(params, "section.settings")
     settings = params.get("settings", params)
+    if _contains_security_control_key(settings):
+        from stitch_backend.domains.security_guard.commands import _verify_security_control_step_up
+
+        await _verify_security_control_step_up(params)
     owner_id = params.get("_caller_user_id")
 
     async def _op(session):

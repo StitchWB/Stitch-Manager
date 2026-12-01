@@ -36,6 +36,16 @@ class CreateUserRequest(BaseModel):
     username: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
     role: str = Field("user", pattern="^(" + "|".join(SELECTABLE_ROLES) + ")$")
+    operator_password: str | None = Field(None, alias="operatorPassword")
+
+
+async def _require_operator_proof(password: str | None, caller_user_id: int | None = None) -> None:
+    from stitch_backend.domains.security_guard.commands import _verify_operator_step_up
+
+    try:
+        await _verify_operator_step_up({"operatorPassword": password, "_caller_user_id": caller_user_id})
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
 
 
 @router.get(
@@ -55,8 +65,23 @@ async def list_users() -> list[UserPublic]:
     status_code=status.HTTP_201_CREATED,
     dependencies=[Depends(require_role("admin"))],
 )
-async def create_user(body: CreateUserRequest) -> UserPublic:
+async def create_user(body: CreateUserRequest, current_user: User = Depends(get_current_user)) -> UserPublic:
     """Create a new user (admin only).  409 on duplicate username."""
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    if body.role == "admin":
+        await _require_operator_proof(body.operator_password, current_user.id)
+    import hashlib
+
+    await enforce_direct_guard(
+        "auth_user_create",
+        {
+            "username": body.username,
+            "role": body.role,
+            "passwordSha256": hashlib.sha256(body.password.encode("utf-8")).hexdigest(),
+        },
+        "admin",
+    )
     try:
         user = await run_in_session(
             lambda db: auth_service.create_user(
@@ -84,6 +109,7 @@ class UpdateRoleRequest(BaseModel):
     """Body for PUT /api/auth/users/{user_id}/role."""
 
     role: str
+    operator_password: str | None = Field(None, alias="operatorPassword")
 
 
 @router.put(
@@ -91,12 +117,25 @@ class UpdateRoleRequest(BaseModel):
     response_model=UserPublic,
     dependencies=[Depends(require_role("admin"))],
 )
-async def update_user_role(user_id: int, body: UpdateRoleRequest) -> UserPublic:
+async def update_user_role(
+    user_id: int,
+    body: UpdateRoleRequest,
+    current_user: User = Depends(get_current_user),
+) -> UserPublic:
     """Change a user's role/tier (admin only).
 
     400 on unknown role / unknown user / demoting the last admin;
     403 for non-admin callers (via :func:`require_role`).
     """
+    await _require_operator_proof(body.operator_password, current_user.id)
+
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_user_update_role",
+        {"userId": user_id, "role": body.role},
+        "admin",
+    )
     try:
         user = await run_in_session(
             lambda db: auth_service.update_user_role(db, user_id, body.role)
@@ -159,6 +198,14 @@ async def delete_user(
       - With ``transfer_to``: ownership of everything the user owns moves
         to that user first, then the delete proceeds.
     """
+    from stitch_backend.api.direct_guard import enforce_direct_guard
+
+    await enforce_direct_guard(
+        "auth_user_delete",
+        {"userId": user_id, "transferTo": transfer_to},
+        "admin",
+    )
+
     async def _op(db: AsyncSession):
         target = await auth_service.get_user(db, user_id)
         if target is None:

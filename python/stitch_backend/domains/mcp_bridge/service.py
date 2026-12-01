@@ -6,6 +6,7 @@ kill-switch, autonomy toggle, dry-run, critical action journaling.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -68,12 +69,28 @@ def append_critical_journal(action: str, args: Any, result: Any) -> None:
     path = critical_journal_path()
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
+        from stitch_backend.core.command_registry import get_command_meta
+        from stitch_backend.domains.security_guard.policy import redact_value
+
+        try:
+            risk_categories = set(get_command_meta(action).risk_categories)
+        except Exception:
+            risk_categories = set()
+        sensitive_payload = bool(risk_categories & {"secret_access", "execution"})
+        if sensitive_payload:
+            canonical = json.dumps({"args": args, "result": result}, default=str, sort_keys=True)
+            safe_args: Any = {"redacted": True, "sha256": hashlib.sha256(canonical.encode("utf-8")).hexdigest()}
+            safe_result: Any = {"redacted": True, "type": type(result).__name__}
+        else:
+            safe_args = redact_value(args)
+            safe_result = redact_value(result)
+
         entry = {
             "ts": datetime.now(UTC).isoformat(),
             "action": action,
             "dryRun": dry_run_enabled(),
-            "args": args,
-            "result": result,
+            "args": safe_args,
+            "result": safe_result,
         }
         with open(path, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, default=str) + "\n")

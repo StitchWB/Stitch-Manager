@@ -106,7 +106,19 @@ export const settings: SettingsTranslations = {
       approvalResolveFailed: "Не удалось обработать подтверждение",
       actionApproved: "Действие разрешено",
       actionApprovedDescription: "Повторите точное действие '{command}', чтобы выполнить его.",
-      actionRejected: "Действие отклонено"
+      actionRejected: "Действие отклонено",
+      actionDeferred: "Действие требует подтверждения",
+      actionDeferredDescription: "Точное действие добавлено в очередь подтверждений.",
+      approvalAttempts: "попыток",
+      fingerprint: "отпечаток",
+      operatorPasswordPrompt: "Введите пароль оператора ещё раз, чтобы обработать опасное действие",
+      configOperatorPasswordPrompt: "Пароль оператора для изменения security-настроек",
+      operatorSetupTitle: "Нужен пароль оператора для подтверждений",
+      operatorSetupDescription: "На этом desktop-инстансе нет пароля операторского аккаунта. Задайте отдельный пароль подтверждений, чтобы локальные агенты не могли сами разрешать или ослаблять security-действия.",
+      newOperatorPasswordPrompt: "Новый пароль оператора (минимум 8 символов)",
+      setOperatorPassword: "Задать пароль",
+      operatorPasswordSaved: "Пароль оператора сохранён",
+      operatorPasswordSaveFailed: "Не удалось сохранить пароль оператора"
     },
     domain: "Домен",
     emailCounter: {

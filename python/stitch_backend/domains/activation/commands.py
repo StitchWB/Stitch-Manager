@@ -13,7 +13,7 @@ async def cmd_generate_machine_id(params: dict) -> dict:
     return {"machineId": mid}
 
 
-@register_command("patch_machine_id")
+@register_command("patch_machine_id", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_patch_machine_id(params: dict) -> dict:
     from stitch_backend.domains.activation.machine_id import patch_machine_id
     return await patch_machine_id(
@@ -23,7 +23,7 @@ async def cmd_patch_machine_id(params: dict) -> dict:
     )
 
 
-@register_command("write_sso_cache")
+@register_command("write_sso_cache", risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_write_sso_cache(params: dict) -> dict:
     from stitch_backend.domains.activation.sso_cache import write_sso_cache
     return await write_sso_cache(

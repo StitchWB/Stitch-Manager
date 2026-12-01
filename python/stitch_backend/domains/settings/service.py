@@ -76,7 +76,7 @@ FLEET_TARGETS_KEY = "fleetTargets"
 PASSWORD_MASK = "********"
 _PASSWORD_KEYS = {
     "imapPassword", "proxyPassword", "addyioApiToken", "gmailAppPassword",
-    "icloudAppPassword", "localChatToken",
+    "icloudAppPassword", "localChatToken", "security.guard.operator_password_hash",
 }
 _PASSWORD_KEY_NORMS = {key.lower() for key in _PASSWORD_KEYS}
 

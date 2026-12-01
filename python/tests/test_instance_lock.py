@@ -249,7 +249,7 @@ class TestTakeover:
             while time.monotonic() < deadline:
                 try:
                     os.kill(holder_pid, 0)
-                except OSError:
+                except (OSError, SystemError):
                     break
                 time.sleep(0.1)
             child.wait(timeout=10)

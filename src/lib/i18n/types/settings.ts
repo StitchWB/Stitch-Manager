@@ -105,6 +105,18 @@ export interface SettingsTranslations {
       actionApproved: string;
       actionApprovedDescription: string;
       actionRejected: string;
+      actionDeferred: string;
+      actionDeferredDescription: string;
+      approvalAttempts: string;
+      fingerprint: string;
+      operatorPasswordPrompt: string;
+      configOperatorPasswordPrompt: string;
+      operatorSetupTitle: string;
+      operatorSetupDescription: string;
+      newOperatorPasswordPrompt: string;
+      setOperatorPassword: string;
+      operatorPasswordSaved: string;
+      operatorPasswordSaveFailed: string;
     }
     domain: string;
     emailCounter: {

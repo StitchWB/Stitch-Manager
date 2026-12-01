@@ -10,6 +10,7 @@ Centralizes:
 from __future__ import annotations
 
 import logging
+import os
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -28,6 +29,7 @@ from stitch_backend.core.command_registry import (
 from stitch_backend.core.errors import (
     CommandNotFoundError,
     ErrorCode,
+    SecurityGuardError,
     StitchError,
     WriteBlockedError,
 )
@@ -114,7 +116,32 @@ def serialise(value: Any) -> Any:
     return value
 
 
-async def invoke_command(name: str, args: dict) -> Any:
+def strip_caller_metadata(value: Any) -> Any:
+    """Remove caller-identity keys recursively from untrusted command input."""
+    if isinstance(value, dict):
+        return {
+            key: strip_caller_metadata(item)
+            for key, item in value.items()
+            if not str(key).startswith("_caller_")
+        }
+    if isinstance(value, list):
+        return [strip_caller_metadata(item) for item in value]
+    return value
+
+
+def _apply_trusted_caller(args: dict, trusted_caller: dict[str, Any] | None) -> dict:
+    stripped = strip_caller_metadata(args)
+    clean: dict[str, Any] = stripped if isinstance(stripped, dict) else {}
+    if trusted_caller:
+        for key, value in trusted_caller.items():
+            if str(key).startswith("_caller_") and value is not None:
+                clean[key] = value
+    if clean.get("_caller_role") is None:
+        clean["_caller_role"] = (os.getenv("STITCH_COMMAND_CALLER_ROLE") or "agent").strip().lower() or "agent"
+    return clean
+
+
+async def invoke_command(name: str, args: dict, *, trusted_caller: dict[str, Any] | None = None) -> Any:
     """Invoke a command handler by name, with safety guards for writes.
 
     Raises:
@@ -128,6 +155,20 @@ async def invoke_command(name: str, args: dict) -> Any:
         handler = get_command_handler(name)
     except RegistryCommandNotFoundError:
         raise CommandNotFoundError(name) from None
+
+    args = _apply_trusted_caller(args, trusted_caller)
+
+    from stitch_backend.domains.security_guard.policy import Decision
+    from stitch_backend.domains.security_guard.service import guard_command
+
+    guard_assessment = await guard_command(name, args, args.get("_caller_role"))
+    if guard_assessment.decision in {Decision.BLOCK, Decision.DEFER}:
+        raise SecurityGuardError(
+            name,
+            guard_assessment.decision.value,
+            guard_assessment.reason,
+            guard_assessment.approval_id,
+        )
 
     # Safety guards for write commands
     if name in WRITE_COMMANDS:
@@ -153,7 +194,7 @@ async def invoke_command(name: str, args: dict) -> Any:
     return result
 
 
-async def invoke_command_safe(name: str, args: dict) -> dict[str, Any]:
+async def invoke_command_safe(name: str, args: dict, *, trusted_caller: dict[str, Any] | None = None) -> dict[str, Any]:
     """Invoke a command and return structured result (ok/error).
 
     Returns:
@@ -161,7 +202,7 @@ async def invoke_command_safe(name: str, args: dict) -> dict[str, Any]:
         {"ok": False, "error": {"code": ..., "message": ..., "details": ...}} on failure
     """
     try:
-        result = await invoke_command(name, args)
+        result = await invoke_command(name, args, trusted_caller=trusted_caller)
         return {"ok": True, "data": result}
 
     except StitchError as e:
