@@ -108,12 +108,37 @@ async def cmd_save_profile(params: dict) -> dict:
 async def cmd_delete_profile(db: AsyncSession, params: dict) -> dict:
     req = _parse(DeleteProfileRequest, params)
     owner_id = _caller_uid(params)
-    if _FingerprintService is not None:
-        _FingerprintService.delete(req.email)
-    # Also delete settings if they exist (owner-filtered)
+    caller_role = params.get("_caller_role")
+    if "_caller_user_id" not in params and "_caller_role" not in params:
+        # A completely unattributed in-process call is the legacy trusted
+        # operator surface.  Network/invoke calls always carry server-resolved
+        # caller keys (even when their values are None), so remote guests cannot
+        # use this compatibility branch.
+        caller_role = "admin"
 
     svc = ProfileSettingsService(db)
-    await svc.delete_settings(req.email, owner_id=owner_id)
+    # Authorize against the owner-tracked settings row BEFORE touching the
+    # legacy fingerprint file.  Fingerprint files pre-date owner metadata and
+    # are global on disk, so deleting one first would turn mere visibility of
+    # another user's/shared alias into a cross-user destructive primitive.
+    visible_settings = await svc.get_settings(req.email, owner_id=owner_id)
+    settings_deleted = await svc.delete_settings(
+        req.email,
+        owner_id=owner_id,
+        caller_role=caller_role,
+    )
+
+    # Fingerprint-only aliases have no owner metadata anywhere.  In the
+    # legacy/auth-disabled desktop mode they remain operator state; in
+    # multi-user mode only an admin may remove them.  When an owner-tracked
+    # row existed and was deleted, the corresponding fingerprint is part of
+    # that same alias and is removed with it.
+    may_delete_unowned_fingerprint = caller_role == "admin"
+    if _FingerprintService is not None and (
+        settings_deleted
+        or (visible_settings is None and may_delete_unowned_fingerprint)
+    ):
+        _FingerprintService.delete(req.email)
 
     return {"success": True}
 

@@ -252,7 +252,7 @@ async def cmd_list_overrides(params: dict) -> dict:
     return {"overrides": out}
 
 
-@register_command("create_override", risk_categories=("control_plane_mutation",), approval_class="once")
+@register_command("create_override", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")
 async def cmd_create_override(params: dict) -> dict:
     """Copy the currently resolved package's scenario.json into overrides.
 

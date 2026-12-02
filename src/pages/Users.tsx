@@ -33,6 +33,7 @@ import { Tooltip } from '@/components/ui/Tooltip';
 import { TierBadge } from '@/components/ui/TierBadge';
 import { Modal } from '@/components/ui/Modal';
 import { UserPluginGrants } from '@/components/admin/UserPluginGrants';
+import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
 
 type NewUserRole = AuthUser['role'];
 
@@ -58,6 +59,7 @@ export default function Users() {
   const language = useAppStore(state => state.language);
   void language; // re-render on language change
   const navigate = useNavigate();
+  const operatorPrompt = useOperatorPasswordPrompt();
 
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [loading, setLoading] = useState(true);
@@ -124,7 +126,9 @@ export default function Users() {
     setCreating(true);
     try {
       const operatorPassword = newRole === 'admin'
-        ? window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined
+        ? await operatorPrompt.requestPassword({
+            description: `${t('auth.users.create')}: ${newUsername} (${t('auth.users.roleAdmin')})`,
+          }) ?? undefined
         : undefined;
       if (newRole === 'admin' && !operatorPassword) return;
       await createUser(newUsername, newPassword, newRole, operatorPassword);
@@ -149,7 +153,9 @@ export default function Users() {
   };
 
   const performDelete = async (user: AuthUser, transferTo?: string) => {
-    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    const operatorPassword = await operatorPrompt.requestPassword({
+      description: t('auth.users.deleteMessage', { username: user.username }),
+    }) ?? undefined;
     if (!operatorPassword) return;
     setDeleting(true);
     try {
@@ -207,7 +213,9 @@ export default function Users() {
     if (nextRole === user.role) return;
     setRoleUpdatingId(user.id);
     try {
-      const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+      const operatorPassword = await operatorPrompt.requestPassword({
+        description: `${user.username}: ${t(`auth.users.role${nextRole.charAt(0).toUpperCase()}${nextRole.slice(1)}`)}`,
+      }) ?? undefined;
       if (!operatorPassword) return;
       await updateUserRole(user.id, nextRole, operatorPassword);
       toast.success(t('auth.users.updated'));
@@ -540,6 +548,8 @@ export default function Users() {
           </div>
         </Modal>
       )}
+
+      {operatorPrompt.promptModal}
     </div>
   );
 }

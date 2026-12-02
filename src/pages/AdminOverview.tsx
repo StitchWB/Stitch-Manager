@@ -44,6 +44,7 @@ import {
   TableHead,
   TableCell,
 } from '../components/ui/Table';
+import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
 
 const AUDIT_LIMIT = 20;
 
@@ -88,6 +89,7 @@ export default function AdminOverview() {
   const language = useAppStore(state => state.language);
   void language; // re-render on language change
 
+  const operatorPrompt = useOperatorPasswordPrompt();
   const [groups, setGroups] = useState<GroupAdminRow[]>([]);
   const [members, setMembers] = useState<PartnerMemberRow[]>([]);
   const [audit, setAudit] = useState<PluginGrantAuditEntry[]>([]);
@@ -122,7 +124,9 @@ export default function AdminOverview() {
   }, [refresh]);
 
   const onToggleEnforceLogin = async (next: boolean) => {
-    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    const operatorPassword = await operatorPrompt.requestPassword({
+      description: t('admin.overview.loginEnforce'),
+    }) ?? undefined;
     if (!operatorPassword) return;
     setSavingPolicy(true);
     try {
@@ -285,6 +289,7 @@ export default function AdminOverview() {
           </SectionCard>
         </div>
       </div>
+      {operatorPrompt.promptModal}
     </div>
   );
 }

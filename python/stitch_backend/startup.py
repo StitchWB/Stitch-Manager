@@ -25,6 +25,24 @@ async def log_startup_banner(settings: Settings) -> None:
     except ImportError:
         logger.info("Stitch Backend (dev) starting — port=%d  db=%s", settings.port, settings.database_url)
 
+    # Least-disruptive deployment guard: do not reject the boot (some dev and
+    # container setups intentionally bind broadly), but make a dangerous
+    # desktop-mode exposure impossible to miss.  Per-request machine-owner
+    # trust is still enforced loopback-only in core.net_boundary; this warning
+    # is about the remaining unauthenticated network attack surface.
+    from stitch_backend.core.net_boundary import is_loopback_bind_host
+
+    host = getattr(settings, "host", "")
+    if getattr(settings, "desktop_mode", False) and not is_loopback_bind_host(host):
+        logger.warning(
+            "SECURITY WARNING: STITCH_DESKTOP_MODE is enabled while the backend "
+            "binds non-loopback host %r. Remote clients will NOT inherit "
+            "unauthenticated machine-owner/admin trust, but the desktop API "
+            "surface is network-exposed. Prefer host=127.0.0.1 or place the "
+            "service behind explicit authentication.",
+            host,
+        )
+
 
 async def seed_permission_defaults() -> None:
     # Idempotent: also inserts keys added by upgrades so new keys appear automatically.
@@ -57,6 +75,38 @@ async def bootstrap_initial_admin(settings: Settings) -> None:
                     )
         except Exception as _exc:  # noqa: BLE001
             logger.warning("Auth bootstrap skipped: %s", _exc)
+
+
+async def bootstrap_operator_password(settings: Settings) -> None:
+    """Seed the dedicated security operator password hash from the environment.
+
+    Out-of-band bootstrap path for zero-state installs: when
+    ``STITCH_OPERATOR_PASSWORD`` is set and no dedicated hash exists yet, the
+    hash is written at startup so first-admin setup / approvals can be proofed
+    without any API-only self-bootstrap.  Once a hash exists this is a no-op
+    (rotation requires the current-password proof).  Never logged.  Note the
+    capability split: once seeded, the dedicated password becomes the ONLY
+    accepted operator approval proof (account passwords stop qualifying), so
+    the variable must only be set when that separation is intended.
+    """
+    if not settings.operator_password:
+        return
+    try:
+        from stitch_backend.domains.security_guard.commands import (
+            _operator_password_hash,
+            _store_operator_password,
+        )
+
+        if len(settings.operator_password) < 8:
+            logger.warning(
+                "STITCH_OPERATOR_PASSWORD shorter than 8 characters — operator seed skipped"
+            )
+            return
+        if await _operator_password_hash() is None:
+            await _store_operator_password(settings.operator_password)
+            logger.info("Security operator password seeded from environment bootstrap")
+    except Exception as _exc:  # noqa: BLE001
+        logger.warning("Operator password bootstrap skipped: %s", _exc)
 
 
 async def migrate_plaintext_secrets() -> None:

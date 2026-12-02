@@ -157,10 +157,10 @@ def configure_proxy_security(
 
 
 def _client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
+    """Transport-aware client key; client-supplied XFF is not independently trusted."""
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
+
+    return client_ip_for_throttle(request)
 
 
 def _ip_allowed(ip_str: str) -> bool:

@@ -51,6 +51,27 @@ class SetupRequest(BaseModel):
     username: str = Field(..., min_length=1)
     password: str = Field(..., min_length=1)
     operator_password: str | None = Field(default=None, alias="operatorPassword")
+    setup_token: str | None = Field(default=None, alias="setupToken")
+
+
+def _is_loopback_setup_client(request: Request) -> bool:
+    """True only when the setup caller is a genuine local client.
+
+    Delegates to the central transport-boundary helper: the direct TCP peer
+    must be loopback, forwarding headers from an untrusted peer fail closed,
+    and forwarded client metadata is considered only when the peer is inside
+    ``STITCH_TRUSTED_PROXY_CIDRS``.  This covers 127.0.0.0/8, ``::1`` and
+    IPv4-mapped ``::ffff:127.x`` peers.
+
+    Residual (documented): a reverse proxy that strips/overwrites XFF makes
+    remote clients indistinguishable from direct local ones.  Proxied
+    deployments must configure truthful forwarding plus
+    ``STITCH_TRUSTED_PROXY_CIDRS``, use ``STITCH_SETUP_TOKEN``, or disable
+    remote setup altogether and use the ``create-admin`` CLI over SSH.
+    """
+    from stitch_backend.core.net_boundary import is_local_operator_connection
+
+    return is_local_operator_connection(request, get_settings())
 
 
 class PolicyRequest(BaseModel):
@@ -85,6 +106,31 @@ async def setup(
             user=UserPublic(id=0, username="", role="user", created_at="")
         )
 
+    # Network boundary (fail-closed): first-admin setup is an unauthenticated
+    # takeover race on network-reachable instances — whoever hits it first
+    # owns the only admin.  It is therefore loopback-only (the desktop
+    # first-run UX is always local) unless the operator configured an
+    # out-of-band bootstrap token (STITCH_SETUP_TOKEN) and the caller
+    # presents it.  With no token configured there is no remote setup path
+    # at all; the operator uses ``stitch create-admin`` over SSH instead.
+    # This check runs before any proof verification so remote attackers
+    # cannot even interact with the proof throttle.
+    if not _is_loopback_setup_client(request):
+        import hmac as _hmac
+
+        presented = body.setup_token or request.headers.get("x-setup-token") or ""
+        expected = settings.setup_token
+        if not expected or not presented or not _hmac.compare_digest(presented, expected):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=(
+                    "First-admin setup is loopback-only on network-reachable "
+                    "instances. Configure STITCH_SETUP_TOKEN out-of-band and "
+                    "provide it as setupToken/X-Setup-Token, or run "
+                    "'stitch create-admin' on the host."
+                ),
+            )
+
     # If a dedicated operator proof has already been configured, it is the
     # only acceptable proof for first-admin bootstrap.  Otherwise an agent on a
     # zero-user install could create an attacker-controlled admin and use that
@@ -92,11 +138,28 @@ async def setup(
     # BEFORE guard enforcement: unauthenticated invalid attempts must not be
     # able to flood/starve the approval inbox in alarm mode.
     from stitch_backend.domains.security_guard.commands import (
+        _OPERATOR_PASSWORD_KEY,
         _operator_password_hash,
         _verify_operator_step_up,
     )
 
     stored_operator_hash = await _operator_password_hash()
+    seed_operator_password = False
+    if stored_operator_hash is None and body.operator_password is not None:
+        # Zero-state bootstrap usability: with no dedicated operator proof
+        # configured yet, an explicitly supplied operatorPassword seeds the
+        # dedicated store atomically with first-admin creation.  This is the
+        # only HTTP path that can seed it — zero-state bootstrap through
+        # security_guard_set_operator_password is closed on the network API
+        # (unauthenticated desktop-admin-attributed callers merely
+        # self-attest operatorInitiated).  Validation happens up-front so a
+        # too-short secret never creates the admin and then fails.
+        if len(body.operator_password) < 8:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Operator password must contain at least 8 characters",
+            )
+        seed_operator_password = True
     if stored_operator_hash is not None:
         # Setup is unauthenticated, so attribute its proof attempts to a
         # dedicated persistent bucket.  This reuses the interprocess operator
@@ -149,6 +212,17 @@ async def setup(
         user = await auth_service.create_user(
             session, username=body.username, password=body.password, role="admin"
         )
+        if seed_operator_password:
+            # Atomically seed the dedicated operator approval password in the
+            # same transaction as the first admin.  This is an explicit
+            # operator-chosen secret — NOT a silent copy of the account
+            # password (which stays forbidden per the comment below).
+            from stitch_backend.domains.auth.service import hash_password
+            from stitch_backend.domains.settings.service import SettingsService
+
+            await SettingsService(session).update(
+                {_OPERATOR_PASSWORD_KEY: hash_password(body.operator_password or "")}
+            )
         # Do not copy the first admin password into the dedicated security
         # operator-proof store.  That bootstrap credential was supplied for
         # authentication over an unauthenticated setup path; silently turning

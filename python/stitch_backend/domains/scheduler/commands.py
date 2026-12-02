@@ -38,6 +38,9 @@ from stitch_backend.domains.scheduler.service import (
     update_template,
 )
 from stitch_backend.domains.scheduler.worker import execute_task_now, get_worker
+from stitch_backend.domains.security_guard.artifact_binding import (
+    verify_approved_python_dependency_manifest,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +99,38 @@ def _parse_task_type(d: dict[str, Any] | Any) -> TaskType:
     )
 
 
+def _script_param_key(raw_task_type: Any) -> str:
+    """Return the spelling used by the original tagged/flat taskType payload."""
+    if isinstance(raw_task_type, dict):
+        if "script_path" in raw_task_type:
+            return "script_path"
+        for key in _TASK_TYPE_UNION_KEYS:
+            nested = raw_task_type.get(key)
+            if isinstance(nested, dict) and "script_path" in nested:
+                return "script_path"
+    return "scriptPath"
+
+
+def _verify_script_binding_before_pinning(
+    params: dict[str, Any], command_name: str, raw_task_type: Any, task_type: TaskType
+) -> None:
+    """Re-check script bytes at the exact point where the server pins them.
+
+    Creation/update performs database work after approval consumption.  The check
+    therefore lives inside the DB operation immediately before ``pin_script_digest``;
+    a post-consumption byte swap cannot be canonized into the stored task manifest.
+    """
+    if task_type.type != "customScript" or not task_type.script_path:
+        return
+    verify_approved_python_dependency_manifest(
+        params,
+        command_name,
+        _script_param_key(raw_task_type),
+        task_type.script_path,
+        task_type.script_dependencies,
+    )
+
+
 # ── Task CRUD ─────────────────────────────────────────────────────────────────
 
 
@@ -111,11 +146,23 @@ async def cmd_get_tasks(db: AsyncSession, params: dict) -> list[dict]:
 async def cmd_create_task(params: dict) -> int:
     """Create a new scheduled task."""
     name = str(params.get("name", ""))
-    task_type = _parse_task_type(params.get("taskType", params.get("task_type", {})))
+    raw_task_type = params.get("taskType", params.get("task_type", {}))
+    task_type = _parse_task_type(raw_task_type)
     schedule = _parse_schedule(params.get("schedule", {}))
     config = str(params.get("config", "{}"))
 
     async def _op(db):
+        if task_type.type == "customScript" and task_type.script_path:
+            # Measure first, then prove the measured files still match the
+            # approved closure.  create_task must not re-read and silently re-pin
+            # different bytes after this check.
+            pin_script_digest(task_type)
+            _verify_script_binding_before_pinning(
+                params, "create_scheduled_task", raw_task_type, task_type
+            )
+            return await create_task(
+                db, name, task_type, schedule, config, pin_script=False
+            )
         return await create_task(db, name, task_type, schedule, config)
     task_id = cast("int", await run_in_session(_op))
     try:
@@ -139,11 +186,17 @@ async def cmd_update_task(params: dict) -> dict:
         existing.name = task_data.get("name", existing.name)
         existing.enabled = bool(task_data.get("enabled", existing.enabled))
         if "taskType" in task_data or "task_type" in task_data:
-            existing.task_type = _parse_task_type(task_data.get("taskType", task_data.get("task_type")))
+            raw_task_type = task_data.get("taskType", task_data.get("task_type"))
+            existing.task_type = _parse_task_type(raw_task_type)
             # Re-bind the artifact digest whenever the taskType is replaced.
             # Crucially this is NOT done on toggle/config-only updates:
             # recomputing there would rebind approval to attacker-swapped bytes.
+            # Measure first and then verify the measured closure so a concurrent
+            # replacement cannot be canonized into the stored digest manifest.
             pin_script_digest(existing.task_type)
+            _verify_script_binding_before_pinning(
+                params, "update_scheduled_task", raw_task_type, existing.task_type
+            )
         if "schedule" in task_data:
             existing.schedule = _parse_schedule(task_data["schedule"])
             existing.next_run = _calculate_next_run(existing.schedule)

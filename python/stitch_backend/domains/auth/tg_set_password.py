@@ -24,8 +24,11 @@ Username collisions with a *different* telegram account surface as 409.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
+import json
 import logging
+import threading
 import time
 
 from fastapi import APIRouter, Header, HTTPException, Request, status
@@ -41,21 +44,71 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 # ── Per-IP rate limit (brute-force deterrence for the admin-keyed endpoint) ──
+# The limiter is deliberately small, but no longer process-local: state lives
+# in an atomic-replaced JSON file keyed by the deployment database URL.  Two
+# backend/MCP processes sharing one deployment therefore share throttle
+# evidence across restarts, while hermetic test databases stay isolated.
 _RATE_WINDOW_SECONDS = 60.0
 _RATE_MAX_PER_WINDOW = 10
-_rate_hits: dict[str, list[float]] = {}
+_RATE_LOCK = threading.Lock()
+
+
+def _rate_state_path():
+    from stitch_backend.config import _app_data_dir
+
+    database_url = get_settings().database_url
+    deployment_key = hashlib.sha256(database_url.encode("utf-8")).hexdigest()[:16]
+    return _app_data_dir() / f"tg_sync_user_rate_limit_{deployment_key}.json"
+
+
+def _read_rate_state() -> dict[str, list[float]]:
+    try:
+        raw = json.loads(_rate_state_path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    state: dict[str, list[float]] = {}
+    for key, value in raw.items():
+        if not isinstance(value, list):
+            continue
+        hits: list[float] = []
+        for item in value:
+            try:
+                hits.append(float(item))
+            except (TypeError, ValueError):
+                continue
+        state[str(key)] = hits
+    return state
+
+
+def _write_rate_state(state: dict[str, list[float]]) -> None:
+    path = _rate_state_path()
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state), encoding="utf-8")
+    tmp.replace(path)
 
 
 def _rate_limit_ok(client_host: str | None) -> bool:
     key = client_host or "unknown"
-    now = time.monotonic()
-    hits = [t for t in _rate_hits.get(key, []) if now - t < _RATE_WINDOW_SECONDS]
-    if len(hits) >= _RATE_MAX_PER_WINDOW:
-        _rate_hits[key] = hits
-        return False
-    hits.append(now)
-    _rate_hits[key] = hits
-    return True
+    # Wall-clock time is required here (not monotonic): the evidence is shared
+    # across processes and survives restarts.
+    now = time.time()
+    with _RATE_LOCK:
+        state = _read_rate_state()
+        hits = [t for t in state.get(key, []) if now - t < _RATE_WINDOW_SECONDS]
+        allowed = len(hits) < _RATE_MAX_PER_WINDOW
+        if allowed:
+            hits.append(now)
+        if hits:
+            state[key] = hits
+        else:
+            state.pop(key, None)
+        try:
+            _write_rate_state(state)
+        except Exception as exc:  # noqa: BLE001 — throttle degrades, endpoint stays available
+            logger.debug("tg-sync-user throttle state write failed: %s", exc)
+        return allowed
 
 
 class TgSyncUserBody(BaseModel):
@@ -91,7 +144,9 @@ async def tg_sync_user(
     Keyed by stable ``telegram_id``; ``username`` is refreshed to the caller's
     current Telegram username so logins survive username changes.
     """
-    if not _rate_limit_ok(request.client.host if request.client else None):
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
+
+    if not _rate_limit_ok(client_ip_for_throttle(request)):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Too many requests",

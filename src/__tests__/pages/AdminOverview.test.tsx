@@ -130,15 +130,25 @@ describe('AdminOverview page', () => {
       expect((toggle as HTMLInputElement).checked).toBe(true);
     });
 
-    jest.spyOn(window, 'prompt').mockReturnValue('operator-pw');
     await act(async () => {
       fireEvent.click(toggle);
     });
 
-    expect(mockSetLoginPolicy).toHaveBeenCalledWith(false, 'operator-pw');
+    const operatorInput = await screen.findByLabelText(/Current operator\/account password/);
+    expect(operatorInput).toHaveAttribute('type', 'password');
+    fireEvent.change(operatorInput, { target: { value: 'operator-pw' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    });
+
+    await waitFor(() => {
+      expect(mockSetLoginPolicy).toHaveBeenCalledWith(false, 'operator-pw');
+    });
     await waitFor(() => {
       expect((toggle as HTMLInputElement).checked).toBe(false);
     });
+    // Submitting closes the prompt and drops its in-memory password state.
+    expect(screen.queryByLabelText(/Current operator\/account password/)).toBeNull();
   });
 
   it('shows empty states when datasets are empty', async () => {

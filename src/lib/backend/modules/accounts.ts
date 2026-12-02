@@ -15,6 +15,11 @@ import type { Account, BulkOperationResult } from '../../../types/generated';
 import type { ProviderName, AccountStatusInfo } from '../../../types/ui';
 import { safeInvoke } from '../core';
 
+// Account rows and credential operations can carry tokens, passwords, cookies,
+// or client secrets. They must never be retained in safeInvoke's renderer
+// response cache (even though that cache is intentionally short-lived).
+const NO_CACHE = { noCache: true } as const;
+
 // ============================================
 // Types
 // ============================================
@@ -73,7 +78,11 @@ export interface TokenWriteResult {
  * List all accounts, optionally filtered by provider
  */
 export async function listAccounts(params?: ListAccountsParams): Promise<Account[]> {
-  return safeInvoke<Account[]>('list_accounts', { provider: params?.provider, includeSecrets: true });
+  return safeInvoke<Account[]>(
+    'list_accounts',
+    { provider: params?.provider, includeSecrets: true },
+    NO_CACHE,
+  );
 }
 
 /**
@@ -86,7 +95,7 @@ export async function getAccounts(params?: GetAccountsParams): Promise<Account[]
     providerSubtype: params?.providerSubtype,
     showArchived: params?.showArchived,
     includeSecrets: true,
-  });
+  }, NO_CACHE);
 }
 
 /**
@@ -107,21 +116,25 @@ export async function addAccount(params: AddAccountParams): Promise<Account> {
       metadata,
       cookies: params.cookies,
     },
-  });
+  }, NO_CACHE);
 }
 
 /**
  * Delete an account by ID
  */
 export async function deleteAccount(params: DeleteAccountParams): Promise<void> {
-  return safeInvoke<void>('delete_account', { id: Number(params.accountId) });
+  return safeInvoke<void>('delete_account', { id: Number(params.accountId) }, NO_CACHE);
 }
 
 /**
  * Archive or unarchive an account by ID
  */
 export async function archiveAccount(params: { accountId: number; archived: boolean }): Promise<Account> {
-  return safeInvoke<Account>('archive_account', { id: Number(params.accountId), archived: params.archived });
+  return safeInvoke<Account>(
+    'archive_account',
+    { id: Number(params.accountId), archived: params.archived },
+    NO_CACHE,
+  );
 }
 
 // ============================================
@@ -136,7 +149,7 @@ export async function bulkDeleteAccounts(params: {
 }): Promise<BulkOperationResult> {
   return safeInvoke<BulkOperationResult>('bulk_delete_accounts', {
     accountIds: params.accountIds,
-  });
+  }, NO_CACHE);
 }
 
 /**
@@ -149,7 +162,7 @@ export async function bulkExportAccounts(params: {
   return safeInvoke<string>('bulk_export_accounts', {
     accountIds: params.accountIds,
     format: params.format,
-  });
+  }, NO_CACHE);
 }
 
 /**
@@ -158,7 +171,7 @@ export async function bulkExportAccounts(params: {
 export async function importAccountsPayload(accountsJson: string): Promise<BulkOperationResult> {
   return safeInvoke<BulkOperationResult>('import_accounts_payload', {
     accountsJson,
-  });
+  }, NO_CACHE);
 }
 
 // ============================================
@@ -175,7 +188,8 @@ export async function refreshAccountToken(params: {
     'refresh_account_token',
     {
       accountId: params.accountId,
-    }
+    },
+    NO_CACHE,
   );
 }
 
@@ -187,7 +201,11 @@ export async function refreshAccountToken(params: {
  * Refresh account quota information
  */
 export async function refreshAccountQuota(params: RefreshAccountParams): Promise<Account> {
-  return safeInvoke<Account>('refresh_account', { accountId: Number(params.accountId) });
+  return safeInvoke<Account>(
+    'refresh_account',
+    { accountId: Number(params.accountId) },
+    NO_CACHE,
+  );
 }
 
 // ============================================
@@ -221,7 +239,7 @@ export async function refreshAccounts(params: {
 }): Promise<RefreshAccountsResult> {
   return safeInvoke<RefreshAccountsResult>('refresh_accounts', {
     accountIds: params.accountIds,
-  });
+  }, NO_CACHE);
 }
 
 // ============================================
@@ -232,7 +250,11 @@ export async function refreshAccounts(params: {
  * Validate account credentials
  */
 export async function validateAccount(params: { accountId: string | number }): Promise<boolean> {
-  return safeInvoke<boolean>('validate_account', { account_id: Number(params.accountId) });
+  return safeInvoke<boolean>(
+    'validate_account',
+    { account_id: Number(params.accountId) },
+    NO_CACHE,
+  );
 }
 
 /**
@@ -243,7 +265,7 @@ export async function checkAccountStatus(params: {
 }): Promise<AccountStatusInfo> {
   return safeInvoke<AccountStatusInfo>('check_account_status', {
     accountId: Number(params.accountId),
-  });
+  }, NO_CACHE);
 }
 
 /**
@@ -252,7 +274,8 @@ export async function checkAccountStatus(params: {
 export async function checkFireworksApiKey(params: { apiKey: string }): Promise<import('../../../types/generated').FireworksKeyStatus> {
   return safeInvoke<import('../../../types/generated').FireworksKeyStatus>(
     'check_fireworks_api_key_rust',
-    { apiKey: params.apiKey }
+    { apiKey: params.apiKey },
+    NO_CACHE,
   );
 }
 
@@ -272,7 +295,7 @@ export async function updateAccountNotesTags(params: {
     account_id: params.accountId,
     notes: params.notes,
     tags: params.tags,
-  });
+  }, NO_CACHE);
 }
 
 // ============================================
@@ -288,7 +311,7 @@ export async function setActiveAccount(params: SetActiveAccountParams): Promise<
   return safeInvoke<TokenWriteResult>('set_active_account', {
     provider: params.provider,
     accountId: params.accountId,
-  });
+  }, NO_CACHE);
 }
 
 /**
@@ -311,7 +334,7 @@ export async function updateAccountMetadata(params: UpdateAccountMetadataParams)
   return safeInvoke<Account>('update_account_metadata', {
     accountId: params.accountId,
     metadata: params.metadata,
-  });
+  }, NO_CACHE);
 }
 
 // ============================================
@@ -334,7 +357,8 @@ export async function setAccountBrowserEngine(params: {
       accountId: params.accountId,
       engine: params.engine,
       shardProfileId: params.shardProfileId ?? undefined,
-    }
+    },
+    NO_CACHE,
   );
 }
 
@@ -351,35 +375,47 @@ export async function setAccountProxy(params: { accountId: number; proxyId: stri
   return safeInvoke<Account>('set_account_proxy', {
     account_id: params.accountId,
     proxy_id: params.proxyId,
-  });
+  }, NO_CACHE);
 }
 
 /**
  * Open a browser with the specific account's persistent profile
  */
 export async function openAccountBrowser(params: { accountId: number }): Promise<void> {
-  return safeInvoke<void>('open_account_browser', { id: params.accountId });
+  return safeInvoke<void>('open_account_browser', { id: params.accountId }, NO_CACHE);
 }
 
 /**
  * Open a profile session for an account (manual login workflow)
  */
 export async function openAccountProfileSession(params: { accountId: number }): Promise<void> {
-  return safeInvoke<void>('open_account_profile_session', { account_id: params.accountId });
+  return safeInvoke<void>(
+    'open_account_profile_session',
+    { account_id: params.accountId },
+    NO_CACHE,
+  );
 }
 
 /**
  * Confirm manual login completion for a profile session
  */
 export async function confirmAccountProfileSession(params: { accountId: number }): Promise<void> {
-  return safeInvoke<void>('confirm_account_profile_session', { account_id: params.accountId });
+  return safeInvoke<void>(
+    'confirm_account_profile_session',
+    { account_id: params.accountId },
+    NO_CACHE,
+  );
 }
 
 /**
  * Clear profile session for an account (cookies/session/profile path + profile:* tags)
  */
 export async function clearAccountProfileSession(params: { accountId: number }): Promise<void> {
-  return safeInvoke<void>('clear_account_profile_session', { account_id: params.accountId });
+  return safeInvoke<void>(
+    'clear_account_profile_session',
+    { account_id: params.accountId },
+    NO_CACHE,
+  );
 }
 
 /**
@@ -391,7 +427,8 @@ export async function openWebLoginBrowser(params: {
 }): Promise<{ success: boolean; port?: number; pid?: number; error?: string }> {
   return safeInvoke<{ success: boolean; port?: number; pid?: number; error?: string }>(
     'open_web_login_browser',
-    { accountId: params.accountId }
+    { accountId: params.accountId },
+    NO_CACHE,
   );
 }
 
@@ -404,7 +441,8 @@ export async function captureWebSessionCookies(params: {
 }): Promise<{ success: boolean; cookies?: number; error?: string }> {
   return safeInvoke<{ success: boolean; cookies?: number; error?: string }>(
     'capture_web_session_cookies',
-    { accountId: params.accountId }
+    { accountId: params.accountId },
+    NO_CACHE,
   );
 }
 
@@ -417,7 +455,7 @@ export async function captureWebSessionCookies(params: {
  * @throws {Error} with status 400 when the account is not shared / not claimable.
  */
 export async function claimAccount(accountId: number): Promise<{ success: boolean }> {
-  return safeInvoke<{ success: boolean }>('claim_account', { accountId });
+  return safeInvoke<{ success: boolean }>('claim_account', { accountId }, NO_CACHE);
 }
 
 /**

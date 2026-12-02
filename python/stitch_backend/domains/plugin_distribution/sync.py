@@ -117,7 +117,11 @@ class PluginSyncService:
         """
         url = f"{server_url()}/manifest"
         client = self._ensure_client()
-        resp = await client.get(url, headers={"Authorization": f"Bearer {token}"})
+        resp = await client.get(
+            url,
+            params={"platform": plugin_platform_tag()},
+            headers={"Authorization": f"Bearer {token}"},
+        )
         resp.raise_for_status()
         body: dict[str, Any] = resp.json()
 
@@ -225,7 +229,14 @@ class PluginSyncService:
         return report
 
     async def _download_and_install(
-        self, plugin_id: str, version: str, token: str, pubkey: str
+        self,
+        plugin_id: str,
+        version: str,
+        token: str,
+        pubkey: str,
+        *,
+        expected_sha256: str | None = None,
+        expected_signature: str | None = None,
     ) -> None:
         """Download zip, unzip to temp dir, install via autoreg.plugin.install.
 
@@ -253,11 +264,24 @@ class PluginSyncService:
             params={"platform": plugin_platform_tag()},
             headers={"Authorization": f"Bearer {token}"},
         )
+        if expected_sha256 is not None:
+            actual_sha256 = hashlib.sha256(archive_bytes).hexdigest()
+            if actual_sha256 != expected_sha256.lower():
+                raise ValueError(
+                    "official plugin archive sha256 mismatch: "
+                    f"expected {expected_sha256.lower()}, got {actual_sha256}"
+                )
 
         tmp_dir = Path(tempfile.mkdtemp(prefix="stitch-sync-"))
         try:
             with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
                 safe_extract_zip(zf, tmp_dir)
+            if expected_signature is not None:
+                from autoreg.plugin.crypto import read_signature
+
+                actual_signature = read_signature(tmp_dir)
+                if actual_signature != expected_signature:
+                    raise ValueError("official plugin package signature changed after approval")
             install_package(tmp_dir, public_key_b64=verify_key)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)

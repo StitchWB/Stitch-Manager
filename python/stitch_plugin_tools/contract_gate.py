@@ -135,6 +135,12 @@ def contract_gate(package_dir: Path, manifest: dict[str, Any]) -> dict[str, Any]
             })
             has_fail = True
     for name in sorted(handlers - declared - RESERVED_COMMANDS - exempt):
+        if name.startswith("_"):
+            # Underscore-prefixed RPC methods are host-internal implementation
+            # details (for example SPI/migration aliases).  The user-facing
+            # plugin bridge cannot dispatch them unless explicitly declared,
+            # so they do not belong in contributions.commands.
+            continue
         findings.append({
             "code": "contract.command.undeclared_handler",
             "command": name,

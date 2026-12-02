@@ -45,7 +45,7 @@ async def cmd_get_community_catalog(params: dict) -> dict:
     return {"plugins": list_community_plugins()}
 
 
-@register_command("install_community_plugin", risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
+@register_command("install_community_plugin", admin_only=True, risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_install_community_plugin(params: dict) -> dict:
     """Install a community plugin by id + version.
 
@@ -69,8 +69,23 @@ async def cmd_install_community_plugin(params: dict) -> dict:
         return {"success": False, "error": "id and version required"}
     force = bool(params.get("force", False))
     trust = bool(params.get("trust", False))
+    binding_kwargs: dict[str, Any] = {}
+    if isinstance(params.get("catalogPath"), str):
+        binding_kwargs["approved_path"] = params["catalogPath"]
+    if isinstance(params.get("catalogSha256"), str):
+        binding_kwargs["approved_sha256"] = params["catalogSha256"]
+    if isinstance(params.get("approvedCommitSha"), str):
+        binding_kwargs["approved_commit_sha"] = params["approvedCommitSha"]
+    if isinstance(params.get("catalogReleaseUrl"), str):
+        binding_kwargs["approved_release_url"] = params["catalogReleaseUrl"]
+    if isinstance(params.get("catalogReleaseSha256"), str):
+        binding_kwargs["approved_release_sha256"] = params["catalogReleaseSha256"]
     return await install_community_plugin(
-        plugin_id, version, force=force, trust=trust,
+        plugin_id,
+        version,
+        force=force,
+        trust=trust,
+        **binding_kwargs,
     )
 
 

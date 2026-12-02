@@ -212,6 +212,22 @@ async def _exchange_activation_state(
                 db, state.tg_user_id, getattr(state, "tg_username", None)
             )
         else:
+            # Legacy activation without a stable tg_user_id collapses every
+            # redeemer onto the SHARED "telegram" identity.  In auth-required
+            # (multi-user / VDS) mode that collapse is a privilege-inheritance
+            # hole — one legacy activation inherits whatever the shared row
+            # accumulated — so it is rejected outright.  Single-user desktop
+            # mode (auth not required) keeps accepting legacy codes, but the
+            # shared identity never receives role/tier synchronization (see
+            # _sync_role_and_tier), so it cannot gain or bequeath admin.
+            from stitch_backend.config import get_settings
+
+            if get_settings().auth_required:
+                raise StitchError(
+                    "This activation code predates per-user Telegram binding and "
+                    "is not accepted on this server. Ask the bot for a fresh "
+                    "login code."
+                )
             user = await _ensure_telegram_user(db)
         # Partner invite (Feature 1): record the (channel, user) membership
         # with the effective role (max of current role and code tier); the
@@ -314,9 +330,21 @@ async def _sync_role_and_tier(user: User, tg_admin: bool, tier: str | None) -> U
     ``tg_tier`` is always set to ``tier`` (None when the tier system is
     off) so the Users page can display the source tier.
 
+    SHARED-FALLBACK EXCLUSION: the legacy shared ``telegram`` identity
+    (no stable ``telegram_id`` binding) never receives role or tier
+    synchronization.  Every legacy-code redeemer collapses onto that one
+    row, so mirroring ``tg_admin``/tier onto it would let a single
+    privileged legacy activation bequeath admin to every subsequent legacy
+    redeemer (privilege inheritance across distinct humans).  The shared
+    row therefore stays at whatever role a local admin explicitly assigned
+    through the Users page, and upstream signals cannot promote it.
+
     Returns the (possibly updated) user detached from a fresh session.
     """
     from stitch_backend.domains.auth.roles import ROLE_LEVELS, role_level
+
+    if user.username == _TELEGRAM_USERNAME and user.telegram_id is None:
+        return user
 
     mirror = "admin" if tg_admin else (tier if tier in ROLE_LEVELS else None)
 

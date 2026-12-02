@@ -25,6 +25,7 @@ import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { Checkbox } from '@/components/ui/Checkbox';
+import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
 
 const SECTION_KEYS = PERMISSION_KEYS.filter(k => k.startsWith('section.'));
 const ACTION_KEYS = PERMISSION_KEYS.filter(k => k.startsWith('action.'));
@@ -39,6 +40,7 @@ export default function Privileges() {
   const language = useAppStore(state => state.language);
   void language; // re-render on language change
 
+  const operatorPrompt = useOperatorPasswordPrompt();
   const [state, setState] = useState<MatrixState>({ roles: [], keys: [], matrix: {} });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -89,7 +91,9 @@ export default function Privileges() {
   const onToggle = async (role: string, key: string, next: boolean) => {
     const cellId = `${role}:${key}`;
     if (role === 'admin') return; // immutable
-    const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+    const operatorPassword = await operatorPrompt.requestPassword({
+      description: `${t(`privileges.key.${key}`)} — ${t(`auth.role.${role}`)}`,
+    }) ?? undefined;
     if (!operatorPassword) return;
     setUpdating(cellId);
     // Optimistic update so the checkbox reflects immediately.
@@ -293,6 +297,7 @@ export default function Privileges() {
           </div>
         </div>
       </div>
+      {operatorPrompt.promptModal}
     </div>
   );
 }

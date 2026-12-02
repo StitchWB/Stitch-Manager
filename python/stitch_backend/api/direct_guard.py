@@ -30,7 +30,11 @@ async def request_caller_identity(request: Request) -> dict[str, Any]:
                 "username": user.username,
                 "telegram_id": user.telegram_id,
             }
-        if get_settings().desktop_mode:
+        settings = get_settings()
+        from stitch_backend.core.net_boundary import is_local_operator_connection
+
+        machine_owner_mode = not getattr(settings, "auth_enabled", True) or getattr(settings, "desktop_mode", False)
+        if machine_owner_mode and is_local_operator_connection(request, settings):
             return {"role": "admin", "user_id": None, "username": None, "telegram_id": None}
     except Exception:
         pass

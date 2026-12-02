@@ -249,10 +249,12 @@ def pin_script_digest(task_type: TaskType) -> None:
         task_type.script_sha256 = None
         task_type.script_dependencies = None
         return
-    task_type.script_sha256 = compute_script_sha256(task_type.script_path)
-    task_type.script_dependencies = compute_script_dependency_manifest(
-        task_type.script_path
-    )
+    manifest = compute_script_dependency_manifest(task_type.script_path)
+    task_type.script_dependencies = manifest
+    # Derive the entry digest from the same measured manifest.  Reading the
+    # entry a second time here would let a concurrent replacement make the two
+    # pinned fields inconsistent even when every individual read succeeds.
+    task_type.script_sha256 = manifest[0]["sha256"] if manifest else None
 
 
 def _calculate_next_run(schedule: Schedule, from_time: int | None = None) -> int:
@@ -417,13 +419,22 @@ async def get_task_by_id(db: AsyncSession, task_id: int) -> ScheduledTask | None
 
 
 async def create_task(
-    db: AsyncSession, name: str, task_type: TaskType, schedule: Schedule, config: str
+    db: AsyncSession,
+    name: str,
+    task_type: TaskType,
+    schedule: Schedule,
+    config: str,
+    *,
+    pin_script: bool = True,
 ) -> int:
     now = _now_ts()
     next_run = _calculate_next_run(schedule, now)
     # Bind the exact approved script bytes at creation time; execution later
-    # re-verifies the digest so post-approval replacement fails closed.
-    pin_script_digest(task_type)
+    # re-verifies the digest so post-approval replacement fails closed.  Guarded
+    # command creation pins and re-verifies itself, then suppresses this second
+    # mutable re-read so the measured manifest is the one actually stored.
+    if pin_script:
+        pin_script_digest(task_type)
     result = await db.execute(text(
         "INSERT INTO scheduled_tasks (name, task_type, schedule, config, next_run, created_at, updated_at) "
         "VALUES (:name, :tt, :sched, :cfg, :nr, :now, :now)"

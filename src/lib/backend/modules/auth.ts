@@ -4,15 +4,17 @@
  * Cookie-based auth against the FastAPI backend. Uses `fetch` directly
  * (not `safeInvoke`) because:
  *  - auth endpoints live under /api/auth/* (not /api/{command})
- *  - 401s on these endpoints are expected (bad credentials, no session)
- *    and must NOT trigger the global session-expiry handler wired into
- *    `safeInvoke` (see src/lib/backend/core/invoke.ts).
+ *  - credential-exchange 401s are expected (bad credentials/token) and must
+ *    NOT trigger the global session-expiry handler wired into `safeInvoke`.
+ *    Endpoints that require an existing session explicitly report their 401
+ *    through `notifyAuthExpired` (see src/lib/backend/core/invoke.ts).
  *
  * Cookies are HttpOnly and same-origin: the browser sends them automatically
  * on every request, so no token is stored in JS / localStorage.
  */
 
 import { getApiBaseUrl } from '../core/url';
+import { notifyAuthExpired } from '../core/invoke';
 import { detailToMessage } from '../../errorText';
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -78,6 +80,17 @@ async function parseJson(response: Response): Promise<unknown> {
   } catch {
     return null;
   }
+}
+
+/**
+ * Direct-fetch auth endpoints bypass safeInvoke, so a revoked session would
+ * otherwise surface as a silent null/ordinary error while the UI continued to
+ * render authenticated state. Trigger the registered logout path for endpoints
+ * that require an existing session. Login/setup/token-exchange endpoints must
+ * not call this: their 401s mean bad credentials, not an expired session.
+ */
+function notifyIfSessionUnauthorized(response: Response): void {
+  if (response.status === 401) notifyAuthExpired();
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -174,7 +187,10 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       credentials: 'include',
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      notifyIfSessionUnauthorized(response);
+      return null;
+    }
     const data = (await parseJson(response)) as Partial<AuthUser> | null;
     if (!data?.username || !data?.role) return null;
     return {
@@ -205,6 +221,7 @@ export async function setPreviewRole(role: string | null): Promise<void> {
     body: JSON.stringify({ role }),
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as { success?: boolean; detail?: string } | null;
 
   if (!response.ok) {
@@ -255,6 +272,7 @@ export async function listUsers(): Promise<AuthUser[]> {
     headers: { Accept: 'application/json' },
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as AuthUser[] | { detail?: string } | null;
 
   if (!response.ok) {
@@ -290,6 +308,7 @@ export async function createUser(
     body: JSON.stringify({ username, password, role, operatorPassword }),
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
 
   if (!response.ok) {
@@ -323,6 +342,7 @@ export async function updateUserRole(
     body: JSON.stringify({ role, operatorPassword }),
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
 
   if (!response.ok) {
@@ -365,6 +385,7 @@ export async function getDeleteImpact(userId: string | number): Promise<DeleteIm
     headers: { Accept: 'application/json' },
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as
     | (Partial<DeleteImpact> & { detail?: string })
     | null;
@@ -407,6 +428,7 @@ export async function deleteUser(
     body: JSON.stringify({ operatorPassword }),
   });
 
+  notifyIfSessionUnauthorized(response);
   if (!response.ok) {
     const data = (await parseJson(response)) as { detail?: unknown } | null;
     const err = new Error(detailToMessage(data?.detail, 'Failed to delete user')) as Error & { status: number };
@@ -428,6 +450,7 @@ export async function setLoginPolicy(enforceLogin: boolean, operatorPassword?: s
     body: JSON.stringify({ enforce_login: enforceLogin, operatorPassword }),
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as { enforce_login?: boolean; detail?: string } | null;
 
   if (!response.ok) {
@@ -473,7 +496,10 @@ export async function getMyPermissions(): Promise<string[]> {
       credentials: 'include',
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return [];
+    if (!response.ok) {
+      notifyIfSessionUnauthorized(response);
+      return [];
+    }
     const data = (await parseJson(response)) as { permissions?: string[] } | null;
     return Array.isArray(data?.permissions) ? data.permissions : [];
   } catch {
@@ -497,6 +523,7 @@ export async function getPermissionsMatrix(): Promise<{
     headers: { Accept: 'application/json' },
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as
     | { roles?: string[]; keys?: string[]; matrix?: Record<string, Record<string, boolean>>; detail?: string }
     | null;
@@ -527,6 +554,7 @@ export async function setPermission(role: string, key: string, allowed: boolean,
     body: JSON.stringify({ role, key, allowed, operatorPassword }),
   });
 
+  notifyIfSessionUnauthorized(response);
   const data = (await parseJson(response)) as { detail?: string } | null;
 
   if (!response.ok) {

@@ -177,6 +177,8 @@ async def install_community(
     *,
     client: httpx.AsyncClient | None = None,
     force: bool = False,
+    approved_path: str | None = None,
+    approved_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Download + verify + atomically install a community plugin.
 
@@ -192,6 +194,24 @@ async def install_community(
     rel_path = entry.get("path", "")
     if not expected_sha or not rel_path or not _safe_legacy_relpath(str(rel_path)):
         return {"success": False, "error": "catalog entry missing or unsafe sha256/path"}
+    expected_sha = str(expected_sha)
+    rel_path = str(rel_path)
+    if approved_path is not None and not isinstance(approved_path, str):
+        return {"success": False, "error": "approved path binding must be a string"}
+    if approved_sha256 is not None and not isinstance(approved_sha256, str):
+        return {"success": False, "error": "approved sha256 binding must be a string"}
+    if approved_path is not None and rel_path != approved_path:
+        return {
+            "success": False,
+            "error": "catalog artifact path changed after approval",
+            "reason": "catalog_binding_mismatch",
+        }
+    if approved_sha256 is not None and expected_sha.lower() != approved_sha256.lower():
+        return {
+            "success": False,
+            "error": "catalog artifact sha256 changed after approval",
+            "reason": "catalog_binding_mismatch",
+        }
 
     own_client = client is None
     if own_client:
@@ -393,6 +413,11 @@ async def install_community_plugin(
     *,
     force: bool = False,
     trust: bool = False,
+    approved_path: str | None = None,
+    approved_sha256: str | None = None,
+    approved_commit_sha: str | None = None,
+    approved_release_url: str | None = None,
+    approved_release_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Install a community plugin by id + version (source-index aware).
 
@@ -414,12 +439,27 @@ async def install_community_plugin(
             in the error when not set).
         trust: admin override for the dev-tier gate (git mode only —
             mirrors the ``--trust`` CLI flag).
+        approved_path / approved_sha256: optional legacy-catalog artifact
+            binding carried through from an operator approval.  When present,
+            the catalog entry must still contain exactly those values.
+        approved_commit_sha: optional approved git commit.  Git execution
+            checks out this commit and verifies the post-clone HEAD against it.
 
     Returns ``{"success": bool, "error"?: str}`` (or the install_from_source
     result dict on success); never raises.
     """
     if not _valid_catalog_identity(plugin_id, version):
         return {"success": False, "error": "invalid plugin id/version"}
+    if approved_commit_sha is not None and not (
+        isinstance(approved_commit_sha, str)
+        and len(approved_commit_sha) == 40
+        and all(ch in "0123456789abcdef" for ch in approved_commit_sha.lower())
+    ):
+        return {
+            "success": False,
+            "error": "approved commit binding is not a valid commit SHA",
+            "reason": "bad_approved_commit",
+        }
     entry = _find_catalog_entry(fetch_catalog(), plugin_id, version)
     if entry is None:
         return {"success": False, "error": f"not in catalog: {plugin_id}@{version}"}
@@ -436,8 +476,20 @@ async def install_community_plugin(
     parsed = _parse_source(entry)
 
     if parsed["kind"] == "none":
-        # Legacy zip flow — unchanged.
-        return await install_community(plugin_id, version, force=force)
+        # Legacy zip flow.  When the security guard approved a catalog-bound
+        # artifact, require the entry selected now to have the same path+sha256
+        # and then use those copied strings for the rest of the install.
+        binding_kwargs: dict[str, Any] = {}
+        if approved_path is not None:
+            binding_kwargs["approved_path"] = approved_path
+        if approved_sha256 is not None:
+            binding_kwargs["approved_sha256"] = approved_sha256
+        return await install_community(
+            plugin_id,
+            version,
+            force=force,
+            **binding_kwargs,
+        )
 
     if parsed["kind"] == "malformed":
         return {
@@ -450,13 +502,34 @@ async def install_community_plugin(
     from .sources import PluginSourceSpec, install_from_source
 
     if parsed["kind"] == "git":
+        checkout_ref = parsed["ref"]
+        if approved_commit_sha is not None:
+            # The guard resolved the mutable catalog ref for approval.  Execute
+            # against that exact commit instead of cloning whatever the mutable
+            # ref happens to mean after approval; ``install_from_source`` also
+            # verifies the post-clone HEAD against ``expected_commit_sha`` as a
+            # fail-closed backstop.
+            checkout_ref = approved_commit_sha.lower()
         spec = PluginSourceSpec(
             type="git",
             url=parsed["url"],
-            ref=parsed["ref"],
+            ref=checkout_ref,
+            expected_commit_sha=approved_commit_sha.lower() if approved_commit_sha else None,
         )
         pin_url = parsed["url"]
     else:  # release
+        if approved_release_url is not None and parsed["url"] != approved_release_url:
+            return {
+                "success": False,
+                "error": "catalog release URL changed after approval",
+                "reason": "catalog_binding_mismatch",
+            }
+        if approved_release_sha256 is not None and parsed["sha256"].lower() != approved_release_sha256.lower():
+            return {
+                "success": False,
+                "error": "catalog release sha256 changed after approval",
+                "reason": "catalog_binding_mismatch",
+            }
         spec = PluginSourceSpec(
             type="release",
             url=parsed["url"],
@@ -538,6 +611,8 @@ async def install_server_community(
     version: str | None = None,
     *,
     force: bool = False,
+    approved_release_url: str | None = None,
+    approved_release_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Install a server-approved community plugin (Feature 2).
 
@@ -566,6 +641,18 @@ async def install_server_community(
         return {
             "success": False,
             "error": f"server catalog entry has no release source: {plugin_id}@{version}",
+        }
+    if approved_release_url is not None and parsed["url"] != approved_release_url:
+        return {
+            "success": False,
+            "error": "server catalog release URL changed after approval",
+            "reason": "catalog_binding_mismatch",
+        }
+    if approved_release_sha256 is not None and parsed["sha256"].lower() != approved_release_sha256.lower():
+        return {
+            "success": False,
+            "error": "server catalog release sha256 changed after approval",
+            "reason": "catalog_binding_mismatch",
         }
 
     from .pins import PinMismatchError, pin_reservation

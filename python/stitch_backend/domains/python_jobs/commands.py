@@ -9,10 +9,14 @@ import asyncio
 import sys
 
 from stitch_backend.core.command_registry import register_command
+from stitch_backend.domains.security_guard.artifact_binding import (
+    ArtifactBindingError,
+    verify_approved_artifact,
+)
 from stitch_backend.domains.security_guard.redaction import scrub_secret_text
 
 
-@register_command("start_python_job", risk_categories=("execution",), approval_class="once")
+@register_command("start_python_job", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_start_python_job(params: dict) -> dict:
     """Start a Python subprocess job."""
     from stitch_backend.config import REPO_ROOT
@@ -43,6 +47,17 @@ async def cmd_start_python_job(params: dict) -> dict:
     except ValueError as exc:
         return {"error": str(exc)}
 
+    try:
+        # Re-check immediately before spawning the job: approval consumption and
+        # handler execution are separate trust-boundary steps, and the path is mutable.
+        verify_approved_artifact(params, "start_python_job", "scriptPath", script)
+        if req.get("pythonBinary"):
+            verify_approved_artifact(
+                params, "start_python_job", "pythonBinary", validated_python_binary
+            )
+    except ArtifactBindingError as exc:
+        return {"error": str(exc), "reason": "artifact_binding_mismatch"}
+
     job = await get_job_manager().start(
         script_path=script,
         args=req.get("args"),
@@ -55,7 +70,7 @@ async def cmd_start_python_job(params: dict) -> dict:
     return {"jobId": job.id}
 
 
-@register_command("cancel_python_job")
+@register_command("cancel_python_job", admin_only=True, risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_cancel_python_job(params: dict) -> bool:
     """Cancel a running Python job."""
     from stitch_backend.domains.python_jobs.service import get_job_manager
@@ -85,7 +100,7 @@ async def cmd_get_python_job_status(params: dict) -> dict | None:
     }
 
 
-@register_command("send_python_job_control", risk_categories=("execution", "control_plane_mutation"), approval_class="once")
+@register_command("send_python_job_control", admin_only=True, risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_send_python_job_control(params: dict) -> bool:
     """Send a control command to a running Python job."""
     from stitch_backend.domains.python_jobs.service import get_job_manager
@@ -97,7 +112,7 @@ async def cmd_send_python_job_control(params: dict) -> bool:
     return get_job_manager().send_control(job_id, command, payload)
 
 
-@register_command("run_python_script", risk_categories=("execution",), approval_class="once")
+@register_command("run_python_script", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_run_python_script(params: dict) -> str:
     """Run a Python script and return stdout as str."""
     script = params.get("scriptPath", params.get("script", ""))
@@ -118,6 +133,16 @@ async def cmd_run_python_script(params: dict) -> str:
         python_binary = validate_python_binary(python_binary)
         script = validate_python_script(script)
     except ValueError as exc:
+        return f"error: {exc}"
+
+    try:
+        script_key = "scriptPath" if "scriptPath" in params else "script"
+        verify_approved_artifact(params, "run_python_script", script_key, script)
+        if params.get("pythonBinary"):
+            verify_approved_artifact(
+                params, "run_python_script", "pythonBinary", python_binary
+            )
+    except ArtifactBindingError as exc:
         return f"error: {exc}"
 
     env = sanitized_subprocess_env(params.get("env"))
@@ -150,7 +175,7 @@ async def cmd_run_python_script(params: dict) -> str:
         return f"error: {scrub_secret_text(str(e))}"
 
 
-@register_command("start_composed_flow_job", risk_categories=("execution",), approval_class="once")
+@register_command("start_composed_flow_job", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_start_composed_flow_job(params: dict) -> dict:
     """Start a composed flow execution as a Python job."""
     from stitch_backend.config import REPO_ROOT

@@ -62,12 +62,10 @@ _RATE_LIMIT_MAX_REQUESTS = 100  # requests per window per client IP
 
 
 def _get_client_ip(request: Request) -> str:
-    """Extract client IP — prefer X-Forwarded-For (first hop), fall back to socket peer."""
-    forwarded_for = request.headers.get("X-Forwarded-For", "")
-    if forwarded_for:
-        # X-Forwarded-For may be a chain; the leftmost entry is the original client.
-        return forwarded_for.split(",")[0].strip()
-    return request.client.host if request.client else "unknown"
+    """Resolve client IP for throttling without trusting spoofable XFF input."""
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
+
+    return client_ip_for_throttle(request)
 
 
 def _check_rate_limit(client_ip: str) -> bool:

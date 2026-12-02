@@ -157,16 +157,19 @@ SPI_METHOD_MAP: dict[str, dict[str, dict[str, Any]]] = {
             "returns": "int",
         },
         "list_keys": {
-            "cmd": "list_keys",
+            # Host-internal raw compatibility view.  This command is
+            # intentionally absent from the plugin manifest's user-facing
+            # contributions.commands surface.
+            "cmd": "_spi_list_keys",
             "params": [],
             "returns": "list",
         },
-        # Caller-facing scoped view.  It intentionally uses the same plugin
-        # command as the raw compatibility method but forwards ownership;
-        # bootstrap must never consume the unscoped raw store projection.
+        # Caller-facing scoped view.  It uses a host-internal command alias
+        # for the same reason while forwarding ownership; bootstrap must
+        # never consume the unscoped raw store projection.
         "list_visible_keys": {
-            "cmd": "list_keys",
-            "params": [("owner_id", "None")],
+            "cmd": "_spi_list_visible_keys",
+            "params": [("owner_id", "None"), ("caller_role", "None")],
             "returns": "list",
         },
     },

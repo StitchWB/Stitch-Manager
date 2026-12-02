@@ -6,7 +6,13 @@
  */
 
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import { refreshAccounts } from '../../../../lib/backend/modules/accounts';
+import {
+  bulkExportAccounts,
+  getAccounts,
+  listAccounts,
+  refreshAccounts,
+} from '../../../../lib/backend/modules/accounts';
+import { _resetForTests } from '../../../../lib/backend/core/invoke';
 
 const originalFetch = globalThis.fetch;
 
@@ -21,6 +27,7 @@ const mockFetchOk = (data: unknown) => {
 describe('lib/backend/modules/accounts — refreshAccounts', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    _resetForTests();
   });
 
   afterEach(() => {
@@ -65,5 +72,39 @@ describe('lib/backend/modules/accounts — refreshAccounts', () => {
     expect(res.results[1].ok).toBe(false);
     expect(res.results[1].error).toBe('timeout');
     expect(res.results[1].account).toBeUndefined();
+  });
+
+  it('keeps secret-bearing account list/get/export calls out of the invoke response cache', async () => {
+    mockFetchOk([]);
+    await listAccounts();
+    await listAccounts();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      '/api/list_accounts',
+      expect.objectContaining({
+        body: JSON.stringify({ includeSecrets: true }),
+      }),
+    );
+
+    jest.clearAllMocks();
+    mockFetchOk([]);
+    await getAccounts({ showArchived: false });
+    await getAccounts({ showArchived: false });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      '/api/get_accounts',
+      expect.objectContaining({
+        body: JSON.stringify({
+          showArchived: false,
+          includeSecrets: true,
+        }),
+      }),
+    );
+
+    jest.clearAllMocks();
+    mockFetchOk('[]');
+    await bulkExportAccounts({ accountIds: [1], format: 'json' });
+    await bulkExportAccounts({ accountIds: [1], format: 'json' });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
   });
 });

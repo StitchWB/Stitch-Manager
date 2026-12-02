@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from fastapi import HTTPException, Request, Response, status
 from pydantic import BaseModel
 
+from stitch_backend.config import get_settings
 from stitch_backend.domains.auth import service as auth_service
 
 if TYPE_CHECKING:
@@ -150,6 +151,64 @@ async def get_current_user(request: Request) -> User:
             detail="Not authenticated",
         )
     return user
+
+
+async def require_admin_identity(request: Request) -> dict[str, object]:
+    """Resolve and require an effective admin identity for legacy direct routes.
+
+    This mirrors the command dispatcher's role boundary, including its two
+    intentional local-machine exceptions: auth-disabled single-operator mode
+    and an unauthenticated desktop guest both resolve as ``admin`` only over a
+    genuine loopback/local transport.  Web guests and non-admin authenticated
+    users fail before a mutation or guard
+    approval can be created.  The returned dict uses caller-metadata key names
+    so security-control handlers can pass it to operator step-up without
+    trusting request-body identity fields.
+    """
+    settings = get_settings()
+    from stitch_backend.core.net_boundary import is_local_operator_connection
+
+    local_operator = is_local_operator_connection(request, settings)
+    if not settings.auth_enabled:
+        if local_operator:
+            return {
+                "_caller_role": "admin",
+                "_caller_user_id": None,
+                "_caller_username": None,
+                "_caller_telegram_id": None,
+            }
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Requires role: admin",
+        )
+
+    user, preview_role, _raw = await _current_user_optional(request)
+    if user is not None:
+        effective_role = preview_role or user.role
+        if effective_role != "admin":
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Requires role: admin",
+            )
+        return {
+            "_caller_role": effective_role,
+            "_caller_user_id": user.id,
+            "_caller_username": user.username,
+            "_caller_telegram_id": user.telegram_id,
+        }
+
+    if settings.desktop_mode and local_operator:
+        return {
+            "_caller_role": "admin",
+            "_caller_user_id": None,
+            "_caller_username": None,
+            "_caller_telegram_id": None,
+        }
+
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Requires role: admin",
+    )
 
 
 def require_role(role: str):

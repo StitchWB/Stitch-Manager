@@ -107,7 +107,7 @@ async def cmd_mcp_upsert_composed_flow(params: dict) -> dict:
     return cast("dict[Any, Any]", result)
 
 
-@register_command("mcp_start_composed_flow_run", risk_categories=("execution",), approval_class="once")
+@register_command("mcp_start_composed_flow_run", admin_only=True, risk_categories=("execution",), approval_class="once")
 async def cmd_mcp_start_composed_flow_run(params: dict) -> dict:
     """Start a composed flow execution with safety guards."""
     from stitch_backend.config import REPO_ROOT
@@ -155,7 +155,7 @@ async def cmd_mcp_get_python_job_status(params: dict) -> dict | None:
     }
 
 
-@register_command("mcp_cancel_python_job")
+@register_command("mcp_cancel_python_job", admin_only=True, risk_categories=("execution", "control_plane_mutation"), approval_class="once")
 async def cmd_mcp_cancel_python_job(params: dict) -> bool:
     """Cancel a Python job with safety guards."""
     from stitch_backend.domains.python_jobs.service import get_job_manager

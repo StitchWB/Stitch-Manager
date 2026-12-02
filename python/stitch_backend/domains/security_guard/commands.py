@@ -392,6 +392,10 @@ async def cmd_security_guard_set_operator_password(params: dict) -> dict[str, An
     current-password proof.  Initial bootstrap requires an explicit
     ``operatorInitiated`` acknowledgement plus the admin surface; the default
     agent role cannot reach it through HTTP, MCP, or the CLI invoke layer.
+    Zero-state bootstrap additionally requires operator presence beyond the
+    network API: an authenticated user identity, the local CLI/MCP
+    transport, or out-of-band seeding (setup-time operatorPassword /
+    STITCH_OPERATOR_PASSWORD) — see the branch below.
 
     Residual boundary, stated honestly: on a passwordless single-user desktop
     the web server treats local unauthenticated UI callers as admin, and any
@@ -414,6 +418,32 @@ async def cmd_security_guard_set_operator_password(params: dict) -> dict[str, An
         await _verify_operator_step_up({**params, "operatorPassword": current})
     elif params.get("operatorInitiated") is not True:
         raise ValueError("Explicit operator-initiated bootstrap confirmation is required")
+    else:
+        # Zero-state bootstrap (no users, no dedicated proof): self-attested
+        # ``operatorInitiated`` is not enough on the network API — an
+        # unauthenticated desktop-admin-attributed caller is indistinguishable
+        # from same-user automation, so API-only self-bootstrap is closed.
+        # Accepted proofs of operator presence:
+        #   1. an authenticated user identity (``_caller_user_id`` injected
+        #      server-side from a real session — only reachable when the
+        #      proof-existence probe failed despite existing users), or
+        #   2. the local CLI/MCP transport (``_caller_transport == "local"``
+        #      injected by the invoke layer, unforgeable from the network), or
+        #   3. out-of-band seeding: STITCH_OPERATOR_PASSWORD at startup, or
+        #      the operatorPassword field of first-admin /api/auth/setup.
+        # First setup is not deadlocked: once any user exists the rotation
+        # branch above applies with the account password as proof.
+        caller_user_id = params.get("_caller_user_id")
+        authenticated = isinstance(caller_user_id, int) and caller_user_id > 0
+        local_transport = params.get("_caller_transport") == "local"
+        if not (authenticated or local_transport):
+            raise ValueError(
+                "Zero-state operator password bootstrap is not available on the "
+                "network API: seed it during first-admin setup (operatorPassword), "
+                "set STITCH_OPERATOR_PASSWORD before first run, or use the local "
+                "CLI (STITCH_COMMAND_CALLER_ROLE=admin stitch run "
+                "security_guard_set_operator_password)"
+            )
     await _store_operator_password(password)
     return {"success": True, "operatorPasswordConfigured": True}
 

@@ -504,7 +504,9 @@ async def cmd_initialize_app(params: dict) -> dict:
             if list_visible is None:
                 totp_keys = []
             else:
-                totp_keys = await list_visible(params.get("_caller_user_id"))
+                totp_keys = await list_visible(
+                    params.get("_caller_user_id"), params.get("_caller_role")
+                )
         except Exception:
             # Fail closed: SPI list_keys() is an unscoped raw secret-store export
             # and must never become a bootstrap fallback.

@@ -97,14 +97,15 @@ async def login(
     # backend/MCP processes.  The key is composite account+source-IP: failures
     # still throttle one guessing source, but an attacker cannot create a
     # global account lockout for the victim merely by knowing their username.
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
     from stitch_backend.domains.security_guard.commands import (
         _clear_step_up_throttle,
         _record_step_up_failure,
         _step_up_locked,
     )
 
-    client_host = request.client.host if request.client is not None else "unknown"
-    throttle_identity = "login:" + body.username.strip().lower() + "@" + (client_host or "unknown")
+    client_host = client_ip_for_throttle(request)
+    throttle_identity = "login:" + body.username.strip().lower() + "@" + client_host
     if _step_up_locked(throttle_identity):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
@@ -172,14 +173,15 @@ async def login_telegram(
     # represent a rejected code count as failures (transport/5xx outages do not).
     import httpx
 
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
     from stitch_backend.domains.security_guard.commands import (
         _clear_step_up_throttle,
         _record_step_up_failure,
         _step_up_locked,
     )
 
-    client_host = request.client.host if request.client is not None else "unknown"
-    throttle_identity = "login-telegram:" + (client_host or "unknown")
+    client_host = client_ip_for_throttle(request)
+    throttle_identity = "login-telegram:" + client_host
     if _step_up_locked(throttle_identity):
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,

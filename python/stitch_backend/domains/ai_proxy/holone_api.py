@@ -19,6 +19,24 @@ class HoloneStatusResponse(BaseModel):
 class HoloneConfigUpdate(BaseModel):
     enabled: bool = Field(..., description="Enable or disable HoloNe inspection")
     mode: str = Field(..., description="Inspection mode: 'monitor' or 'block'")
+    operator_password: str | None = Field(
+        None,
+        alias="operatorPassword",
+        description="Operator step-up proof required when weakening inspection",
+    )
+
+
+def holone_update_weakens_security(
+    current_enabled: bool,
+    current_mode: str,
+    update: HoloneConfigUpdate,
+) -> bool:
+    """Whether applying *update* lowers the currently enforced HoloNe posture."""
+    if not current_enabled:
+        return False
+    if not update.enabled:
+        return True
+    return current_mode == "block" and update.mode == "monitor"
 
 
 @router.get("/status", response_model=HoloneStatusResponse)
@@ -41,19 +59,38 @@ async def holone_findings():
 
 
 @router.post("/config")
-async def holone_config_update(body: HoloneConfigUpdate, request: Request = None):  # type: ignore[assignment]
-    """Update HoloNe configuration (enabled, mode) and persist it."""
+async def holone_config_update(body: HoloneConfigUpdate, request: Request):
+    """Update HoloNe configuration (enabled, mode) and persist it.
+
+    This is an admin security-control mutation.  Lowering the enforced posture
+    (disabling inspection or moving block→monitor) additionally requires the
+    same operator step-up proof as the security-guard control commands; in
+    alarm mode the deferred-action approval is the proof path instead.
+    """
     if body.mode not in ("monitor", "block"):
         raise HTTPException(status_code=422, detail="mode must be 'monitor' or 'block'")
 
     from stitch_backend.api.direct_guard import enforce_direct_guard
+    from stitch_backend.domains.auth.helpers import require_admin_identity
+    from stitch_backend.domains.security_guard.commands import (
+        _verify_security_control_step_up,
+    )
 
+    identity = await require_admin_identity(request)
+    service = get_holone_service()
+    weakening = holone_update_weakens_security(
+        service.config.enabled,
+        service.config.mode,
+        body,
+    )
+    update_params = body.model_dump(by_alias=True, exclude_none=True)
     await enforce_direct_guard(
         "holone_config_update",
-        {"enabled": body.enabled, "mode": body.mode},
+        update_params,
         request=request,
     )
-    service = get_holone_service()
+    if weakening:
+        await _verify_security_control_step_up({**update_params, **identity})
     service.config.enabled = body.enabled
     service.config.mode = body.mode
 

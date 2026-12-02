@@ -19,6 +19,7 @@ import base64
 import hashlib
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -75,30 +76,80 @@ _PACKAGE_EXCLUDE_DIRS = frozenset(
 )
 
 
+def _reparse_point_mode(st_mode: int, st_file_attributes: int = 0) -> bool:
+    """True for symlinks and Windows reparse points (including junctions)."""
+    if stat.S_ISLNK(st_mode):
+        return True
+    reparse_attr = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return bool(st_file_attributes & reparse_attr)
+
+
 def _walk_package_files(package_dir: Path) -> list[tuple[str, bytes]]:
-    """Return ``[(relative_posix_path, sha256_hexdigest), ...]`` for every
-    file in the package except the manifest (which is hashed separately),
-    the ``plugin.sig`` signature sidecar (which would otherwise cover
-    itself), runtime bytecode caches (``__pycache__`` / ``*.pyc`` — written
-    by module execution after installation, not package content), local
-    tooling/VCS state directories (``.git`` / ``.pytest_cache`` / ``.venv``
-    / ``node_modules`` / ... — created in the package dir by running tools,
-    never shipped) and the post-install client-state overlay files.
+    """Return ``[(relative_posix_path, sha256_hexdigest), ...]`` for package files.
+
+    Excludes the manifest (hashed separately), the ``plugin.sig`` sidecar,
+    runtime bytecode caches, local tooling/VCS state directories, and the
+    post-install client-state overlay files.
+
+    SECURITY: this walk deliberately uses ``scandir(..., follow_symlinks=False)``
+    semantics instead of trusting ``os.walk``'s file/dir partitioning.  A
+    symlinked or junctioned directory otherwise appears in ``dirnames`` but is
+    silently skipped when ``followlinks=False``, while a symlinked file would be
+    hashed through its target.  Either case can make signed content differ from
+    the bytes later executed/installed.  Any symlink, Windows reparse point, or
+    non-regular filesystem object therefore fails closed as unreadable/unsafe —
+    even when it sits inside an excluded directory.
     """
+    try:
+        root_stat = package_dir.lstat()
+    except OSError as exc:
+        raise ValueError(f"unreadable package directory: {package_dir}") from exc
+    if _reparse_point_mode(root_stat.st_mode, getattr(root_stat, "st_file_attributes", 0)):
+        raise ValueError(f"unsafe link object in signed package: {package_dir.name}")
+    if not stat.S_ISDIR(root_stat.st_mode):
+        raise ValueError(f"package path is not a directory: {package_dir}")
+
     out: list[tuple[str, bytes]] = []
-    for root, dirs, files in os.walk(package_dir):
-        dirs[:] = [d for d in dirs if d not in _PACKAGE_EXCLUDE_DIRS]
-        for fname in files:
+
+    def scan(directory: Path, *, hash_files: bool = True) -> None:
+        try:
+            with os.scandir(directory) as iterator:
+                entries = sorted(iterator, key=lambda entry: entry.name)
+        except OSError as exc:
+            raise ValueError(f"unreadable package directory: {directory}") from exc
+        for entry in entries:
+            full = Path(entry.path)
+            try:
+                rel = full.relative_to(package_dir).as_posix()
+                entry_stat = entry.stat(follow_symlinks=False)
+            except OSError as exc:
+                raise ValueError(f"unreadable package entry: {full}") from exc
+            if _reparse_point_mode(
+                entry_stat.st_mode, getattr(entry_stat, "st_file_attributes", 0)
+            ):
+                raise ValueError(f"unsafe link object in signed package: {rel}")
+            if stat.S_ISDIR(entry_stat.st_mode):
+                # Excluded trees are not package content, but their entries are
+                # still filesystem objects inside the signed directory.  Walk
+                # them for link/object rejection without adding their files to
+                # the canonical digest.
+                scan(full, hash_files=hash_files and entry.name not in _PACKAGE_EXCLUDE_DIRS)
+                continue
+            if not stat.S_ISREG(entry_stat.st_mode):
+                raise ValueError(f"unexpected filesystem object in signed package: {rel}")
+            if not hash_files:
+                continue
+            fname = entry.name
             if fname.endswith((".pyc", ".pyo")):
                 continue
             if fname in _OVERLAY_FILENAMES:
                 continue
-            full = Path(root) / fname
-            rel = full.relative_to(package_dir).as_posix()
             if rel in (MANIFEST_FILENAME, SIGNATURE_FILENAME):
                 continue
             digest = hashlib.sha256(full.read_bytes()).hexdigest().encode("ascii")
             out.append((rel, digest))
+
+    scan(package_dir)
     out.sort(key=lambda pair: pair[0])
     return out
 
