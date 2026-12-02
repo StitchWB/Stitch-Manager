@@ -22,12 +22,15 @@ describe('safeInvoke security guard deferral', () => {
       }),
     } as Response);
 
-    const promise = safeInvoke('bulk_export_accounts', { provider: 'kiro' }, { noCache: true });
+    const promise = safeInvoke('bulk_export_accounts', { provider: 'kiro', operatorPassword: 'one-time-secret' }, { noCache: true });
     await expect(promise).rejects.toBeInstanceOf(SecurityGuardDeferredError);
     await promise.catch((error) => {
       expect(error.approvalId).toBe('approval-123');
       expect(error.retryAfterApproval).toBe(true);
       expect(error.code).toBe('SECURITY_GUARD_DEFERRED');
+      // Continuations are manual retry state, not replay state: the typed
+      // error must not retain secret-bearing request arguments.
+      expect(JSON.stringify(error.details)).not.toContain('one-time-secret');
     });
   });
 });

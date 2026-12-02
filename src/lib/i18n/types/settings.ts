@@ -120,6 +120,27 @@ export interface SettingsTranslations {
       setOperatorPassword: string;
       operatorPasswordSaved: string;
       operatorPasswordSaveFailed: string;
+      deferredFallback: string;
+      actionDeferredManualRetry: string;
+      actionDeferredNoReplay: string;
+      reviewApproval: string;
+      approvalNotificationTitle: string;
+      reviewParameters: string;
+      rawReviewJson: string;
+      paramsReviewParseFailed: string;
+      requestedBy: string;
+      callerId: string;
+      callerRole: string;
+      pendingFor: string;
+      lastSeen: string;
+      approvalState: string;
+      approvedRetryUntil: string;
+      operatorRotationTitle: string;
+      operatorRotationDescription: string;
+      confirmOperatorPasswordPrompt: string;
+      operatorPasswordMismatch: string;
+      rotateOperatorPassword: string;
+      operatorSetupNetworkHint: string;
     }
     domain: string;
     emailCounter: {

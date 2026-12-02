@@ -5,6 +5,7 @@ from __future__ import annotations
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.database import run_in_read_session, run_in_session
 from stitch_backend.domains.auth.permissions import ensure_permission
+from stitch_backend.domains.settings.security_keys import settings_contain_security_control_key
 from stitch_backend.domains.settings.service import SettingsService
 
 
@@ -25,16 +26,8 @@ def redact_settings_for_caller(settings: dict, params: dict) -> dict:
 
 
 def _contains_security_control_key(value) -> bool:
-    if isinstance(value, dict):
-        for key, item in value.items():
-            key_s = str(key)
-            if key_s == "auth.enforce_login" or key_s.startswith("security.guard."):
-                return True
-            if _contains_security_control_key(item):
-                return True
-    elif isinstance(value, list):
-        return any(_contains_security_control_key(item) for item in value)
-    return False
+    """Compatibility wrapper around the canonical shared key predicate."""
+    return settings_contain_security_control_key(value)
 
 
 @register_command("get_settings", readonly=True)
@@ -51,9 +44,16 @@ async def cmd_get_settings(params: dict) -> dict:
     return redact_settings_for_caller(settings, params)
 
 
-@register_command("update_settings", risk_categories=("control_plane_mutation",))
+@register_command("update_settings")
 async def cmd_update_settings(params: dict) -> dict:
-    """Update application settings from a key/value object."""
+    """Update application settings from a key/value object.
+
+    Security risk is intentionally dynamic rather than declarative: ordinary
+    batch-upsert patches are not control-plane mutations, while patches whose
+    keys touch the canonical security-control set (guard/auth plus HoloNe and
+    compression enforcement controls) remain protected by policy classification
+    plus this operator step-up check.
+    """
     await ensure_permission(params, "section.settings")
     settings = params.get("settings", params)
     if _contains_security_control_key(settings):

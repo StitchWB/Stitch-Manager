@@ -24,6 +24,8 @@ export default function Setup() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [operatorPassword, setOperatorPassword] = useState('');
+  const [operatorConfirm, setOperatorConfirm] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const usernameRef = useRef<HTMLInputElement>(null);
 
@@ -44,8 +46,16 @@ export default function Setup() {
       setLocalError('auth.setup.errorMismatch');
       return;
     }
+    if (operatorPassword !== operatorConfirm) {
+      setLocalError('auth.setup.errorOperatorMismatch');
+      return;
+    }
+    if (operatorPassword && operatorPassword.length < 8) {
+      setLocalError('auth.setup.errorOperatorValidation');
+      return;
+    }
 
-    await setup(username, password);
+    await setup(username, password, operatorPassword || undefined);
   };
 
   const errorMessage = localError ? t(localError) : error ? t(error) : null;
@@ -175,6 +185,53 @@ export default function Setup() {
                   containerClassName=""
                   shellClassName="h-10 bg-white/[0.03] border-white/[0.06] focus-within:border-indigo-500/40 focus-within:bg-white/[0.05] focus-within:ring-2 focus-within:ring-indigo-500/20"
                 />
+              </div>
+
+              {/* Optional dedicated operator/approval proof. Keeping this
+                  separate preserves capability separation: sign-in credentials
+                  do not have to become the long-lived high-risk approval secret. */}
+              <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3 py-3 space-y-3">
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  {t('auth.setup.operatorPasswordHint')}
+                </p>
+                <div className="space-y-1.5">
+                  <label htmlFor="setup-operator-password" className="block text-xs font-medium text-slate-400 uppercase tracking-wider">
+                    {t('auth.setup.operatorPassword')}
+                  </label>
+                  <Input
+                    id="setup-operator-password"
+                    name="operator-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={operatorPassword}
+                    onChange={e => {
+                      setOperatorPassword(e.target.value);
+                      onChange();
+                    }}
+                    placeholder={t('auth.setup.operatorPasswordPlaceholder')}
+                    containerClassName=""
+                    shellClassName="h-10 bg-white/[0.03] border-white/[0.06] focus-within:border-indigo-500/40 focus-within:bg-white/[0.05] focus-within:ring-2 focus-within:ring-indigo-500/20"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label htmlFor="setup-operator-confirm" className="block text-xs font-medium text-slate-400 uppercase tracking-wider">
+                    {t('auth.setup.confirmOperatorPassword')}
+                  </label>
+                  <Input
+                    id="setup-operator-confirm"
+                    name="confirm-operator-password"
+                    type="password"
+                    autoComplete="new-password"
+                    value={operatorConfirm}
+                    onChange={e => {
+                      setOperatorConfirm(e.target.value);
+                      onChange();
+                    }}
+                    placeholder={t('auth.setup.confirmOperatorPasswordPlaceholder')}
+                    containerClassName=""
+                    shellClassName="h-10 bg-white/[0.03] border-white/[0.06] focus-within:border-indigo-500/40 focus-within:bg-white/[0.05] focus-within:ring-2 focus-within:ring-indigo-500/20"
+                  />
+                </div>
               </div>
 
               {/* Error */}

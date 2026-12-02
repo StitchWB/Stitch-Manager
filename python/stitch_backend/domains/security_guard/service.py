@@ -50,6 +50,7 @@ _MODE_KEY = "security.guard.mode"
 _NOTIFY_UI_KEY = "security.guard.notify_ui"
 _NOTIFY_LOG_KEY = "security.guard.notify_log"
 _MIN_SEVERITY_KEY = "security.guard.min_severity"
+_NOTIFY_UI_SEVERITY_KEY = "security.guard.notify_ui_severity"
 
 # Commands for which an internal guard failure must not become an allow.
 # This is a conservative fallback for error paths; normal classification is
@@ -98,12 +99,20 @@ async def get_config() -> dict[str, Any]:
             "notifyUi": True,
             "notifyLog": True,
             "minSeverity": "medium",
+            "notifyUiSeverity": "high",
         }
     cfg = {
         "mode": parse_mode(settings.get(_MODE_KEY, "monitor")),
         "notifyUi": bool(settings.get(_NOTIFY_UI_KEY, True)),
         "notifyLog": bool(settings.get(_NOTIFY_LOG_KEY, True)),
         "minSeverity": str(settings.get(_MIN_SEVERITY_KEY, "medium")).lower(),
+        # Journal retention and UI interruption are deliberately separate
+        # thresholds.  Medium plugin/settings mutations are worth auditing, but
+        # interrupting the operator for every one recreates the approval-fatigue
+        # problem the taxonomy split is meant to solve.  High+ remains the
+        # default attention boundary because those events can require approval
+        # or immediate operator review.
+        "notifyUiSeverity": str(settings.get(_NOTIFY_UI_SEVERITY_KEY, "high")).lower(),
     }
     _cache = cfg
     _last_good_config = dict(cfg)
@@ -117,6 +126,7 @@ async def set_config(
     notify_ui: bool | None = None,
     notify_log: bool | None = None,
     min_severity: str | None = None,
+    notify_ui_severity: str | None = None,
 ) -> dict[str, Any]:
     updates: dict[str, Any] = {}
     if mode is not None:
@@ -129,6 +139,10 @@ async def set_config(
         if min_severity not in {s.value for s in Severity}:
             raise ValueError("minSeverity must be low, medium, high, or critical")
         updates[_MIN_SEVERITY_KEY] = min_severity
+    if notify_ui_severity is not None:
+        if notify_ui_severity not in {s.value for s in Severity}:
+            raise ValueError("notifyUiSeverity must be low, medium, high, or critical")
+        updates[_NOTIFY_UI_SEVERITY_KEY] = notify_ui_severity
 
     async def _write(session):
         return await SettingsService(session).update(updates)
@@ -252,7 +266,7 @@ async def record_event(
             assessment.reason,
             assessment.decision.value,
         )
-    if cfg["notifyUi"]:
+    if cfg["notifyUi"] and _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg.get("notifyUiSeverity", "high"))):
         await event_bus.emit("security.guard.alert", websocket_safe_event(event))
     return event
 

@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -40,6 +40,9 @@ import { Badge } from '@/components/ui/Badge';
 import { TierBadge } from '@/components/ui/TierBadge';
 import { OverflowMenu } from '@/components/ui/OverflowMenu';
 import { openUrlInBrowser } from '@/lib/backend/modules/aiProxy';
+import { getSecurityGuardStatus } from '@/lib/backend/modules/securityGuard';
+import { listen, type UnlistenFn } from '@/lib/events';
+import { SECURITY_GUARD_APPROVALS_PATH } from '@/lib/securityGuard/deferred';
 
 /** Guest-state account CTA. Desktop is local-only or TG-bound — the local
  * account setup is a web surface, so desktop leads to the TG bind flow. */
@@ -58,9 +61,10 @@ interface NavItemProps {
   icon: React.ReactNode;
   label: string;
   collapsed?: boolean;
+  badgeCount?: number;
 }
 
-function NavItem({ to, icon, label, collapsed }: NavItemProps) {
+function NavItem({ to, icon, label, collapsed, badgeCount = 0 }: NavItemProps) {
   const link = (
     <NavLink
       to={to}
@@ -75,12 +79,24 @@ function NavItem({ to, icon, label, collapsed }: NavItemProps) {
         )
       }>
 
-      <span className="shrink-0">{icon}</span>
+      <span className="shrink-0 relative">
+        {icon}
+        {collapsed && badgeCount > 0 && (
+          <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[9px] font-bold leading-4 text-black">
+            {badgeCount > 99 ? '99+' : badgeCount}
+          </span>
+        )}
+      </span>
       {!collapsed &&
         <span className="text-sm tracking-tight animate-in fade-in slide-in-from-left-2 duration-300">
           {label}
         </span>
       }
+      {!collapsed && badgeCount > 0 && (
+        <span className="ml-auto min-w-5 rounded-full bg-amber-500 px-1.5 text-center text-[10px] font-bold leading-5 text-black">
+          {badgeCount > 99 ? '99+' : badgeCount}
+        </span>
+      )}
     </NavLink>);
 
   // Collapsed labels use the portaled Tooltip: an absolute tooltip inside the
@@ -101,6 +117,7 @@ interface SidebarItemConfig {
   icon: React.ReactNode;
   label: string;
   visible: boolean;
+  badgeCount?: number;
 }
 
 interface SidebarSectionConfig {
@@ -152,6 +169,35 @@ export default function Sidebar() {
 
   const desktop = isDesktopApp();
   const adminZone = isAdmin && authEnabled;
+  const [pendingApprovalCount, setPendingApprovalCount] = useState(0);
+  const approvalsVisible = isAdmin && hasPermission('section.settings');
+
+  useEffect(() => {
+    if (!approvalsVisible) return;
+    let disposed = false;
+    const unlisteners: UnlistenFn[] = [];
+    const refreshCount = async () => {
+      try {
+        const status = await getSecurityGuardStatus();
+        if (!disposed) setPendingApprovalCount(Math.max(0, Number(status.pending ?? 0)));
+      } catch {
+        if (!disposed) setPendingApprovalCount(0);
+      }
+    };
+    void refreshCount();
+    const timer = window.setInterval(() => void refreshCount(), 30_000);
+    for (const eventName of ['security.guard.approval_requested', 'security.guard.approval_resolved']) {
+      void listen(eventName, () => void refreshCount()).then(unlisten => {
+        if (disposed) unlisten();
+        else unlisteners.push(unlisten);
+      });
+    }
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      for (const unlisten of unlisteners) unlisten();
+    };
+  }, [approvalsVisible]);
 
   const sections: SidebarSectionConfig[] = [
     {
@@ -197,6 +243,7 @@ export default function Sidebar() {
       items: [
         { to: '/', icon: <Globe size={20} />, label: t('sidebar.website'), visible: !desktop },
         { to: '/settings', icon: <Settings size={20} />, label: t('sidebar.settings'), visible: hasPermission('section.settings') },
+        { to: SECURITY_GUARD_APPROVALS_PATH, icon: <ShieldCheck size={20} />, label: t('sidebar.approvals'), visible: approvalsVisible, badgeCount: pendingApprovalCount },
         { to: '/logs', icon: <FileText size={20} />, label: t('sidebar.logs'), visible: hasPermission('section.logs') },
         { to: '/admin', icon: <Home size={20} />, label: t('sidebar.adminOverview'), visible: adminZone },
         { to: '/admin/groups', icon: <Users size={20} />, label: t('sidebar.groupsAdmin'), visible: adminZone },
@@ -276,7 +323,8 @@ export default function Sidebar() {
                   to={item.to}
                   icon={item.icon}
                   label={item.label}
-                  collapsed={sidebarCollapsed} />
+                  collapsed={sidebarCollapsed}
+                  badgeCount={item.badgeCount} />
               ))}
             </div>
           );

@@ -44,18 +44,15 @@ type ExtendedSettingsData = SettingsData & {
 export async function updateSettings(
   updates: Partial<ExtendedSettingsData>
 ): Promise<SettingsData> {
-  // Load current settings to avoid overwriting fields not included in the partial update.
-  // The Rust update_settings command replaces ALL fields, so missing fields would reset
-  // to their defaults (e.g. headless -> false) if we send a partial update.
-  let settings = updates;
-  try {
-    const current = await getSettings();
-    settings = { ...current, ...updates };
-  } catch {
-    // If getSettings fails, proceed with partial update (may reset other fields to defaults)
-  }
-
-  const result = await safeInvoke<SettingsData>('update_settings', { settings });
+  // Backend update_settings is a batch upsert, not a replace-all snapshot.
+  // Send exactly the caller's patch: merging the current settings here makes
+  // unrelated saves carry security-control keys into guard classification and
+  // can resurrect stale values racing a concurrent change.  Security-control
+  // keys intentionally are not filtered out when a caller explicitly includes
+  // them; silently dropping those keys would hide an operator-intended security
+  // change.  The dedicated security UI uses its own proof/approval flow and
+  // does not rely on incidental snapshot merging.
+  const result = await safeInvoke<SettingsData>('update_settings', { settings: updates });
   // Emit event so other components can sync
   await emit('SETTINGS_UPDATED', result);
   return result;

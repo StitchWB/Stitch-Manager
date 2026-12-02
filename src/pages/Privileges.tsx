@@ -26,6 +26,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '@/components/ui/Table';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
+import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
 
 const SECTION_KEYS = PERMISSION_KEYS.filter(k => k.startsWith('section.'));
 const ACTION_KEYS = PERMISSION_KEYS.filter(k => k.startsWith('action.'));
@@ -119,10 +120,12 @@ export default function Privileges() {
           [role]: { ...prev.matrix[role], [key]: !next },
         },
       }));
-      const message = err instanceof Error && err.message
-        ? err.message
-        : t('privileges.error');
-      toast.error(message);
+      if (!asSecurityGuardDeferredError(err)) {
+        const message = err instanceof Error && err.message
+          ? err.message
+          : t('privileges.error');
+        toast.error(message);
+      }
     } finally {
       setUpdating(null);
     }

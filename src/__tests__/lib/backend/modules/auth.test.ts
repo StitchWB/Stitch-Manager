@@ -4,10 +4,12 @@
 
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
 import {
+  createUser,
   getCurrentUser,
   getPermissionsMatrix,
   loginUser,
   setPermission,
+  setupUser,
 } from '../../../../lib/backend/modules/auth';
 import { notifyAuthExpired } from '../../../../lib/backend/core/invoke';
 
@@ -72,5 +74,42 @@ describe('auth module — expired session propagation', () => {
 
     await expect(loginUser('alice', 'wrong')).rejects.toMatchObject({ status: 401 });
     expect(notifyMock).not.toHaveBeenCalled();
+  });
+
+  it('first-admin setup forwards the explicit optional operator password', async () => {
+    mockFetchResolving(mockResponse(200, { user: { id: 1, username: 'alice', role: 'admin' } }));
+
+    await expect(setupUser('alice', 'account-secret', 'operator-secret')).resolves.toMatchObject({
+      username: 'alice',
+      role: 'admin',
+    });
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/api/auth/setup'),
+      expect.objectContaining({
+        body: JSON.stringify({
+          username: 'alice',
+          password: 'account-secret',
+          operatorPassword: 'operator-secret',
+        }),
+      }),
+    );
+  });
+
+  it('direct REST 423 preserves approvalId/retryAfterApproval as a typed continuation', async () => {
+    mockFetchResolving(mockResponse(423, {
+      detail: {
+        error: 'security_guard_deferred',
+        message: 'Approval required before creating the user',
+        approvalId: 'approval-rest-1',
+        retryAfterApproval: true,
+      },
+    }));
+
+    await expect(createUser('bob', 'secret', 'user')).rejects.toMatchObject({
+      status: 423,
+      approvalId: 'approval-rest-1',
+      retryAfterApproval: true,
+      code: 'SECURITY_GUARD_DEFERRED',
+    });
   });
 });

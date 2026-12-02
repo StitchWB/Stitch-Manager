@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   Repeat,
@@ -33,6 +34,7 @@ import { GoogleSheetsSection } from '../components/settings/GoogleSheetsSection'
 import { useSettingsSaveStore } from '../components/settings/shared';
 import { AutomationTab } from '../components/registration/AutomationTab';
 import { LoadingSpinner, TabButton } from '@/components/ui';
+import { OPEN_SECURITY_GUARD_APPROVALS_EVENT } from '@/lib/securityGuard/deferred';
 
 type SettingsCategory =
   | 'appearance'
@@ -102,6 +104,8 @@ export default function Settings() {
     'appearance',
     'persist'
   );
+  const location = useLocation();
+  const appliedDeepLinkSearchRef = useRef<string | null>(null);
   // Below md the category rail collapses to icons — a fixed w-64 sidebar
   // leaves almost no room for the actual settings forms.
   const isMdUp = useMediaQuery('(min-width: 768px)');
@@ -113,6 +117,41 @@ export default function Settings() {
       setActiveCategory('appearance');
     }
   }, [activeCategory, setActiveCategory]);
+
+  // Deep links such as /settings?category=system#security-guard must win over
+  // the persisted last-category preference. Track the applied search string so
+  // manual category changes are not immediately forced back by this effect.
+  useEffect(() => {
+    const requested = new URLSearchParams(location.search).get('category') as SettingsCategory | null;
+    const validIds = categories.map(c => c.id);
+    if (
+      requested &&
+      validIds.includes(requested) &&
+      appliedDeepLinkSearchRef.current !== location.search &&
+      requested !== activeCategory
+    ) {
+      appliedDeepLinkSearchRef.current = location.search;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setActiveCategory(requested);
+    }
+  }, [location.search, activeCategory, setActiveCategory]);
+
+  // Toast actions use a browser event because they are emitted outside the
+  // router tree. When Settings is already mounted the URL may not change, so
+  // explicitly select the System category here as well.
+  useEffect(() => {
+    const openApprovals = () => setActiveCategory('system');
+    window.addEventListener(OPEN_SECURITY_GUARD_APPROVALS_EVENT, openApprovals);
+    return () => window.removeEventListener(OPEN_SECURITY_GUARD_APPROVALS_EVENT, openApprovals);
+  }, [setActiveCategory]);
+
+  useEffect(() => {
+    if (location.hash !== '#security-guard' || activeCategory !== 'system') return;
+    const timer = window.setTimeout(() => {
+      document.getElementById('security-guard')?.scrollIntoView({ block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [location.hash, activeCategory]);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [isLoading, setIsLoading] = useState(true);

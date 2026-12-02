@@ -1,4 +1,4 @@
-import { toast } from 'sonner';
+import { toast, type ExternalToast } from 'sonner';
 import { reportObsEvent } from './client';
 
 function emitToast(level: 'info' | 'success' | 'warn' | 'error', message: string, source: string) {
@@ -30,8 +30,8 @@ export const appToast = {
     emitToast('info', message, source);
     return toast.info(message);
   },
-  warning(message: string, source: string = 'ui') {
+  warning(message: string, source: string = 'ui', options?: ExternalToast) {
     emitToast('warn', message, source);
-    return toast.warning(message);
+    return toast.warning(message, options);
   },
 };

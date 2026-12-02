@@ -34,6 +34,7 @@ import { TierBadge } from '@/components/ui/TierBadge';
 import { Modal } from '@/components/ui/Modal';
 import { UserPluginGrants } from '@/components/admin/UserPluginGrants';
 import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
+import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
 
 type NewUserRole = AuthUser['role'];
 
@@ -138,15 +139,24 @@ export default function Users() {
       setNewRole('user');
       await refresh();
     } catch (err) {
+      if (asSecurityGuardDeferredError(err)) {
+        // The centralized 423 toast already explains approval + manual retry.
+        return;
+      }
       const status = (err as Error & { status?: number })?.status;
+      const backendText = err instanceof Error ? err.message : '';
       const message =
         status === 409
           ? 'auth.users.errorDuplicate'
           : status === 400
             ? 'auth.users.errorValidation'
-            : 'auth.users.createFailed';
-      setCreateError(message);
-      toast.error(t(message));
+            : null;
+      if (message) {
+        setCreateError(message);
+        toast.error(t(message));
+      } else {
+        toast.error(backendText && backendText !== 'Failed to create user' ? backendText : t('auth.users.createFailed'));
+      }
     } finally {
       setCreating(false);
     }
@@ -164,20 +174,17 @@ export default function Users() {
       setDeleteImpact(null);
       await refresh();
     } catch (err) {
+      if (asSecurityGuardDeferredError(err)) return;
       const status = (err as Error & { status?: number })?.status;
       if (status === 409) {
         // Unsafe delete (race): surface the backend's detail.message verbatim.
         toast.error(errorMessage(err, t('auth.users.deleteFailed')));
+      } else if (status === 400) {
+        // Backend returns 400 for both self-delete and last-admin;
+        // disambiguate by checking if it's the current user.
+        toast.error(t(user.id === currentUser?.id ? 'auth.users.errorSelfDelete' : 'auth.users.errorLastAdmin'));
       } else {
-        const message =
-          status === 400
-            ? // Backend returns 400 for both self-delete and last-admin;
-              // disambiguate by checking if it's the current user.
-              user.id === currentUser?.id
-              ? 'auth.users.errorSelfDelete'
-              : 'auth.users.errorLastAdmin'
-            : 'auth.users.deleteFailed';
-        toast.error(t(message));
+        toast.error(errorMessage(err, t('auth.users.deleteFailed')));
       }
     } finally {
       setDeleting(false);
@@ -221,7 +228,9 @@ export default function Users() {
       toast.success(t('auth.users.updated'));
       await refresh();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : t('auth.users.updated'));
+      if (!asSecurityGuardDeferredError(err)) {
+        toast.error(errorMessage(err, t('auth.users.updateFailed')));
+      }
     } finally {
       setRoleUpdatingId(null);
     }

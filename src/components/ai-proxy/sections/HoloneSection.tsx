@@ -7,6 +7,10 @@ import { t } from '@/lib/i18n';
 import { Shield, Volume2, VolumeX } from 'lucide-react';
 import { Button, EmptyState, GlassCard, PageHeader, RangeSlider, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Toggle } from '@/components/ui';
 import { cn, formatTime } from '@/lib/utils';
+import {
+  asSecurityGuardDeferredError,
+  securityGuardDeferredEndpointError,
+} from '@/lib/securityGuard/deferred';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -230,13 +234,19 @@ export function HoloneSection() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(next),
       });
-      if (!res.ok) throw new Error('config save failed');
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        const deferred = securityGuardDeferredEndpointError(res, data, 'Holone config save failed');
+        throw deferred ?? new Error('config save failed');
+      }
       toast.success(t('aiHub.holone.toasts.configSaved'));
       await fetchStatus();
-    } catch {
+    } catch (error) {
       setEnabled(prev.enabled);
       setMode(prev.mode);
-      toast.error(t('aiHub.holone.toasts.configSaveFailed'));
+      if (!asSecurityGuardDeferredError(error)) {
+        toast.error(t('aiHub.holone.toasts.configSaveFailed'));
+      }
     } finally {
       setIsSaving(false);
     }

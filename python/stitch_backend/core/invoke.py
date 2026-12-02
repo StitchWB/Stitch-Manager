@@ -203,6 +203,29 @@ async def invoke_command(name: str, args: dict, *, trusted_caller: dict[str, Any
     if (meta.admin_only or name in _OPERATOR_ONLY_COMMANDS) and caller_role != "admin":
         raise PermissionDeniedError(name, caller_role if isinstance(caller_role, str) else None)
 
+    # Centralized section authorization, same metadata and semantics as the
+    # HTTP dispatcher, enforced before security-guard queueing so a caller
+    # who lacks the permission cannot create approval noise through the
+    # CLI/MCP transport either.  The documented local-operator transport
+    # model is preserved: auth-disabled desktop short-circuits to allowed
+    # inside permission_allows, and an operator-attributed local admin
+    # (STITCH_COMMAND_CALLER_ROLE=admin) passes the admin hard rule exactly
+    # like the HTTP path.  The default least-privilege ``agent`` role is
+    # checked against the same matrix a web caller would be.
+    from stitch_backend.core.authorization import enforce_required_permission
+
+    denied_key = await enforce_required_permission(
+        name,
+        meta.required_permission,
+        caller_role if isinstance(caller_role, str) else None,
+    )
+    if denied_key is not None:
+        raise PermissionDeniedError(
+            name,
+            caller_role if isinstance(caller_role, str) else None,
+            permission=denied_key,
+        )
+
     from stitch_backend.domains.security_guard.policy import Decision
     from stitch_backend.domains.security_guard.service import guard_command
 

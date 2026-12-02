@@ -60,6 +60,8 @@ const authModule = jest.requireMock('../../lib/backend/modules/auth') as {
   setLoginPolicy: jest.Mock;
   setPreviewRole: jest.Mock;
   loginTelegramOidc: jest.Mock;
+  loginUser: jest.Mock;
+  setupUser: jest.Mock;
 };
 
 describe('auth store — enforce_login policy', () => {
@@ -149,6 +151,16 @@ describe('auth store — enforce_login policy', () => {
     const state = useAuthStore.getState();
     expect(state.enforceLogin).toBe(false);
     expect(state.required).toBe(false);
+  });
+
+  it('login maps backend 429 lockout to localized lockout copy instead of network failure', async () => {
+    authModule.loginUser.mockRejectedValue(
+      Object.assign(new Error('Login is temporarily locked after repeated password failures'), { status: 429 }),
+    );
+
+    await useAuthStore.getState().login('alice', 'wrong');
+
+    expect(useAuthStore.getState().error).toBe('auth.errorLocked');
   });
 
   it('setLoginPolicy propagates errors (caller can revert)', async () => {
@@ -474,5 +486,66 @@ describe('auth store — role preview', () => {
     // The API wrapper was called (and rejected); reload is never reached
     // because the await throws first.
     expect(authModule.setPreviewRole).toHaveBeenCalledWith('user');
+  });
+});
+
+// ── First-admin setup security UX ───────────────────────────────────────────
+
+describe('auth store — first-admin setup errors', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useAuthStore.setState({
+      enabled: true,
+      hasUsers: false,
+      required: true,
+      enforceLogin: true,
+      checked: true,
+      user: null,
+      busy: false,
+      error: null,
+      sessionExpired: false,
+      guest: false,
+      authView: 'welcome',
+      permissions: [],
+      permissionsLoaded: false,
+    });
+  });
+
+  it('forwards the explicit operator password argument to the setup wrapper', async () => {
+    authModule.setupUser.mockRejectedValue(Object.assign(new Error('validation'), { status: 400 }));
+
+    await useAuthStore.getState().setup('alice', 'account-secret', 'operator-secret');
+
+    expect(authModule.setupUser).toHaveBeenCalledWith('alice', 'account-secret', 'operator-secret');
+  });
+
+  it('distinguishes loopback/setup-token 403 from admin-already-exists 403', async () => {
+    authModule.setupUser.mockRejectedValue(Object.assign(
+      new Error("First-admin setup is loopback-only on network-reachable instances. Configure STITCH_SETUP_TOKEN or run 'stitch create-admin'"),
+      { status: 403 },
+    ));
+
+    await useAuthStore.getState().setup('alice', 'secret');
+    expect(useAuthStore.getState().error).toBe('auth.setup.errorRemoteForbidden');
+
+    authModule.setupUser.mockRejectedValue(Object.assign(new Error('Admin already exists'), { status: 403 }));
+    await useAuthStore.getState().setup('alice', 'secret');
+    expect(useAuthStore.getState().error).toBe('auth.setup.errorExists');
+  });
+
+  it('maps structured setup 423s to manual-retry copy instead of network failure', async () => {
+    const deferred = Object.assign(new Error('Approval required'), {
+      status: 423,
+      detail: {
+        error: 'security_guard_deferred',
+        approvalId: 'setup-approval-1',
+        retryAfterApproval: true,
+      },
+    });
+    authModule.setupUser.mockRejectedValue(deferred);
+
+    await useAuthStore.getState().setup('alice', 'secret');
+
+    expect(useAuthStore.getState().error).toBe('auth.setup.errorDeferred');
   });
 });

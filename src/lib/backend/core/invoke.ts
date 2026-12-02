@@ -2,10 +2,14 @@
  * Core API invoke wrapper with error handling (Python/FastAPI version)
  */
 
-import { BackendError, SecurityGuardDeferredError } from './types';
+import { BackendError } from './types';
 import { getApiBaseUrl } from './url';
 import { demoInvoke, isDemoBackend } from './demoBackend';
 import { t } from '../../i18n';
+import {
+  notifySecurityGuardDeferred,
+  securityGuardDeferredFromDetail,
+} from '@/lib/securityGuard/deferred';
 
 export const API_BASE_URL = getApiBaseUrl();
 
@@ -304,20 +308,14 @@ export async function safeInvoke<T>(
         error && typeof error === 'object'
           ? (error as Record<string, unknown>).detail
           : undefined;
-      if (rawDetail && typeof rawDetail === 'object' && !Array.isArray(rawDetail)) {
-        const detail = rawDetail as Record<string, unknown>;
-        if (
-          detail.error === 'security_guard_deferred' &&
-          typeof detail.approvalId === 'string' &&
-          detail.approvalId
-        ) {
-          throw new SecurityGuardDeferredError(
-            typeof detail.message === 'string' ? detail.message : 'Security guard deferred this action',
-            detail.approvalId,
-            detail.retryAfterApproval === true,
-            { command, args, error },
-          );
-        }
+      // Keep the typed continuation free of request arguments: high-risk
+      // mutations often carry one-time secrets, and the approval UX must not
+      // retain them as a replay payload. The backend's redacted detail is
+      // sufficient for diagnostics.
+      const deferred = securityGuardDeferredFromDetail(rawDetail, undefined, { command, detail: rawDetail });
+      if (deferred) {
+        notifySecurityGuardDeferred(deferred);
+        throw deferred;
       }
       const message = extractInvokeErrorMessage(error) || 'Unknown error occurred';
       throw new BackendError(message, 'INVOKE_ERROR', { command, args, error });

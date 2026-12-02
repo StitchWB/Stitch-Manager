@@ -3,8 +3,14 @@ import { RefreshCw, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button, Input, Select, Toggle } from '@/components/ui';
 import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
-import { SecurityGuardDeferredError } from '@/lib/backend/core/types';
 import { listen, type UnlistenFn } from '@/lib/events';
+import { errorMessage } from '@/lib/errorText';
+import {
+  formatParamsReviewValue,
+  isPlainParamsReviewObject,
+} from '@/lib/securityGuard/paramsReview';
+import { notifySecurityGuardDeferred } from '@/lib/securityGuard/deferred';
+import { useAuthStore } from '@/stores/auth';
 import {
   approveSecurityGuardAction,
   getSecurityGuardStatus,
@@ -20,6 +26,75 @@ import {
 } from '@/lib/backend/modules/securityGuard';
 import { t } from '@/lib/i18n';
 
+function formatApprovalAge(createdAt: string): string {
+  const created = new Date(createdAt).getTime();
+  if (!Number.isFinite(created)) return t('time.justNow');
+  const minutes = Math.max(0, Math.floor((Date.now() - created) / 60_000));
+  if (minutes < 1) return t('time.justNow');
+  if (minutes < 60) return t('time.minutesAgo', { count: minutes });
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return t('time.hoursAgo', { count: hours });
+  return t('time.daysAgo', { count: Math.floor(hours / 24) });
+}
+
+function formatDateTime(value?: string): string | null {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toLocaleString();
+}
+
+function ApprovalParamsReview({ approval }: { approval: SecurityGuardApproval }) {
+  if (approval.paramsReview == null) return null;
+  const entries = isPlainParamsReviewObject(approval.paramsReview)
+    ? Object.entries(approval.paramsReview).filter(([key]) => !key.startsWith('_caller_'))
+    : [];
+
+  return (
+    <div className="space-y-1.5">
+      <div className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
+        {t('settings.securityGuard.reviewParameters')}
+      </div>
+      {approval.paramsReviewParseFailed && (
+        <div className="rounded border border-amber-500/20 bg-amber-500/[0.05] px-2 py-1 text-[10px] text-amber-200">
+          {t('settings.securityGuard.paramsReviewParseFailed')}
+        </div>
+      )}
+      {entries.length > 0 ? (
+        <div className="overflow-hidden rounded border border-white/10 bg-black/30" data-testid="params-review-structured">
+          {entries.map(([key, value]) => {
+            const rendered = formatParamsReviewValue(value);
+            const multiline = rendered.includes('\n') || rendered.length > 100;
+            return (
+              <div key={key} className="grid gap-1 border-b border-white/5 px-2 py-1.5 last:border-0 md:grid-cols-[180px_minmax(0,1fr)]">
+                <span className="font-mono text-[10px] text-slate-500 break-all">{key}</span>
+                {multiline ? (
+                  <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-slate-300">{rendered}</pre>
+                ) : (
+                  <span className="font-mono text-[10px] text-slate-300 break-all">{rendered}</span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-white/10 bg-black/30 px-2 py-1 font-mono text-[10px] leading-relaxed text-slate-300">
+          {formatParamsReviewValue(approval.paramsReview)}
+        </pre>
+      )}
+      {approval.paramsReviewRaw && (
+        <details className="rounded border border-white/5 bg-black/20 px-2 py-1">
+          <summary className="cursor-pointer select-none text-[10px] text-slate-500 hover:text-slate-300">
+            {t('settings.securityGuard.rawReviewJson')}
+          </summary>
+          <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all font-mono text-[10px] leading-relaxed text-slate-400">
+            {approval.paramsReviewRaw}
+          </pre>
+        </details>
+      )}
+    </div>
+  );
+}
+
 export function SecurityGuardSection() {
   const [mode, setMode] = useState<SecurityGuardMode>('monitor');
   const [notifyUi, setNotifyUi] = useState(true);
@@ -34,8 +109,16 @@ export function SecurityGuardSection() {
   const [configOperatorPassword, setConfigOperatorPassword] = useState('');
   const [currentOperatorPassword, setCurrentOperatorPassword] = useState('');
   const [newOperatorPassword, setNewOperatorPassword] = useState('');
+  const [confirmOperatorPassword, setConfirmOperatorPassword] = useState('');
+  const [resolutionNotice, setResolutionNotice] = useState<{
+    status: 'approved' | 'rejected';
+    command: string;
+    retryCommand?: boolean;
+    expiresAt?: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const isAdmin = useEffectiveAdmin();
+  const authUser = useAuthStore(state => state.user);
 
   async function refreshGuardData() {
     try {
@@ -108,13 +191,10 @@ export function SecurityGuardSection() {
       setNotifyLog(cfg.notifyLog);
       setMinSeverity(cfg.minSeverity);
     } catch (error) {
-      if (error instanceof SecurityGuardDeferredError) {
-        toast.warning(t('settings.securityGuard.actionDeferred'), {
-          description: t('settings.securityGuard.actionDeferredDescription'),
-        });
+      if (notifySecurityGuardDeferred(error)) {
         await refreshGuardData();
       } else {
-        toast.error(t('settings.securityGuard.saveFailed'), { description: String(error) });
+        toast.error(t('settings.securityGuard.saveFailed'), { description: errorMessage(error, t('settings.securityGuard.saveFailed')) });
       }
       await refreshGuardConfig();
     } finally {
@@ -128,19 +208,29 @@ export function SecurityGuardSection() {
       const operatorPassword = requiresOperatorProof ? operatorPasswords[approval.id] : undefined;
       if (requiresOperatorProof && !operatorPassword) return;
       if (action === 'approve') {
-        await approveSecurityGuardAction(approval.id, operatorPassword || undefined);
+        const result = await approveSecurityGuardAction(approval.id, operatorPassword || undefined);
         setOperatorPasswords(current => ({ ...current, [approval.id]: '' }));
+        setResolutionNotice({
+          status: 'approved',
+          command: approval.command,
+          retryCommand: result.retryCommand,
+          expiresAt: result.approval?.expiresAt,
+        });
+        const deadline = formatDateTime(result.approval?.expiresAt);
         toast.success(t('settings.securityGuard.actionApproved'), {
-          description: t('settings.securityGuard.actionApprovedDescription', { command: approval.command }),
+          description: deadline
+            ? `${t('settings.securityGuard.actionApprovedDescription', { command: approval.command })} ${t('settings.securityGuard.approvedRetryUntil', { time: deadline })}`
+            : t('settings.securityGuard.actionApprovedDescription', { command: approval.command }),
         });
       } else {
         await rejectSecurityGuardAction(approval.id, operatorPassword || undefined);
         setOperatorPasswords(current => ({ ...current, [approval.id]: '' }));
+        setResolutionNotice({ status: 'rejected', command: approval.command });
         toast.success(t('settings.securityGuard.actionRejected'));
       }
       await refreshGuardData();
     } catch (error) {
-      toast.error(t('settings.securityGuard.approvalResolveFailed'), { description: String(error) });
+      toast.error(t('settings.securityGuard.approvalResolveFailed'), { description: errorMessage(error, t('settings.securityGuard.approvalResolveFailed')) });
     } finally {
       setBusy(false);
     }
@@ -148,6 +238,10 @@ export function SecurityGuardSection() {
 
   const bootstrapOperatorPassword = async () => {
     if (!newOperatorPassword) return;
+    if (newOperatorPassword !== confirmOperatorPassword) {
+      toast.error(t('settings.securityGuard.operatorPasswordMismatch'));
+      return;
+    }
     if (operatorProofConfigured && !currentOperatorPassword) return;
     setBusy(true);
     try {
@@ -156,11 +250,12 @@ export function SecurityGuardSection() {
         operatorProofConfigured ? currentOperatorPassword : undefined,
       );
       setNewOperatorPassword('');
+      setConfirmOperatorPassword('');
       setCurrentOperatorPassword('');
       toast.success(t('settings.securityGuard.operatorPasswordSaved'));
       await refreshGuardConfig();
     } catch (error) {
-      toast.error(t('settings.securityGuard.operatorPasswordSaveFailed'), { description: String(error) });
+      toast.error(t('settings.securityGuard.operatorPasswordSaveFailed'), { description: errorMessage(error, t('settings.securityGuard.operatorPasswordSaveFailed')) });
     } finally {
       setBusy(false);
     }
@@ -180,8 +275,23 @@ export function SecurityGuardSection() {
     { value: 'critical', label: t('settings.securityGuard.severityCritical') },
   ];
 
+  const canUseOperatorForm = operatorProofConfigured || Boolean(authUser);
+  const operatorPasswordsMatch = newOperatorPassword === confirmOperatorPassword;
+  const operatorPanelTitle =
+    operatorProofSource === 'dedicated'
+      ? t('settings.securityGuard.operatorRotationTitle')
+      : operatorProofSource === 'account'
+        ? t('settings.securityGuard.operatorAccountProofTitle')
+        : t('settings.securityGuard.operatorSetupTitle');
+  const operatorPanelDescription =
+    operatorProofSource === 'dedicated'
+      ? t('settings.securityGuard.operatorRotationDescription')
+      : operatorProofSource === 'account'
+        ? t('settings.securityGuard.operatorAccountProofDescription')
+        : t('settings.securityGuard.operatorSetupDescription');
+
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.02] p-4 space-y-4">
+    <div id="security-guard" className="rounded-lg border border-white/10 bg-white/[0.02] p-4 space-y-4 scroll-mt-4">
       <div className="flex items-center gap-3">
         <div className="w-9 h-9 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center shrink-0">
           <ShieldCheck className="w-4 h-4 text-emerald-300" />
@@ -193,50 +303,70 @@ export function SecurityGuardSection() {
           </p>
         </div>
       </div>
-      {operatorProofSource !== 'dedicated' && (
-        <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
-          <div className="text-xs font-medium text-amber-200">
-            {operatorProofSource === 'account'
-              ? t('settings.securityGuard.operatorAccountProofTitle')
-              : t('settings.securityGuard.operatorSetupTitle')}
+      <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
+        <div className="text-xs font-medium text-amber-200">{operatorPanelTitle}</div>
+        <div className="text-xs text-slate-500 leading-relaxed">{operatorPanelDescription}</div>
+        {!canUseOperatorForm && (
+          <div className="rounded border border-white/10 bg-black/20 px-2 py-1.5 text-xs text-slate-400 leading-relaxed">
+            {t('settings.securityGuard.operatorSetupNetworkHint')}
           </div>
-          <div className="text-xs text-slate-500 leading-relaxed">
-            {operatorProofSource === 'account'
-              ? t('settings.securityGuard.operatorAccountProofDescription')
-              : t('settings.securityGuard.operatorSetupDescription')}
-          </div>
-          <div className="flex flex-wrap items-end gap-2">
-            {operatorProofConfigured && (
+        )}
+        {canUseOperatorForm && (
+          <>
+            <div className="flex flex-wrap items-end gap-2">
+              {operatorProofConfigured && (
+                <Input
+                  type="password"
+                  value={currentOperatorPassword}
+                  placeholder={t('settings.securityGuard.currentOperatorPasswordPrompt')}
+                  containerClassName="w-64"
+                  disabled={busy}
+                  autoComplete="current-password"
+                  onChange={event => setCurrentOperatorPassword(event.target.value)}
+                />
+              )}
               <Input
                 type="password"
-                value={currentOperatorPassword}
-                placeholder={t('settings.securityGuard.currentOperatorPasswordPrompt')}
+                value={newOperatorPassword}
+                placeholder={t('settings.securityGuard.newOperatorPasswordPrompt')}
+                containerClassName="w-72"
+                disabled={busy}
+                autoComplete="new-password"
+                onChange={event => setNewOperatorPassword(event.target.value)}
+              />
+              <Input
+                type="password"
+                value={confirmOperatorPassword}
+                placeholder={t('settings.securityGuard.confirmOperatorPasswordPrompt')}
                 containerClassName="w-64"
                 disabled={busy}
-                autoComplete="current-password"
-                onChange={event => setCurrentOperatorPassword(event.target.value)}
+                autoComplete="new-password"
+                onChange={event => setConfirmOperatorPassword(event.target.value)}
               />
+              <Button
+                size="xs"
+                variant="secondary"
+                disabled={
+                  busy ||
+                  newOperatorPassword.length < 8 ||
+                  !operatorPasswordsMatch ||
+                  (operatorProofConfigured && !currentOperatorPassword)
+                }
+                onClick={() => void bootstrapOperatorPassword()}
+              >
+                {operatorProofSource === 'dedicated'
+                  ? t('settings.securityGuard.rotateOperatorPassword')
+                  : t('settings.securityGuard.setOperatorPassword')}
+              </Button>
+            </div>
+            {!operatorPasswordsMatch && (
+              <div className="text-[11px] text-amber-300">
+                {t('settings.securityGuard.operatorPasswordMismatch')}
+              </div>
             )}
-            <Input
-              type="password"
-              value={newOperatorPassword}
-              placeholder={t('settings.securityGuard.newOperatorPasswordPrompt')}
-              containerClassName="w-72"
-              disabled={busy}
-              autoComplete="new-password"
-              onChange={event => setNewOperatorPassword(event.target.value)}
-            />
-            <Button
-              size="xs"
-              variant="secondary"
-              disabled={busy || newOperatorPassword.length < 8 || (operatorProofConfigured && !currentOperatorPassword)}
-              onClick={() => void bootstrapOperatorPassword()}
-            >
-              {t('settings.securityGuard.setOperatorPassword')}
-            </Button>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </div>
       {operatorProofConfigured && mode !== 'alarm' && (
         <Input
           type="password"
@@ -287,6 +417,18 @@ export function SecurityGuardSection() {
       />
       <div className="space-y-2">
         <span className="text-xs font-medium text-slate-400">{t('settings.securityGuard.pendingApprovals')}</span>
+        {resolutionNotice && (
+          <div className={`rounded-md border px-3 py-2 text-xs leading-relaxed ${resolutionNotice.status === 'approved' ? 'border-emerald-500/20 bg-emerald-500/[0.05] text-emerald-200' : 'border-white/10 bg-black/20 text-slate-400'}`}>
+            {resolutionNotice.status === 'approved'
+              ? t('settings.securityGuard.actionApprovedDescription', { command: resolutionNotice.command })
+              : `${t('settings.securityGuard.actionRejected')}: ${resolutionNotice.command}`}
+            {resolutionNotice.status === 'approved' && resolutionNotice.retryCommand && formatDateTime(resolutionNotice.expiresAt) && (
+              <span className="block mt-1 text-emerald-100/80">
+                {t('settings.securityGuard.approvedRetryUntil', { time: formatDateTime(resolutionNotice.expiresAt) as string })}
+              </span>
+            )}
+          </div>
+        )}
         {pendingApprovals.length === 0 ? (
           <div className="rounded-md border border-white/5 bg-black/10 px-3 py-2 text-xs text-slate-500">
             {t('settings.securityGuard.noPendingApprovals')}
@@ -300,17 +442,36 @@ export function SecurityGuardSection() {
                     {approval.severity}
                   </span>
                   <span className="text-slate-200">{approval.command}</span>
+                  <span className="rounded border border-amber-500/20 px-1.5 py-0.5 text-[10px] text-amber-200">
+                    {t('settings.securityGuard.approvalState')}: {approval.status}
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    {t('settings.securityGuard.pendingFor', { age: formatApprovalAge(approval.createdAt) })}
+                  </span>
+                  {approval.lastSeenAt && approval.lastSeenAt !== approval.createdAt && formatDateTime(approval.lastSeenAt) && (
+                    <span className="text-[10px] text-slate-600">
+                      {t('settings.securityGuard.lastSeen', { time: formatDateTime(approval.lastSeenAt) as string })}
+                    </span>
+                  )}
                   <span className="ml-auto text-slate-600">{new Date(approval.createdAt).toLocaleString()}</span>
                 </div>
+                {(approval.callerUsername || approval.callerUserId != null || approval.callerRole) && (
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                    <span className="text-slate-400">{t('settings.securityGuard.requestedBy')}</span>
+                    {approval.callerUsername && <span className="text-slate-300">{approval.callerUsername}</span>}
+                    {approval.callerUserId != null && (
+                      <span>{t('settings.securityGuard.callerId')}: {String(approval.callerUserId)}</span>
+                    )}
+                    {approval.callerRole && (
+                      <span>{t('settings.securityGuard.callerRole')}: {approval.callerRole}</span>
+                    )}
+                  </div>
+                )}
                 <div className="text-slate-400 leading-relaxed">{approval.reason}</div>
                 <div className="rounded bg-black/20 px-2 py-1 font-mono text-[10px] text-slate-500 break-all">
                   {approval.paramsSummary}
                 </div>
-                {approval.paramsReview && (
-                  <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-all rounded border border-white/10 bg-black/30 px-2 py-1 font-mono text-[10px] leading-relaxed text-slate-300">
-                    {JSON.stringify(approval.paramsReview, null, 2)}
-                  </pre>
-                )}
+                <ApprovalParamsReview approval={approval} />
                 <div className="flex flex-wrap items-center gap-2">
                   {approval.categories.map(category => (
                     <span key={category} className="rounded border border-white/10 px-1.5 py-0.5 text-[10px] text-slate-400">
@@ -339,10 +500,20 @@ export function SecurityGuardSection() {
                     />
                   )}
                   <div className="ml-auto flex gap-2">
-                    <Button size="xs" variant="secondary" disabled={busy} onClick={() => void resolveApproval(approval, 'reject')}>
+                    <Button
+                      size="xs"
+                      variant="secondary"
+                      disabled={busy || (requiresOperatorProof && !operatorPasswords[approval.id])}
+                      onClick={() => void resolveApproval(approval, 'reject')}
+                    >
                       {t('settings.securityGuard.reject')}
                     </Button>
-                    <Button size="xs" variant="primary" disabled={busy} onClick={() => void resolveApproval(approval, 'approve')}>
+                    <Button
+                      size="xs"
+                      variant="primary"
+                      disabled={busy || (requiresOperatorProof && !operatorPasswords[approval.id])}
+                      onClick={() => void resolveApproval(approval, 'approve')}
+                    >
                       {t('settings.securityGuard.approve')}
                     </Button>
                   </div>

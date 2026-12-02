@@ -145,6 +145,26 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
             detail=f"Command '{name}' requires admin role",
         )
 
+    # ── Centralized section authorization ─────────────────────────────────
+    # CommandMeta.required_permission / the central section-assignment map /
+    # the plugin-namespace mapping are enforced HERE, before security-guard
+    # queueing and before plugin/dual routing, using the server-resolved
+    # caller role.  A caller who lacks the permission gets a plain 403 and
+    # can never create approval noise for the command.  Auth-disabled
+    # desktop is unaffected (permission_allows short-circuits to True).
+    from stitch_backend.core.authorization import enforce_required_permission
+
+    _denied_key = await enforce_required_permission(
+        name,
+        preliminary_meta.required_permission if preliminary_meta is not None else None,
+        caller_role,
+    )
+    if _denied_key is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Permission required: {_denied_key}",
+        )
+
     # Security guard runs before plugin/dual routing so every host-touching
     # command path gets the same policy decision. Ordinary commands always
     # pass; alarm mode blocks only critical trust-boundary violations.

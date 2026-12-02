@@ -60,6 +60,7 @@ async function parseJson(response: Response): Promise<unknown> {
 }
 
 import { detailToMessage } from '../../errorText';
+import { securityGuardDeferredEndpointError } from '@/lib/securityGuard/deferred';
 
 function makeError(message: string, status: number, detail?: unknown): Error & { status: number } {
   const err = new Error(message) as Error & { status: number; detail?: unknown };
@@ -110,9 +111,11 @@ export async function issueDistCode(params: DistIssueParams): Promise<DistIssueR
     body: JSON.stringify(params),
   });
 
-  const data = (await parseJson(response)) as { codes?: string[]; entitlements?: string[]; detail?: string } | null;
+  const data = (await parseJson(response)) as { codes?: string[]; entitlements?: string[]; detail?: unknown } | null;
 
   if (!response.ok) {
+    const deferred = securityGuardDeferredEndpointError(response, data, 'Failed to issue code');
+    if (deferred) throw deferred;
     const detail = data && !Array.isArray(data) ? data.detail : undefined;
     throw makeError(detailToMessage(detail, 'Failed to issue code'), response.status, detail);
   }
@@ -139,9 +142,11 @@ export async function revokeDistCode(codeId: number): Promise<DistRevokeResult> 
     body: JSON.stringify({ code_id: codeId }),
   });
 
-  const data = (await parseJson(response)) as { code_id?: number; revoked?: boolean; detail?: string } | null;
+  const data = (await parseJson(response)) as { code_id?: number; revoked?: boolean; detail?: unknown } | null;
 
   if (!response.ok) {
+    const deferred = securityGuardDeferredEndpointError(response, data, 'Failed to revoke code');
+    if (deferred) throw deferred;
     const detail = data && !Array.isArray(data) ? data.detail : undefined;
     throw makeError(detailToMessage(detail, 'Failed to revoke code'), response.status, detail);
   }

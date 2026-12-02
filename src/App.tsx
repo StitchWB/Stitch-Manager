@@ -27,6 +27,10 @@ import { startGatewayFailoverNotifications } from './lib/events/gatewayFailover'
 import { startHoloneNotifications } from './lib/events/holoneNotifications';
 import { startSecurityGuardNotifications } from './lib/events/securityGuardNotifications';
 import { resolveRestoreRoute } from './lib/routing/restoreRoute';
+import {
+  OPEN_SECURITY_GUARD_APPROVALS_EVENT,
+  SECURITY_GUARD_APPROVALS_PATH,
+} from './lib/securityGuard/deferred';
 import { safeInvoke } from './lib/backend';
 import { isDesktopApp } from '@/lib/backend/core/url';
 import type { Account, ProxyStatus, ScheduledTask, SettingsData } from './types/generated';
@@ -319,6 +323,7 @@ function App() {
   const authView = useAuthStore(state => state.authView);
   const authInit = useAuthStore(state => state.init);
   const location = useLocation();
+  const navigate = useNavigate();
   const isCatalogRoute = location.pathname === '/store';
 
   const hasInitialized = useRef(false);
@@ -367,6 +372,15 @@ function App() {
   useEffect(() => startGatewayFailoverNotifications(), []);
   useEffect(() => startSecurityGuardNotifications(), []);
   useEffect(() => startHoloneNotifications(), []);
+
+  // Security-guard toasts are emitted outside React tree ownership. The
+  // router-hosted shell owns this one navigation bridge so their action opens
+  // the existing approval inbox instead of depending on a full-page reload.
+  useEffect(() => {
+    const openApprovals = () => navigate(SECURITY_GUARD_APPROVALS_PATH);
+    window.addEventListener(OPEN_SECURITY_GUARD_APPROVALS_EVENT, openApprovals);
+    return () => window.removeEventListener(OPEN_SECURITY_GUARD_APPROVALS_EVENT, openApprovals);
+  }, [navigate]);
 
   // Initialize auth state first. The app gate below waits for `authChecked`
   // before rendering either the loading splash, the setup page, the login
