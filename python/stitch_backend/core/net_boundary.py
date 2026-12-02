@@ -39,9 +39,8 @@ def parse_ip(value: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address
         ip = ipaddress.ip_address(text)
     except ValueError:
         return None
-    mapped = getattr(ip, "ipv4_mapped", None)
-    if mapped is not None:
-        return mapped
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return ip.ipv4_mapped
     return ip
 
 
