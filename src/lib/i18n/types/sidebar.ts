@@ -2,6 +2,7 @@ export interface SidebarTranslations {
   sidebar: {
     accounts: string;
     adminOverview: string;
+    approvals: string;
     aiHub: string;
     automation: string;
     autoReg: string;

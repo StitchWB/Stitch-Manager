@@ -12,6 +12,7 @@ export const auth: AuthTranslations = {
     submitting: "Signing in...",
     error: "Invalid username or password",
     errorNetwork: "Could not reach server. Please try again.",
+    errorLocked: "Sign-in is temporarily locked after repeated failures. Wait and try again.",
     logout: "Sign out",
     sessionExpired: "Your session has expired. Please sign in again.",
     back: "Back",
@@ -92,10 +93,20 @@ export const auth: AuthTranslations = {
       passwordPlaceholder: "Choose a password",
       confirmPassword: "Confirm password",
       confirmPasswordPlaceholder: "Re-enter password",
+      operatorPassword: "Approval password (optional)",
+      operatorPasswordPlaceholder: "Dedicated password for high-risk approvals",
+      confirmOperatorPassword: "Confirm approval password",
+      confirmOperatorPasswordPlaceholder: "Re-enter approval password",
+      operatorPasswordHint: "Optional but recommended: keeps high-risk operator approvals separate from the sign-in password. Leave empty to use the admin account password as approval proof unless a dedicated password was pre-seeded; in that case enter the configured dedicated password here.",
       submit: "Create admin",
       submitting: "Creating admin...",
       errorMismatch: "Passwords do not match",
+      errorOperatorMismatch: "Approval passwords do not match",
+      errorOperatorValidation: "Approval password must contain at least 8 characters",
       errorExists: "An admin account already exists",
+      errorRemoteForbidden: "First-admin setup is restricted on network-reachable instances. Use the configured setup token path or create the admin on the host.",
+      errorOperatorRequired: "The configured dedicated approval password is required for first-admin setup",
+      errorDeferred: "This setup action requires security-guard approval. After approval, re-enter the setup form and retry.",
       errorValidation: "Username and password are required",
       adminBadge: "First admin"
     },
@@ -145,6 +156,7 @@ export const auth: AuthTranslations = {
       updated: "Role updated",
       createFailed: "Failed to create user",
       deleteFailed: "Failed to delete user",
+      updateFailed: "Failed to update role",
       loadFailed: "Failed to load users"
     }
   }

@@ -15,6 +15,7 @@
 
 import { getApiBaseUrl } from '../core/url';
 import { detailToMessage } from '../../errorText';
+import { securityGuardDeferredEndpointError } from '@/lib/securityGuard/deferred';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -107,10 +108,17 @@ function makeError(message: string, status: number, detail?: unknown): Error & {
   return err;
 }
 
-function extractDetail(data: unknown): string | undefined {
+function extractDetail(data: unknown): unknown {
   return data && typeof data === 'object' && !Array.isArray(data)
-    ? (data as { detail?: string }).detail
+    ? (data as { detail?: unknown }).detail
     : undefined;
+}
+
+function endpointError(response: Response, data: unknown, fallback: string): Error & { status: number } {
+  const deferred = securityGuardDeferredEndpointError(response, data, fallback);
+  if (deferred) return deferred;
+  const detail = extractDetail(data);
+  return makeError(detailToMessage(detail, fallback), response.status, detail);
 }
 
 const BADGES: readonly PartnerBadge[] = ['friend', 'partner', 'official'];
@@ -235,8 +243,7 @@ export async function createPartnerChannel(form: PartnerChannelForm): Promise<Pa
   const data = await parseJson(response);
 
   if (!response.ok) {
-    const detail = extractDetail(data);
-    throw makeError(detailToMessage(detail, 'Failed to create partner channel'), response.status, detail);
+    throw endpointError(response, data, 'Failed to create partner channel');
   }
 
   const raw = extractChannel(data);
@@ -266,8 +273,7 @@ export async function updatePartnerChannel(
   const data = await parseJson(response);
 
   if (!response.ok) {
-    const detail = extractDetail(data);
-    throw makeError(detailToMessage(detail, 'Failed to update partner channel'), response.status, detail);
+    throw endpointError(response, data, 'Failed to update partner channel');
   }
 
   const raw = extractChannel(data);
@@ -292,8 +298,7 @@ export async function deletePartnerChannel(id: string): Promise<void> {
 
   if (!response.ok) {
     const data = await parseJson(response);
-    const detail = extractDetail(data);
-    throw makeError(detailToMessage(detail, 'Failed to delete partner channel'), response.status, detail);
+    throw endpointError(response, data, 'Failed to delete partner channel');
   }
 }
 

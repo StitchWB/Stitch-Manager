@@ -60,6 +60,54 @@ def test_security_weakening_settings_are_deferred_in_alarm() -> None:
     assert "security_weakening" in result.categories
 
 
+def test_ordinary_settings_patch_is_not_high_or_approval_gated() -> None:
+    result = assess_command(
+        "update_settings",
+        {"settings": {"uiScale": 1.1, "theme": "dark"}},
+        GuardMode.ALARM,
+    )
+    assert result.decision == Decision.ALLOW
+    assert result.severity == Severity.LOW
+    assert "settings_mutation" in result.categories
+    assert "control_plane_mutation" not in result.categories
+    assert "security_weakening" not in result.categories
+
+
+def test_nested_security_control_setting_key_remains_high() -> None:
+    result = assess_command(
+        "update_settings",
+        {"settings": {"nested": {"security.guard.notify_ui": False}}},
+        GuardMode.ALARM,
+    )
+    assert result.decision == Decision.DEFER
+    assert result.severity == Severity.HIGH
+    assert "security_weakening" in result.categories
+
+
+def test_background_manager_security_blob_remains_high() -> None:
+    """The whole blob embeds HoloNe/compression controls, so any rewrite is protected."""
+    result = assess_command(
+        "update_settings",
+        {"settings": {"background_manager_config": {"autoRegisterEnabled": True}}},
+        GuardMode.ALARM,
+    )
+    assert result.decision == Decision.DEFER
+    assert result.severity == Severity.HIGH
+    assert "security_weakening" in result.categories
+
+
+def test_legacy_holone_and_compression_setting_keys_remain_high() -> None:
+    for key in ("holone_enabled", "compressionEnabled", "preserveSystemPrompt"):
+        result = assess_command(
+            "update_settings",
+            {"settings": {key: False}},
+            GuardMode.ALARM,
+        )
+        assert result.decision == Decision.DEFER, key
+        assert result.severity == Severity.HIGH, key
+        assert "security_weakening" in result.categories, key
+
+
 def test_control_plane_path_is_deferred_in_alarm() -> None:
     result = assess_command(
         "write_file",
@@ -1019,7 +1067,8 @@ def test_operator_password_bootstrap_is_high_severity_security_event():
     assert result.decision == Decision.ALLOW
 
 
-def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, tmp_path):
+def test_plugin_command_policy_journals_but_does_not_gate_plain_data_mutations(monkeypatch, tmp_path):
+    """readonly=false alone means plugin-local data mutation, not host control-plane mutation."""
     from types import SimpleNamespace
 
     from stitch_backend.domains.security_guard.policy import assess_command
@@ -1034,8 +1083,10 @@ def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, t
     mutating = assess_command(
         "plugin.echo.mutate_state", {}, GuardMode.ALARM,
     )
-    assert mutating.decision == Decision.DEFER
-    assert "control_plane_mutation" in mutating.categories
+    assert mutating.decision == Decision.ALLOW
+    assert mutating.severity == Severity.MEDIUM
+    assert "plugin_data_mutation" in mutating.categories
+    assert "control_plane_mutation" not in mutating.categories
 
     readonly = assess_command(
         "plugin.echo.read_state", {}, GuardMode.ALARM,
@@ -1044,22 +1095,104 @@ def test_plugin_command_policy_defers_manifest_mutations_in_alarm(monkeypatch, t
     assert readonly.severity == Severity.LOW
     assert "control_plane_command" not in readonly.categories
     assert "control_plane_mutation" not in readonly.categories
+    assert "plugin_data_mutation" not in readonly.categories
+
+
+def test_plugin_command_policy_fails_closed_when_readonly_metadata_is_missing(monkeypatch):
+    from types import SimpleNamespace
+
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "mutate_state"},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    result = assess_command("plugin.echo.mutate_state", {}, GuardMode.ALARM)
+    assert result.decision == Decision.DEFER
+    assert result.severity == Severity.HIGH
+    assert "control_plane_command" in result.categories
+
+
+def test_plain_plugin_mutation_scan_truncation_remains_fail_closed(monkeypatch):
+    from types import SimpleNamespace
+
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "mutate_state", "readonly": False},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    result = assess_command(
+        "plugin.echo.mutate_state",
+        {f"field{i}": "benign" for i in range(1100)},
+        GuardMode.ALARM,
+    )
+    assert result.decision == Decision.DEFER
+    assert result.severity == Severity.HIGH
+    assert "input_scan_truncated" in result.categories
 
 
 def test_plugin_declared_risk_categories_stay_deferrable(monkeypatch, tmp_path):
     from types import SimpleNamespace
 
     monkeypatch.setenv("DATABASE_URL", f"sqlite+aiosqlite:///{tmp_path / 'guard-plugin-risk.db'}")
+    cases = [
+        ("read_secret", "secret_access", "secret_access"),
+        ("execute_code", "execution", "execution"),
+        ("weaken_security", "security_weakening", "security_weakening"),
+        ("mutate_host", "controlPlaneMutation", "control_plane_mutation"),
+        ("control_host_process", "host_execution", "host_execution"),
+        ("reinstall_plugin", "plugin_lifecycle", "control_plane_mutation"),
+    ]
     manifest = SimpleNamespace(contributions={"commands": [
-        {"name": "read_secret", "readonly": True, "risk_categories": ["secret_access"]},
+        {"name": name, "readonly": False, "riskCategories": [declared]}
+        for name, declared, _expected in cases
     ]})
     monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
 
-    result = assess_command("plugin.echo.read_secret", {}, GuardMode.ALARM)
+    for name, _declared, expected_category in cases:
+        result = assess_command(f"plugin.echo.{name}", {}, GuardMode.ALARM)
+        assert result.decision == Decision.DEFER, name
+        assert result.severity == Severity.HIGH, name
+        assert expected_category in result.categories, name
 
+
+def test_plugin_declared_unknown_risk_category_fails_closed(monkeypatch):
+    from types import SimpleNamespace
+
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "future_danger", "readonly": False, "riskCategories": ["future_capability"]},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    result = assess_command("plugin.echo.future_danger", {}, GuardMode.ALARM)
     assert result.decision == Decision.DEFER
     assert result.severity == Severity.HIGH
-    assert "secret_access" in result.categories
+    assert "control_plane_command" in result.categories
+
+
+async def test_plain_plugin_mutation_does_not_create_pending_approval(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    state_path = tmp_path / "approvals.json"
+    monkeypatch.setattr(approvals, "_state_path", lambda: state_path)
+    manifest = SimpleNamespace(contributions={"commands": [
+        {"name": "mutate_state", "readonly": False},
+    ]})
+    monkeypatch.setattr("stitch_backend.domains.plugin_runtime.get_manifest", lambda _pid: manifest)
+
+    async def fake_config():
+        return {"mode": GuardMode.ALARM, "notifyUi": False, "notifyLog": False, "minSeverity": "medium"}
+
+    async def fake_record(*args, **kwargs):
+        return {}
+
+    monkeypatch.setattr(service, "get_config", fake_config)
+    monkeypatch.setattr(service, "record_event", fake_record)
+
+    result = await service.guard_command("plugin.echo.mutate_state", {"value": 1}, "admin")
+    assert result.decision == Decision.ALLOW
+    assert result.severity == Severity.MEDIUM
+    assert result.approval_id is None
+    assert approvals.list_pending() == []
 
 
 def test_dual_alias_policy_matches_namespaced_plugin_command(monkeypatch):
@@ -1076,11 +1209,12 @@ def test_dual_alias_policy_matches_namespaced_plugin_command(monkeypatch):
         "plugin.stitch-opencode.set_opencode_config", {}, GuardMode.ALARM,
     )
 
-    assert alias.decision == Decision.DEFER
-    assert namespaced.decision == Decision.DEFER
-    assert alias.severity == namespaced.severity
+    assert alias.decision == Decision.ALLOW
+    assert namespaced.decision == Decision.ALLOW
+    assert alias.severity == namespaced.severity == Severity.MEDIUM
     assert alias.categories == namespaced.categories
-    assert "control_plane_mutation" in alias.categories
+    assert "plugin_data_mutation" in alias.categories
+    assert "control_plane_mutation" not in alias.categories
 
 
 def test_approval_fingerprint_includes_python_static_dependency_closure(tmp_path):
@@ -1407,3 +1541,44 @@ async def test_git_approval_rewrites_mutable_ref_to_resolved_commit(tmp_path, mo
     install_result = await source_commands.cmd_install_plugin_from_source(params)
     assert install_result["success"] is True
     assert captured["ref"] == sha
+
+
+@pytest.mark.asyncio
+async def test_medium_events_are_journaled_without_default_ui_interruption(monkeypatch, tmp_path) -> None:
+    events: list[dict] = []
+
+    async def fake_emit(name: str, payload: dict) -> None:
+        events.append({"name": name, "payload": payload})
+
+    monkeypatch.setattr(service, "_events_path", lambda: tmp_path / "security-events.jsonl")
+    monkeypatch.setattr(service.event_bus, "emit", fake_emit)
+    async def fake_get_config() -> dict:
+        return {
+            "mode": GuardMode.MONITOR,
+            "notifyUi": True,
+            "notifyLog": False,
+            "minSeverity": "medium",
+            "notifyUiSeverity": "high",
+        }
+
+    monkeypatch.setattr(service, "get_config", fake_get_config)
+
+    await service.record_event(
+        "plugin.example.save_target",
+        {"id": "x"},
+        "user",
+        Assessment(Severity.MEDIUM, ("plugin_data_mutation",), "ordinary plugin write", Decision.ALLOW),
+        GuardMode.MONITOR,
+    )
+    assert events == []
+
+    await service.record_event(
+        "plugin.example.export_secrets",
+        {"id": "x"},
+        "user",
+        Assessment(Severity.HIGH, ("secret_access",), "secret export", Decision.ALLOW),
+        GuardMode.MONITOR,
+    )
+    assert len(events) == 1
+    assert events[0]["name"] == "security.guard.alert"
+    assert events[0]["payload"]["severity"] == "high"

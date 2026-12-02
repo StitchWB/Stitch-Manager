@@ -312,11 +312,16 @@ class PluginManifest:
 
 
 def _validate_command_params(contributions: dict[str, Any]) -> None:
-    """Type-check ``contributions.commands[].params`` (optional, v2).
+    """Type-check optional ``contributions.commands[]`` metadata (v2).
 
-    Absent ``params`` is fine (backward compat); unknown keys inside a
-    param entry are ignored (forward compat).  Malformed values raise
-    ``ManifestValidationError`` with the ``<cmd>.params[.<name>]`` field.
+    Absent ``params``/risk declarations are fine (backward compat); unknown
+    keys inside an entry are ignored (forward compat).  ``riskCategories`` is
+    the canonical security-declaration field consumed by the security guard;
+    ``risk_categories`` and ``risk`` are legacy aliases.  Values may be one
+    non-empty string or a list of non-empty strings.  Category *values* are
+    deliberately not enum-gated here: newer categories must parse on older
+    engines, and the guard fail-closes values it does not understand.
+    Malformed shapes raise ``ManifestValidationError``.
     """
     commands = contributions.get("commands")
     if not isinstance(commands, list):
@@ -326,6 +331,19 @@ def _validate_command_params(contributions: dict[str, Any]) -> None:
             continue
         name = entry.get("name")
         cmd = name if isinstance(name, str) and name else f"commands[{i}]"
+        for risk_field in ("riskCategories", "risk_categories", "risk"):
+            if risk_field not in entry:
+                continue
+            risk_value = entry[risk_field]
+            valid_string = isinstance(risk_value, str) and bool(risk_value.strip())
+            valid_list = isinstance(risk_value, list) and all(
+                isinstance(item, str) and bool(item.strip()) for item in risk_value
+            )
+            if not (valid_string or valid_list):
+                raise ManifestValidationError(
+                    f"{cmd}.{risk_field}",
+                    "must be a non-empty string or a list of non-empty strings",
+                )
         params = entry.get("params")
         if params is None:
             continue

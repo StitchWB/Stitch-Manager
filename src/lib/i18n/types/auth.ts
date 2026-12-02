@@ -10,6 +10,7 @@ export interface AuthTranslations {
     submitting: string;
     error: string;
     errorNetwork: string;
+    errorLocked: string;
     logout: string;
     sessionExpired: string;
     back: string;
@@ -90,10 +91,20 @@ export interface AuthTranslations {
       passwordPlaceholder: string;
       confirmPassword: string;
       confirmPasswordPlaceholder: string;
+      operatorPassword: string;
+      operatorPasswordPlaceholder: string;
+      confirmOperatorPassword: string;
+      confirmOperatorPasswordPlaceholder: string;
+      operatorPasswordHint: string;
       submit: string;
       submitting: string;
       errorMismatch: string;
+      errorOperatorMismatch: string;
+      errorOperatorValidation: string;
       errorExists: string;
+      errorRemoteForbidden: string;
+      errorOperatorRequired: string;
+      errorDeferred: string;
       errorValidation: string;
       adminBadge: string;
     };
@@ -143,6 +154,7 @@ export interface AuthTranslations {
       updated: string;
       createFailed: string;
       deleteFailed: string;
+      updateFailed: string;
       loadFailed: string;
     };
   };

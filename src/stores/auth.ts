@@ -61,6 +61,7 @@ import {
 import { setAuthExpiredHandler } from '../lib/backend/core/invoke';
 import { isDesktopApp } from '../lib/backend/core/url';
 import { setObsReportingEnabled } from '../lib/observability/client';
+import { asSecurityGuardDeferredError } from '../lib/securityGuard/deferred';
 
 /** localStorage key for the persisted desktop guest choice. */
 const GUEST_STORAGE_KEY = 'stitch.guest';
@@ -130,7 +131,7 @@ interface AuthState {
   loginTelegramDeeplink: (token: string) => Promise<boolean>;
   /** Exchange a Telegram OIDC id_token (from the official popup) for a session. */
   loginTelegramOidc: (idToken: string) => Promise<boolean>;
-  setup: (username: string, password: string) => Promise<boolean>;
+  setup: (username: string, password: string, operatorPassword?: string) => Promise<boolean>;
   logout: () => Promise<void>;
   clearError: () => void;
   /** Drop the user back to the login surface (called by the 401 hook). */
@@ -363,7 +364,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
         const message =
           status === 401
             ? 'auth.error'
-            : 'auth.errorNetwork';
+            : status === 429
+              ? 'auth.errorLocked'
+              : 'auth.errorNetwork';
         set({ busy: false, error: message });
         return false;
       }
@@ -432,10 +435,10 @@ export const useAuthStore = create<AuthState>((set, get) => {
       }
     },
 
-    setup: async (username, password) => {
+    setup: async (username, password, operatorPassword) => {
       set({ busy: true, error: null, sessionExpired: false });
       try {
-        const user = await setupUser(username, password);
+        const user = await setupUser(username, password, operatorPassword);
         set({ user, busy: false, hasUsers: true, sessionExpired: false, guest: false, authView: 'welcome' });
         startSessionKeepalive(get);
         // obs_ingest is admin_only — only admin sessions may report.
@@ -443,12 +446,23 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return true;
       } catch (err) {
         const status = (err as Error & { status?: number })?.status;
+        const backendMessage = err instanceof Error ? err.message.toLowerCase() : '';
         const message =
-          status === 403
-            ? 'auth.setup.errorExists'
-            : status === 400
-              ? 'auth.setup.errorValidation'
-              : 'auth.errorNetwork';
+          asSecurityGuardDeferredError(err)
+            ? 'auth.setup.errorDeferred'
+            : status === 403
+              ? backendMessage.includes('loopback-only') || backendMessage.includes('setup token') || backendMessage.includes('create-admin')
+                ? 'auth.setup.errorRemoteForbidden'
+                : backendMessage.includes('dedicated operator password')
+                  ? 'auth.setup.errorOperatorRequired'
+                  : 'auth.setup.errorExists'
+              : status === 400
+                ? backendMessage.includes('operator password')
+                  ? 'auth.setup.errorOperatorValidation'
+                  : 'auth.setup.errorValidation'
+                : status === 429
+                  ? 'auth.errorLocked'
+                  : 'auth.errorNetwork';
         set({ busy: false, error: message });
         return false;
       }

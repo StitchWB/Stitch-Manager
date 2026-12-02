@@ -45,6 +45,7 @@ import {
   TableCell,
 } from '../components/ui/Table';
 import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
+import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
 
 const AUDIT_LIMIT = 20;
 
@@ -133,8 +134,10 @@ export default function AdminOverview() {
       const persisted = await setLoginPolicy(next, operatorPassword);
       setEnforceLogin(persisted);
       toast.success(t('admin.overview.loginUpdated'));
-    } catch {
-      toast.error(t('admin.overview.loginFailed'));
+    } catch (error) {
+      if (!asSecurityGuardDeferredError(error)) {
+        toast.error(error instanceof Error && error.message ? error.message : t('admin.overview.loginFailed'));
+      }
     } finally {
       setSavingPolicy(false);
     }

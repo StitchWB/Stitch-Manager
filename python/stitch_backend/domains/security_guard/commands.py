@@ -347,6 +347,7 @@ async def cmd_security_guard_update_config(params: dict) -> dict[str, Any]:
         notify_ui=params.get("notifyUi"),
         notify_log=params.get("notifyLog"),
         min_severity=params.get("minSeverity"),
+        notify_ui_severity=params.get("notifyUiSeverity"),
     )
     return {**cfg, "mode": cfg["mode"].value}
 

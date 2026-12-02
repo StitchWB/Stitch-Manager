@@ -82,6 +82,17 @@ class CommandMeta(NamedTuple):
         approval_class: Optional approval semantics hint (``once``,
             ``digest``).  Current enforcement defaults sensitive approvals to
             one-shot; the field is metadata for policy/UX evolution.
+        required_permission: Optional permission key (``section.*`` /
+            ``action.*``) the caller must hold when auth is enabled.  Enforced
+            centrally by the HTTP dispatcher and the shared invoke layer
+            BEFORE the security guard runs, so a caller who lacks the
+            permission can neither execute the command nor create approval
+            noise.  ``None`` (default) means no extra permission requirement
+            beyond ``admin_only``.  Most commands do not set this at the
+            registration site: the authoritative section assignments live in
+            :mod:`stitch_backend.core.authorization` (centralized prefix/name
+            map); this field exists for cases where the metadata must travel
+            with the registration itself.
     """
 
     readonly: bool = False
@@ -89,6 +100,7 @@ class CommandMeta(NamedTuple):
     admin_only: bool = False
     risk_categories: tuple[str, ...] = ()
     approval_class: str | None = None
+    required_permission: str | None = None
 
 
 def register_command(
@@ -99,6 +111,7 @@ def register_command(
     admin_only: bool = False,
     risk_categories: tuple[str, ...] | list[str] = (),
     approval_class: str | None = None,
+    required_permission: str | None = None,
 ) -> Callable[[CommandHandler], CommandHandler]:
     """Decorator: register *handler* as the handler for command *name*.
 
@@ -114,6 +127,8 @@ def register_command(
             403 when auth is enabled.  Defaults to False.
         risk_categories: Declarative security categories for the guard.
         approval_class: Approval semantics hint for sensitive operations.
+        required_permission: Optional permission key required of the caller
+            when auth is enabled (see :class:`CommandMeta`).
     """
 
     def decorator(handler: CommandHandler) -> CommandHandler:
@@ -126,6 +141,7 @@ def register_command(
             admin_only=admin_only,
             risk_categories=tuple(risk_categories),
             approval_class=approval_class,
+            required_permission=required_permission,
         )
         return handler
 

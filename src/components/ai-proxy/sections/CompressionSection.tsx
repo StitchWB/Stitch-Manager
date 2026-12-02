@@ -4,6 +4,10 @@ import { API_BASE_URL } from '@/lib/backend/core/invoke';
 import { t } from '@/lib/i18n';
 import { GlassCard, Toggle, SegmentedControl, Input } from '@/components/ui';
 import { Terminal, MessageSquare } from 'lucide-react';
+import {
+  asSecurityGuardDeferredError,
+  securityGuardDeferredEndpointError,
+} from '@/lib/securityGuard/deferred';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -128,10 +132,14 @@ export function CompressionSection() {
             auto_trigger_threshold: nextState.autoTriggerThreshold,
           }),
         });
-        if (!res.ok) throw new Error('config save failed');
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          const deferred = securityGuardDeferredEndpointError(res, data, 'Compression config save failed');
+          throw deferred ?? new Error('config save failed');
+        }
         toast.success(t('aiHub.compression.toasts.configSaved'));
         await fetchAll();
-      } catch {
+      } catch (error) {
         setCompressionEnabled(prev.compressionEnabled);
         setRtkEnabled(prev.rtkEnabled);
         setCavemanEnabled(prev.cavemanEnabled);
@@ -140,7 +148,9 @@ export function CompressionSection() {
         setOutputCompressionEnabled(prev.outputCompressionEnabled);
         setPreserveSystemPrompt(prev.preserveSystemPrompt);
         setAutoTriggerThreshold(prev.autoTriggerThreshold);
-        toast.error(t('aiHub.compression.toasts.configSaveFailed'));
+        if (!asSecurityGuardDeferredError(error)) {
+          toast.error(t('aiHub.compression.toasts.configSaveFailed'));
+        }
       } finally {
         setIsSaving(false);
       }

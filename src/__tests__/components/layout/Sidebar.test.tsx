@@ -26,6 +26,8 @@ jest.mock('@/stores/auth', () => {
 
 jest.mock('@/lib/backend/core/url', () => ({
   __esModule: true,
+  getApiBaseUrl: () => '',
+  getWsUrl: () => 'ws://localhost/api/events',
   isDesktopApp: () => false,
 }));
 

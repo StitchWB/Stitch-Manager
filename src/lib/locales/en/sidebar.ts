@@ -4,6 +4,7 @@ export const sidebar: SidebarTranslations = {
   sidebar: {
     accounts: "Accounts",
     adminOverview: "Overview",
+    approvals: "Approvals",
     aiHub: "AI Hub",
     automation: "Automation",
     autoReg: "Registration",

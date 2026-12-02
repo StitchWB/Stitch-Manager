@@ -15,6 +15,7 @@ import { TelemetrySection } from './TelemetrySection';
 import { SecurityGuardSection } from './SecurityGuardSection';
 import { saveSettingsSlice, useDebouncedSave } from './shared';
 import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
+import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
 
 export function SystemSection() {
   const { copy } = useCopyToClipboard();
@@ -138,10 +139,13 @@ export function SystemSection() {
                 }
                 await setLoginPolicy(v, operatorPassword);
                 toast.success(t('settings.authPolicy.updated'));
-              } catch {
-                // Revert the toggle on error.
+              } catch (error) {
+                // Revert the toggle on error. A 423 already produced the
+                // canonical approval/manual-retry toast in the endpoint wrapper.
                 setEnforceLoginDraft(prev);
-                toast.error(t('settings.authPolicy.updateFailed'));
+                if (!asSecurityGuardDeferredError(error)) {
+                  toast.error(error instanceof Error && error.message ? error.message : t('settings.authPolicy.updateFailed'));
+                }
               } finally {
                 setPolicyBusy(false);
               }

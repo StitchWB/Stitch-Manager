@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any
 
+from stitch_backend.domains.settings.security_keys import settings_contain_security_control_key
+
 
 class GuardMode(StrEnum):
     OFF = "off"
@@ -51,7 +53,8 @@ _HOST_TOUCHING_PREFIXES = (
     "configure_ai_proxy_ide", "restore_ai_proxy_ide_config",
 )
 _CONTROL_PLANE_COMMANDS = {
-    "update_settings",
+    # update_settings is deliberately absent: settings risk is dynamic and
+    # depends on whether the patch touches security-control keys.
     "install_plugin_from_source", "install_local_plugin", "install_marketplace_plugin",
     "install_community_plugin", "uninstall_local_plugin", "uninstall_marketplace_plugin",
     "uninstall_community_plugin", "sandbox_install", "sandbox_restart", "sandbox_uninstall",
@@ -83,6 +86,7 @@ _DEFERRABLE_CATEGORIES = {
     "execution",
     "host_execution",
     "obfuscated_payload",
+    "input_scan_truncated",
 }
 
 _NETWORK_HINT_COMMANDS = {
@@ -112,6 +116,56 @@ _CONTROL_PATH_RE = re.compile(
 _SECURITY_DISABLE_RE = re.compile(
     r"(?i)(auth\.enforce_login|security\.guard\.mode|disable[_ -]?security|turn off security)"
 )
+
+
+
+def _normalize_declared_risk_category(value: str) -> str:
+    """Normalize manifest risk spellings (snake/camel/kebab) for comparison."""
+    first = re.sub(r"(.)([A-Z][a-z]+)", r"\1_\2", value.strip())
+    snake = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", first)
+    return re.sub(r"_+", "_", snake.replace("-", "_").replace(" ", "_").lower())
+
+
+# Canonical high-risk families for explicit plugin declarations.  Aliases map
+# onto existing deferrable categories so exact one-shot approval semantics do
+# not depend on which spelling a manifest used.  Lifecycle/install declarations
+# are control-plane mutations because they install, start, stop, or replace
+# executable state rather than merely mutating plugin-local rows.
+_PLUGIN_HIGH_RISK_CATEGORY_ALIASES = {
+    "execution": "execution",
+    "remote_execution": "execution",
+    "remote_code_execution": "execution",
+    "code_execution": "execution",
+    "host_execution": "host_execution",
+    "process_execution": "host_execution",
+    "secret_access": "secret_access",
+    "secrets_access": "secret_access",
+    "credential_access": "secret_access",
+    "security_weakening": "security_weakening",
+    "security_control": "security_weakening",
+    "control_plane_mutation": "control_plane_mutation",
+    "host_mutation": "control_plane_mutation",
+    "host_control_plane_mutation": "control_plane_mutation",
+    "control_plane_write": "control_plane_write",
+    "control_plane_command": "control_plane_command",
+    "file_write": "control_plane_write",
+    "filesystem_write": "control_plane_write",
+    "arbitrary_file_write": "control_plane_write",
+    "install": "control_plane_mutation",
+    "installation": "control_plane_mutation",
+    "plugin_install": "control_plane_mutation",
+    "lifecycle": "control_plane_mutation",
+    "plugin_lifecycle": "control_plane_mutation",
+    "process_lifecycle": "control_plane_mutation",
+    "privilege_escalation": "control_plane_mutation",
+    "persistence": "control_plane_mutation",
+    "sandbox_escape": "execution",
+}
+_PLUGIN_MEDIUM_RISK_CATEGORY_ALIASES = {
+    "network_egress": "network_egress",
+    "plugin_data_mutation": "plugin_data_mutation",
+    "data_mutation": "plugin_data_mutation",
+}
 _SECRET_KEY_RE = re.compile(
     r"(?i)(password|passwd|secret|token|api[_-]?key|cookie|authorization|"
     r"credential|private[_-]?key|service[_-]?account|session[_-]?id|sessiondata|auth|"
@@ -338,11 +392,14 @@ def _canonical_policy_command_name(name: str) -> str:
 def _plugin_command_policy(name: str) -> tuple[bool | None, tuple[str, ...]]:
     """Resolve manifest-declared plugin command policy.
 
-    Returns ``(readonly, risk_categories)``; readonly is None when the host or
-    command declaration cannot be resolved.  Plugin manifests may optionally
-    declare ``riskCategories``/``risk_categories`` on a command entry; unknown
-    keys are forward-compatible there.  Absent metadata falls back to the
-    readonly flag, never to permissive silence.
+    Returns ``(readonly, risk_categories)``.  ``readonly`` is tri-state:
+    ``None`` means the host, command declaration, or a valid boolean readonly
+    field could not be resolved and therefore remains fail-closed.  The
+    canonical manifest field is ``riskCategories``; ``risk_categories`` and
+    the older ``risk`` spelling are accepted for backward compatibility.
+    Values may be a string or a list of strings.  Unknown category *values*
+    are handled by the caller as fail-closed metadata rather than silently
+    trusted.
     """
     if not name.startswith("plugin."):
         return None, ()
@@ -360,15 +417,27 @@ def _plugin_command_policy(name: str) -> tuple[bool | None, tuple[str, ...]]:
         for entry in commands:
             if not isinstance(entry, dict) or entry.get("name") != command_name:
                 continue
-            risk = (
-                entry.get("riskCategories")
-                or entry.get("risk_categories")
-                or entry.get("risk")
-                or ()
-            )
+            risk: Any = ()
+            risk_declared = False
+            for risk_key in ("riskCategories", "risk_categories", "risk"):
+                if risk_key in entry:
+                    risk = entry[risk_key]
+                    risk_declared = True
+                    break
+            risks: tuple[str, ...]
             if isinstance(risk, str):
-                risk = (risk,)
-            return bool(entry.get("readonly", False)), tuple(str(item) for item in risk)
+                risks = (risk,)
+            elif isinstance(risk, (list, tuple)):
+                risks = tuple(str(item) for item in risk)
+            elif not risk_declared:
+                risks = ()
+            else:
+                # Malformed declarations are unknown policy metadata, not a
+                # permissive absence of risk information.
+                return None, ()
+            readonly_raw = entry.get("readonly")
+            readonly = readonly_raw if isinstance(readonly_raw, bool) else None
+            return readonly, risks
     except Exception:
         pass
     return None, ()
@@ -437,8 +506,18 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
         params.get("includeSecrets") or params.get("include_secrets")
     ):
         raise_to(Severity.HIGH, "secret_access", "listing explicitly requests credential-bearing fields")
-    if _SECURITY_DISABLE_RE.search(text) and policy_name in {"update_settings", "security_guard_set_mode"}:
+    if _SECURITY_DISABLE_RE.search(text) and policy_name == "security_guard_set_mode":
         raise_to(Severity.HIGH, "security_weakening", "attempt to change security/auth enforcement")
+    if policy_name == "update_settings":
+        settings_patch = params.get("settings", params)
+        if settings_contain_security_control_key(settings_patch):
+            raise_to(Severity.HIGH, "security_weakening", "settings patch changes security/auth enforcement")
+        else:
+            # Batch-upsert settings writes are ordinary application data unless
+            # they structurally contain one of the protected control keys above.
+            # Keep them LOW: the guard is for trust-boundary crossings, not a
+            # journal/approval firewall for ordinary preference saves.
+            raise_to(Severity.LOW, "settings_mutation", "ordinary application settings patch")
     if _CONTROL_PATH_RE.search(text):
         raise_to(Severity.HIGH, "control_plane_write", "agent/control-plane path appears in command parameters")
     if policy_name == "security_guard_set_operator_password":
@@ -452,13 +531,50 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
     elif policy_name.startswith("plugin."):
         plugin_readonly, plugin_risks = _plugin_command_policy(policy_name)
         plugin_deferrable = False
-        for category in plugin_risks:
-            if category in {"execution", "secret_access", "control_plane_mutation", "security_weakening"}:
-                raise_to(Severity.HIGH, category, "plugin command declares a trust-boundary risk")
+        for raw_category in plugin_risks:
+            normalized = _normalize_declared_risk_category(raw_category)
+            high_category = _PLUGIN_HIGH_RISK_CATEGORY_ALIASES.get(normalized)
+            if high_category is not None:
+                raise_to(
+                    Severity.HIGH,
+                    high_category,
+                    f"plugin command declares a trust-boundary risk ({raw_category})",
+                )
                 plugin_deferrable = True
+                continue
+            medium_category = _PLUGIN_MEDIUM_RISK_CATEGORY_ALIASES.get(normalized)
+            if medium_category is not None:
+                raise_to(
+                    Severity.MEDIUM,
+                    medium_category,
+                    f"plugin command declares a bounded operational risk ({raw_category})",
+                )
+                continue
+            # Forward compatibility must not become silent downgrade: a
+            # declared category this engine does not understand may encode a
+            # newer dangerous capability, so it is fail-closed HIGH even though
+            # undeclared ordinary plugin data writes are only MEDIUM.
+            raise_to(
+                Severity.HIGH,
+                "control_plane_command",
+                f"plugin command declares unrecognized risk category ({raw_category})",
+            )
+            plugin_deferrable = True
         if not plugin_deferrable and plugin_readonly is False:
-            raise_to(Severity.HIGH, "control_plane_mutation", "plugin command mutates control-plane state")
+            # Deliberate taxonomy boundary: ``readonly: false`` describes a
+            # write inside the plugin's own state unless the manifest declares
+            # a stronger capability.  It is not, by itself, evidence of host or
+            # control-plane mutation.  Keep it visible in the journal but do
+            # not spend one-shot operator approvals on ordinary plugin data.
+            raise_to(
+                Severity.MEDIUM,
+                "plugin_data_mutation",
+                "plugin command mutates plugin-local data",
+            )
         elif not plugin_deferrable and plugin_readonly is None:
+            # Missing host/command/readonly metadata is different from an
+            # explicit ordinary write: absence of policy evidence remains
+            # fail-closed HIGH and approval-gated in alarm mode.
             raise_to(Severity.HIGH, "control_plane_command", "plugin command policy is unavailable")
     elif policy_name in _CONTROL_PLANE_COMMANDS:
         raise_to(Severity.HIGH, "control_plane_command", "command changes execution/control-plane state")
@@ -500,8 +616,13 @@ def assess_command(name: str, params: dict[str, Any], mode: GuardMode) -> Assess
             write_like = (not meta.readonly) or bool(meta.risk_categories)
         except Exception:
             write_like = severity in {Severity.HIGH, Severity.CRITICAL}
+        # Plugin commands are not in the core registry, but an explicit
+        # plugin-local write is still a write-like action for scan-cap policy:
+        # the resource cap must never decide which half of a large mutable
+        # payload was invisible to remote-execution/control-path detection.
+        write_like = write_like or "plugin_data_mutation" in categories or "settings_mutation" in categories
         if severity in {Severity.HIGH, Severity.CRITICAL} or write_like:
-            if write_like and severity == Severity.LOW:
+            if write_like and severity in {Severity.LOW, Severity.MEDIUM}:
                 severity = Severity.HIGH
             if "input_scan_truncated" not in categories:
                 categories.append("input_scan_truncated")

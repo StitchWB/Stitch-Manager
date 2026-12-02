@@ -1,4 +1,5 @@
 import { safeInvoke } from '../core/invoke';
+import { parseSecurityGuardParamsReview } from '@/lib/securityGuard/paramsReview';
 
 export type SecurityGuardMode = 'off' | 'monitor' | 'alarm';
 
@@ -26,20 +27,50 @@ export interface SecurityGuardApproval {
   fingerprint: string;
   command: string;
   callerRole?: string | null;
+  callerUserId?: string | number | null;
+  callerUsername?: string | null;
   severity: string;
   categories: string[];
   reason: string;
   paramsSummary: string;
-  paramsReview?: Record<string, unknown> | null;
+  /** Parsed redacted review payload. The backend transport sends a JSON string. */
+  paramsReview?: unknown;
+  /** Original/canonical JSON text for the collapsed raw review. */
+  paramsReviewRaw?: string | null;
+  /** True when a non-empty backend paramsReview string was not valid JSON. */
+  paramsReviewParseFailed?: boolean;
   createdAt: string;
   lastSeenAt?: string;
   attempts?: number;
+  approvedAt?: string;
+  rejectedAt?: string;
   expiresAt?: string;
   status: 'pending' | 'approved' | 'rejected';
 }
 
+function normalizeSecurityGuardApproval(item: SecurityGuardApproval): SecurityGuardApproval {
+  const parsed = parseSecurityGuardParamsReview(item.paramsReview);
+  return {
+    ...item,
+    paramsReview: parsed.value,
+    paramsReviewRaw: parsed.raw,
+    paramsReviewParseFailed: parsed.parseFailed,
+  };
+}
+
+function normalizeSecurityGuardApprovalList(items: SecurityGuardApproval[]): SecurityGuardApproval[] {
+  return Array.isArray(items) ? items.map(normalizeSecurityGuardApproval) : [];
+}
+
+function normalizeApprovalMutationResult<T extends { approval?: SecurityGuardApproval }>(result: T): T {
+  return result?.approval
+    ? { ...result, approval: normalizeSecurityGuardApproval(result.approval) }
+    : result;
+}
+
 export async function getSecurityGuardStatus(): Promise<SecurityGuardConfig & {
   events: number;
+  pending?: number;
   requiresOperatorProof?: boolean;
   operatorProofConfigured?: boolean;
   operatorProofSource?: 'dedicated' | 'account' | 'none';
@@ -59,21 +90,32 @@ export async function listSecurityGuardEvents(limit = 100): Promise<SecurityGuar
 }
 
 export async function listSecurityGuardPending(limit = 100): Promise<SecurityGuardApproval[]> {
-  return safeInvoke('security_guard_pending', { limit }, { noCache: true });
+  const items = await safeInvoke<SecurityGuardApproval[]>('security_guard_pending', { limit }, { noCache: true });
+  return normalizeSecurityGuardApprovalList(items);
 }
 
 export async function approveSecurityGuardAction(
   approvalId: string,
   operatorPassword?: string,
-): Promise<{ success: boolean; retryCommand?: boolean }> {
-  return safeInvoke('security_guard_approve', { approvalId, operatorPassword }, { noCache: true });
+): Promise<{ success: boolean; retryCommand?: boolean; approval?: SecurityGuardApproval }> {
+  const result = await safeInvoke<{ success: boolean; retryCommand?: boolean; approval?: SecurityGuardApproval }>(
+    'security_guard_approve',
+    { approvalId, operatorPassword },
+    { noCache: true },
+  );
+  return normalizeApprovalMutationResult(result);
 }
 
 export async function rejectSecurityGuardAction(
   approvalId: string,
   operatorPassword?: string,
-): Promise<{ success: boolean }> {
-  return safeInvoke('security_guard_reject', { approvalId, operatorPassword }, { noCache: true });
+): Promise<{ success: boolean; approval?: SecurityGuardApproval }> {
+  const result = await safeInvoke<{ success: boolean; approval?: SecurityGuardApproval }>(
+    'security_guard_reject',
+    { approvalId, operatorPassword },
+    { noCache: true },
+  );
+  return normalizeApprovalMutationResult(result);
 }
 
 export async function setSecurityGuardOperatorPassword(

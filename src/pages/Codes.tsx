@@ -44,6 +44,7 @@ import { Select } from '../components/ui/Select';
 import { IconButton } from '../components/ui/IconButton';
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from '../components/ui/Table';
 import { Checkbox } from '../components/ui/Checkbox';
+import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
 
 type FilterValue = 'all' | 'unused';
 type TtlValue = '60' | '1440' | '10080' | '0';
@@ -213,13 +214,15 @@ export default function Codes() {
       setShowIssueForm(false);
       await refresh();
     } catch (err) {
-      const status = (err as Error & { status?: number })?.status;
-      const message =
-        status === 502 || status === 503
-          ? mapErrorToToastKey(err)
-          : 'codes.toasts.issueFailed';
-      setIssueError(message);
-      toast.error(t(message));
+      if (!asSecurityGuardDeferredError(err)) {
+        const status = (err as Error & { status?: number })?.status;
+        const message =
+          status === 502 || status === 503
+            ? mapErrorToToastKey(err)
+            : 'codes.toasts.issueFailed';
+        setIssueError(message);
+        toast.error(t(message));
+      }
     } finally {
       setIssuing(false);
     }
@@ -241,7 +244,9 @@ export default function Codes() {
       toast.success(t('codes.toasts.revoked'));
       await refresh();
     } catch (err) {
-      toast.error(t(mapErrorToToastKey(err)));
+      if (!asSecurityGuardDeferredError(err)) {
+        toast.error(t(mapErrorToToastKey(err)));
+      }
     }
   };
 
@@ -259,19 +264,21 @@ export default function Codes() {
     if (!confirmed) return;
     setBulkRevoking(true);
     let failed = 0;
+    let deferredCount = 0;
     for (const id of ids) {
       try {
         await revokeDistCode(id);
-      } catch {
-        failed += 1;
+      } catch (error) {
+        if (asSecurityGuardDeferredError(error)) deferredCount += 1;
+        else failed += 1;
       }
     }
     setBulkRevoking(false);
     selection.clear();
-    if (failed === 0) {
+    if (failed === 0 && deferredCount === 0) {
       toast.success(t('codes.toasts.revoked'));
-    } else {
-      toast.warning(t('codes.toasts.revokedPartial', { ok: ids.length - failed, total: ids.length }));
+    } else if (failed > 0) {
+      toast.warning(t('codes.toasts.revokedPartial', { ok: ids.length - failed - deferredCount, total: ids.length }));
     }
     await refresh();
   };

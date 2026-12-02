@@ -16,6 +16,7 @@
 import { getApiBaseUrl } from '../core/url';
 import { notifyAuthExpired } from '../core/invoke';
 import { detailToMessage } from '../../errorText';
+import { securityGuardDeferredEndpointError } from '@/lib/securityGuard/deferred';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -91,6 +92,28 @@ async function parseJson(response: Response): Promise<unknown> {
  */
 function notifyIfSessionUnauthorized(response: Response): void {
   if (response.status === 401) notifyAuthExpired();
+}
+
+type AuthEndpointError = Error & { status: number };
+
+function responseDetail(data: unknown): unknown {
+  return data && typeof data === 'object' && !Array.isArray(data)
+    ? (data as { detail?: unknown }).detail
+    : undefined;
+}
+
+/**
+ * Preserve structured auth/admin endpoint failures. In particular, a direct
+ * REST 423 is a security-guard continuation, not an opaque endpoint failure:
+ * it retains approvalId/retryAfterApproval and emits the canonical manual-
+ * retry toast exactly once per approval.
+ */
+function authEndpointError(response: Response, data: unknown, fallback: string): AuthEndpointError {
+  const deferred = securityGuardDeferredEndpointError(response, data, fallback);
+  if (deferred) return deferred as AuthEndpointError;
+  const err = new Error(detailToMessage(responseDetail(data), fallback)) as AuthEndpointError;
+  err.status = response.status;
+  return err;
 }
 
 // ── Public API ───────────────────────────────────────────────────────────────
@@ -222,12 +245,10 @@ export async function setPreviewRole(role: string | null): Promise<void> {
   });
 
   notifyIfSessionUnauthorized(response);
-  const data = (await parseJson(response)) as { success?: boolean; detail?: string } | null;
+  const data = (await parseJson(response)) as { success?: boolean; detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Failed to set preview role')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to set preview role');
   }
 }
 
@@ -236,20 +257,18 @@ export async function setPreviewRole(role: string | null): Promise<void> {
  * Only succeeds when has_users=false; otherwise the backend returns 403.
  * @throws {Error} with `status` property = 403 if users already exist, 400 on validation.
  */
-export async function setupUser(username: string, password: string): Promise<AuthUser> {
+export async function setupUser(username: string, password: string, operatorPassword?: string): Promise<AuthUser> {
   const response = await fetch(`${getApiBaseUrl()}/api/auth/setup`, {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, operatorPassword: operatorPassword || undefined }),
   });
 
-  const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
+  const data = (await parseJson(response)) as { user?: AuthUser; detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Setup failed')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Setup failed');
   }
 
   if (!data?.user) {
@@ -309,12 +328,10 @@ export async function createUser(
   });
 
   notifyIfSessionUnauthorized(response);
-  const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
+  const data = (await parseJson(response)) as { user?: AuthUser; detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Failed to create user')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to create user');
   }
 
   if (!data?.user) {
@@ -343,12 +360,10 @@ export async function updateUserRole(
   });
 
   notifyIfSessionUnauthorized(response);
-  const data = (await parseJson(response)) as { user?: AuthUser; detail?: string } | null;
+  const data = (await parseJson(response)) as { user?: AuthUser; detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Failed to update role')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to update role');
   }
 
   if (!data?.user) {
@@ -431,9 +446,7 @@ export async function deleteUser(
   notifyIfSessionUnauthorized(response);
   if (!response.ok) {
     const data = (await parseJson(response)) as { detail?: unknown } | null;
-    const err = new Error(detailToMessage(data?.detail, 'Failed to delete user')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to delete user');
   }
 }
 
@@ -451,12 +464,10 @@ export async function setLoginPolicy(enforceLogin: boolean, operatorPassword?: s
   });
 
   notifyIfSessionUnauthorized(response);
-  const data = (await parseJson(response)) as { enforce_login?: boolean; detail?: string } | null;
+  const data = (await parseJson(response)) as { enforce_login?: boolean; detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Failed to update login policy')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to update login policy');
   }
 
   return Boolean(data?.enforce_login);
@@ -555,12 +566,10 @@ export async function setPermission(role: string, key: string, allowed: boolean,
   });
 
   notifyIfSessionUnauthorized(response);
-  const data = (await parseJson(response)) as { detail?: string } | null;
+  const data = (await parseJson(response)) as { detail?: unknown } | null;
 
   if (!response.ok) {
-    const err = new Error(detailToMessage(data?.detail, 'Failed to update permission')) as Error & { status: number };
-    err.status = response.status;
-    throw err;
+    throw authEndpointError(response, data, 'Failed to update permission');
   }
 }
 

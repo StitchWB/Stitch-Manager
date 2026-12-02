@@ -1,5 +1,7 @@
 import { listen, type UnlistenFn } from '@/lib/events';
 import { appToast } from '@/lib/observability/toast';
+import { openSecurityGuardApprovals } from '@/lib/securityGuard/deferred';
+import { t } from '@/lib/i18n';
 
 interface SecurityGuardPayload {
   command?: string;
@@ -33,8 +35,18 @@ export function startSecurityGuardNotifications(): UnlistenFn {
   void listen<SecurityGuardPayload>('security.guard.approval_requested', (event) => {
     const data = event.payload ?? {};
     const command = data.command ?? 'unknown command';
-    const reason = data.reason ?? 'operator approval required';
-    appToast.warning(`Approval required for ${command}: ${reason}`, 'security-guard-approval');
+    const reason = data.reason;
+    appToast.warning(
+      t('settings.securityGuard.approvalNotificationTitle', { command }),
+      'security-guard-approval',
+      {
+        description: reason,
+        action: {
+          label: t('settings.securityGuard.reviewApproval'),
+          onClick: openSecurityGuardApprovals,
+        },
+      },
+    );
   }).then((unlisten) => {
     if (disposed) unlisten();
     else stops.push(unlisten);

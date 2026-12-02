@@ -101,8 +101,9 @@ private.key
 *.log
 dev-logs/
 logs/
-# 'logs/' above would silently exclude src/components/logs (tracked source, not runtime logs)
+# 'logs/' above would silently exclude tracked source/test trees named logs
 !src/components/logs/
+!src/__tests__/components/logs/
 
 # OS
 .DS_Store

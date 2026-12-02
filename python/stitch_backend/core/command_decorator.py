@@ -45,6 +45,7 @@ def command(
     admin_only: bool = False,
     risk_categories: tuple[str, ...] | list[str] = (),
     approval_class: str | None = None,
+    required_permission: str | None = None,
     request: type[BaseModel] | None = None,
 ) -> Callable[[CommandBody], CommandHandler]:
     """Register *handler* under *name* with the same metadata as
@@ -89,6 +90,7 @@ def command(
             admin_only=admin_only,
             risk_categories=risk_categories,
             approval_class=approval_class,
+            required_permission=required_permission,
         )(wrapper)
 
     return decorator
