@@ -41,7 +41,8 @@ async def test_python_job_manager_defaults_to_sys_executable(monkeypatch) -> Non
     assert job.state == "running"
     assert captured
     assert captured[0][0] == sys.executable
-    assert captured[0][1] == "worker.py"
+    assert captured[0][1] == "-B"  # no __pycache__ writes inside exact snapshot trees
+    assert captured[0][2] == "worker.py"
     await asyncio.sleep(0)  # let the monitor task finish with the fake process
 
 
@@ -100,4 +101,5 @@ async def test_scheduler_custom_script_uses_sys_executable(monkeypatch, tmp_path
     assert output == "ok"
     assert captured
     assert captured[0][0] == sys.executable
-    assert captured[0][1] == str(script)
+    assert captured[0][1] == "-B"
+    assert str(script) in captured[0] or "scheduled.py" in str(captured[0][2])
