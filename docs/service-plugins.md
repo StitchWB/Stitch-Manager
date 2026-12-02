@@ -30,7 +30,7 @@ manifest with `schema: "stitch.plugin/v2"` and `kind: "service"`.
 | `engine` | `object` | `{min: "<version>", api?: <int>}` — minimum host version + API level. `api` is optional (default `1`, v1 semantics). `min` format depends on `api`: `api >= 2` → semver 2.0.0 (`"0.3.0"`); `api == 1` (or absent) → CalVer `YYYY.MM` (`"2026.08"`). See [Engine gate](#engine-gate) below. |
 | `depends` | `string[]` | Plugin ids this plugin depends on (usually `[]`). |
 | `entry` | `object` | `{module: "<python_module>"}` — the module spawned as `python -m <module>`. |
-| `capabilities` | `string[]` | v1 heritage list (usually `[]` for service plugins). SPI registrations live in `contributions.spi`. |
+| `capabilities` | `string[]` | Host-power declarations for service plugins (usually `[]`). SPI registrations themselves live in `contributions.spi`; legacy inert v1 labels such as `spi.*` remain parseable but grant nothing. See [Host-power capabilities](#host-power-capabilities). |
 | `outputs` | `string[]` | Output declarations (usually `[]`). |
 | `signature` | `string` | `ed25519:<base64>` signature (empty when unsigned). |
 
@@ -193,6 +193,37 @@ process: `_migrate_db` (storage migrations, above) and `metrics`
 The scaffold template's `_handle_init` returns
 `{"plugin_id", "db_path", "data_dir", "capabilities": []}` and stores
 `supported` in `_Ctx` for later use.
+
+### Host-power capabilities
+
+`capabilities` in a kind=service manifest declares host-mediated powers the
+plugin may receive.  This is separate from the `capabilities` list returned in
+the `plugin.init` result, which is feature negotiation.  The enforceable keys
+are:
+
+| Capability | Host-mediated power |
+|------------|---------------------|
+| `secrets.read` | Call `host.secrets.get` / `host.secrets.list`; for trusted storage plugins, receive `TOKEN_ENCRYPTION_KEY` for migration-compatible encryption. |
+| `secrets.write` | Call `host.secrets.set` / `host.secrets.delete`. |
+| `network.outbound` | Call the host OAuth/network broker methods `engine.oauth.start_pkce_flow`, `engine.oauth.start_device_flow`, and `engine.oauth.exchange_code`. |
+| `plugin.invoke` | Call `plugin.call_plugin` (still additionally constrained by `depends`). |
+| `mail.read` | Register mail-reading SPI providers (`MailInboxSPI`, `EmailVerificationProvider`) so core mail/verification traffic is delegated to the plugin. |
+| `process.env` | Receive host-resolved environment/path overrides (for example real-user config locations or resolved CLI paths). |
+| `host_driver` | Existing elevated process trust class described below. |
+| `storage.read`, `storage.write` | Plugin-private storage baseline.  These are currently implicit for backward compatibility because private SQLite/file storage is benign and the host does not mediate every filesystem byte. |
+
+Dangerous capabilities are fail-closed: an undeclared reverse-RPC method is
+rejected at the host RPC broker with a JSON-RPC `-32003` capability error
+before handler dispatch.  SPI registration is checked at the same trust
+boundary: mail SPIs require `mail.read`, `TotpProvider` requires
+`secrets.read`, and OAuth/domain SPIs require `network.outbound`.  Unknown
+capability keys in a service manifest fail validation; legacy inert labels
+with `autoreg.`, `captcha.`, `imap.`, or `spi.` prefixes are still accepted
+for old manifests but never become host power grants.
+
+This is a broker boundary, not an OS sandbox.  It does not prevent plugin code
+from opening its own sockets, reading files, or spawning processes directly;
+it only gates powers the host brokers or injects.
 
 ### `host_driver` capability (elevated trust class)
 
