@@ -36,10 +36,19 @@ except ImportError:  # open-core: engine-pack is a closed zone
     locate_engine_pack = lambda *a, **kw: None  # noqa: E731
 
 from autoreg.plugin.install import list_installed_versions
-from autoreg.plugin.layout import plugins_cache_dir, plugins_local_dir, resolve_link
+from autoreg.plugin.layout import (
+    plugin_platform_tag,
+    plugins_cache_dir,
+    plugins_local_dir,
+    resolve_link,
+)
 from autoreg.plugin.manifest import resolve_i18n, semver_sort_key, validate_manifest
 from stitch_backend.core.command_registry import register_command
 from stitch_backend.core.shared_http import shared_ssl_context
+from stitch_backend.domains.security_guard.artifact_binding import (
+    ArtifactBindingError,
+    approved_artifact_digests,
+)
 
 from .activation import ActivationService
 from .community import (
@@ -49,6 +58,7 @@ from .community import (
     install_server_community,
     list_installed_community,
 )
+from .config import server_url
 from .entitlements import (
     get_effective_entitlements,
     get_required_tiers,
@@ -135,6 +145,97 @@ def _rich_metadata(entry: dict[str, Any]) -> dict[str, Any]:
         "homepage": entry.get("homepage"),
         "repository": entry.get("repository"),
     }
+
+
+def _valid_hex64(value: Any) -> bool:
+    return (
+        isinstance(value, str)
+        and len(value) == 64
+        and all(ch in "0123456789abcdef" for ch in value.lower())
+    )
+
+
+def official_install_identity_from_entry(plugin_id: str, entry: dict[str, Any]) -> dict[str, Any]:
+    """Extract the concrete official artifact identity from a manifest entry.
+
+    The checksum is mandatory: it is the only pre-extraction binding for the
+    exact zip bytes the client will install.  Signature metadata is included
+    when available as a second, content-level identity check.
+    """
+    version = str(entry.get("version", ""))
+    if not version:
+        raise ValueError("manifest entry missing version")
+    sha256 = entry.get("package_sha256", entry.get("packageSha256"))
+    if not _valid_hex64(sha256):
+        raise ValueError("manifest entry missing artifact package_sha256")
+
+    platform = plugin_platform_tag()
+    raw_url = entry.get("package_url", entry.get("packageUrl"))
+    if isinstance(raw_url, str) and raw_url:
+        package_url = f"{server_url()}{raw_url}" if raw_url.startswith("/") else raw_url
+    else:
+        from urllib.parse import quote
+
+        package_url = (
+            f"{server_url()}/plugins/{quote(plugin_id, safe='')}/{quote(version, safe='')}"
+            f"?platform={quote(platform, safe='')}"
+        )
+
+    identity: dict[str, Any] = {
+        "officialVersion": version,
+        "officialPackageUrl": package_url,
+        "officialPackageSha256": str(sha256).lower(),
+        "officialArtifactPlatform": platform,
+    }
+    signature = entry.get("package_signature", entry.get("packageSignature"))
+    if isinstance(signature, str) and signature:
+        identity["officialPackageSignature"] = signature
+    variant_index = entry.get("artifact_variant_index", entry.get("artifactVariantIndex"))
+    if isinstance(variant_index, int):
+        identity["officialArtifactVariantIndex"] = variant_index
+    return identity
+
+
+async def resolve_official_install_identity(plugin_id: str) -> dict[str, Any]:
+    """Resolve the current official artifact identity for guard approval binding.
+
+    This intentionally performs a read-only ``GET /manifest`` instead of using
+    ``PluginSyncService.fetch_manifest``: guard evaluation must not advance the
+    activation anti-replay watermark and then make the actual install look like
+    a replay.  The install path still performs the normal anti-replay fetch.
+    """
+    if not plugin_id or not _PLUGIN_ID_RE.fullmatch(plugin_id):
+        raise ValueError("invalid plugin id")
+    base_url = server_url()
+    if not base_url:
+        raise ValueError("distribution server is not configured")
+    state = ActivationService().load()
+    if state is None:
+        raise ValueError("not activated")
+    if state.degraded:
+        raise ValueError("activation degraded")
+
+    async with httpx.AsyncClient(timeout=10.0, verify=shared_ssl_context()) as client:
+        resp = await client.get(
+            f"{base_url}/manifest",
+            params={"platform": plugin_platform_tag()},
+            headers={"Authorization": f"Bearer {state.token}"},
+        )
+        resp.raise_for_status()
+        body = resp.json()
+    if not isinstance(body, dict) or not isinstance(body.get("plugins"), list):
+        raise ValueError("manifest malformed")
+    entry = next(
+        (
+            item
+            for item in body["plugins"]
+            if isinstance(item, dict) and str(item.get("id", "")) == plugin_id
+        ),
+        None,
+    )
+    if entry is None:
+        raise ValueError("plugin not in manifest")
+    return official_install_identity_from_entry(plugin_id, entry)
 
 
 def _dev_mode_on() -> bool:
@@ -568,7 +669,7 @@ async def cmd_get_marketplace(params: dict) -> dict:
     }
 
 
-@register_command("install_marketplace_plugin", risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
+@register_command("install_marketplace_plugin", admin_only=True, risk_categories=("control_plane_mutation", "execution"), approval_class="digest")
 async def cmd_install_marketplace_plugin(params: dict) -> dict:
     """Install a plugin from the official or community channel.
 
@@ -585,7 +686,18 @@ async def cmd_install_marketplace_plugin(params: dict) -> dict:
     if source == "official":
         return await _install_official(plugin_id, params)
     if source == "community":
-        return await _install_community_latest(plugin_id)
+        binding_kwargs: dict[str, Any] = {}
+        if isinstance(params.get("catalogPath"), str):
+            binding_kwargs["approved_path"] = params["catalogPath"]
+        if isinstance(params.get("catalogSha256"), str):
+            binding_kwargs["approved_sha256"] = params["catalogSha256"]
+        if isinstance(params.get("approvedCommitSha"), str):
+            binding_kwargs["approved_commit_sha"] = params["approvedCommitSha"]
+        if isinstance(params.get("catalogReleaseUrl"), str):
+            binding_kwargs["approved_release_url"] = params["catalogReleaseUrl"]
+        if isinstance(params.get("catalogReleaseSha256"), str):
+            binding_kwargs["approved_release_sha256"] = params["catalogReleaseSha256"]
+        return await _install_community_latest(plugin_id, **binding_kwargs)
     return {"success": False, "error": f"unknown source: {source}"}
 
 
@@ -605,6 +717,12 @@ async def _install_official(plugin_id: str, params: dict | None = None) -> dict[
 
     # Dual-path entitlement check.
     params = params or {}
+    try:
+        approval_binding_active = (
+            approved_artifact_digests(params, "install_marketplace_plugin") is not None
+        )
+    except ArtifactBindingError as exc:
+        return {"success": False, "error": str(exc), "reason": "artifact_binding_mismatch"}
     use_grants = _caller_uses_grants(params)
     if use_grants:
         caller_user_id = params.get("_caller_user_id")
@@ -637,9 +755,73 @@ async def _install_official(plugin_id: str, params: dict | None = None) -> dict[
         if not version:
             return {"success": False, "error": "manifest entry missing version"}
 
+        current_identity: dict[str, Any] | None = None
+        try:
+            current_identity = official_install_identity_from_entry(plugin_id, entry)
+        except ValueError as exc:
+            if approval_binding_active:
+                return {
+                    "success": False,
+                    "error": f"approved official artifact identity unavailable: {exc}",
+                    "reason": "artifact_binding_mismatch",
+                }
+
+        if approval_binding_active:
+            identity_keys = (
+                "officialVersion",
+                "officialPackageUrl",
+                "officialPackageSha256",
+                "officialPackageSignature",
+                "officialArtifactPlatform",
+                "officialArtifactVariantIndex",
+            )
+            approved_identity = {
+                key: params[key] for key in identity_keys if key in params
+            }
+            required = {
+                "officialVersion",
+                "officialPackageUrl",
+                "officialPackageSha256",
+                "officialArtifactPlatform",
+            }
+            if not required.issubset(approved_identity):
+                return {
+                    "success": False,
+                    "error": "approved official artifact binding is incomplete",
+                    "reason": "artifact_binding_mismatch",
+                }
+            if current_identity is None or any(
+                current_identity.get(key) != approved_identity.get(key)
+                for key in identity_keys
+            ):
+                return {
+                    "success": False,
+                    "error": "official artifact identity changed after approval",
+                    "reason": "artifact_binding_mismatch",
+                }
+            # Execute the approved version explicitly rather than treating the
+            # freshly read mutable manifest version as the authorized object.
+            version = str(approved_identity["officialVersion"])
+
+        expected_sha256 = (
+            str(current_identity["officialPackageSha256"])
+            if current_identity is not None
+            else None
+        )
+        expected_signature = (
+            str(current_identity["officialPackageSignature"])
+            if current_identity is not None and "officialPackageSignature" in current_identity
+            else None
+        )
+
         try:
             await sync._download_and_install(  # noqa: SLF001 — reuse sync internals
-                plugin_id, version, state.token, state.pubkey
+                plugin_id,
+                version,
+                state.token,
+                state.pubkey,
+                expected_sha256=expected_sha256,
+                expected_signature=expected_signature,
             )
         except httpx.HTTPStatusError as exc:
             status = exc.response.status_code
@@ -661,7 +843,15 @@ async def _install_official(plugin_id: str, params: dict | None = None) -> dict[
     return {"success": True, "error": None}
 
 
-async def _install_community_latest(plugin_id: str) -> dict[str, Any]:
+async def _install_community_latest(
+    plugin_id: str,
+    *,
+    approved_path: str | None = None,
+    approved_sha256: str | None = None,
+    approved_commit_sha: str | None = None,
+    approved_release_url: str | None = None,
+    approved_release_sha256: str | None = None,
+) -> dict[str, Any]:
     """Install the latest community version from the catalog.
 
     Falls back to the distribution server's approved-community listing
@@ -675,10 +865,21 @@ async def _install_community_latest(plugin_id: str) -> dict[str, Any]:
         for e in catalog.get("plugins", [])
         if isinstance(e, dict) and str(e.get("id", "")) == plugin_id
     ]
+    binding_kwargs: dict[str, Any] = {}
+    if approved_release_url is not None:
+        binding_kwargs["approved_release_url"] = approved_release_url
+    if approved_release_sha256 is not None:
+        binding_kwargs["approved_release_sha256"] = approved_release_sha256
     if not versions:
-        return await install_server_community(plugin_id)
+        return await install_server_community(plugin_id, **binding_kwargs)
     latest = max(versions, key=lambda v: _safe_semver(v))
-    return await install_community_plugin(plugin_id, latest)
+    if approved_path is not None:
+        binding_kwargs["approved_path"] = approved_path
+    if approved_sha256 is not None:
+        binding_kwargs["approved_sha256"] = approved_sha256
+    if approved_commit_sha is not None:
+        binding_kwargs["approved_commit_sha"] = approved_commit_sha
+    return await install_community_plugin(plugin_id, latest, **binding_kwargs)
 
 
 @register_command("uninstall_marketplace_plugin", admin_only=True, risk_categories=("control_plane_mutation",), approval_class="once")

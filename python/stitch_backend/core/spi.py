@@ -115,8 +115,14 @@ class TotpProvider(Protocol):
         """
         ...
 
-    async def list_visible_keys(self, owner_id: int | None) -> list[dict[str, Any]]:
-        """Return keys visible to one caller, scoped/group-aware."""
+    async def list_visible_keys(
+        self, owner_id: int | None, caller_role: str | None = None
+    ) -> list[dict[str, Any]]:
+        """Return keys visible to one caller, scoped/group-aware.
+
+        ``caller_role`` is server-resolved trusted context, not user input:
+        owners/admins may receive seeds while other viewers receive metadata.
+        """
         ...
 
 
@@ -409,12 +415,17 @@ class _BuiltinTotp:
 
         return await run_in_read_session(_op)
 
-    async def list_visible_keys(self, owner_id: int | None) -> list[dict[str, Any]]:
+    async def list_visible_keys(
+        self, owner_id: int | None, caller_role: str | None = None
+    ) -> list[dict[str, Any]]:
         from stitch_backend.database import run_in_read_session
         from stitch_backend.domains.totp.commands import cmd_list_totp_keys
 
         async def _op(session):
-            return await cmd_list_totp_keys(session, {"_caller_user_id": owner_id})
+            return await cmd_list_totp_keys(
+                session,
+                {"_caller_user_id": owner_id, "_caller_role": caller_role},
+            )
 
         return await run_in_read_session(_op)
 

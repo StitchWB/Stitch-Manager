@@ -270,9 +270,56 @@ class ProfileSettingsService(BaseService):
         logger.info("[Profiles] Settings saved for alias=%s", alias)
 
     async def delete_settings(
-        self, alias: str, owner_id: int | None = None,
+        self,
+        alias: str,
+        owner_id: int | None = None,
+        caller_role: str | None = None,
     ) -> bool:
-        return await self._repo.delete_by_pk_for_owner(alias, owner_id)
+        """Delete a visible settings row when the caller has mutation authority.
+
+        Visibility deliberately is not mutation authority for shared
+        (NULL-owner) rows: in multi-user mode only an admin/operator may delete
+        them.  Foreign private rows remain invisible and therefore a silent
+        no-op, preserving the existing no-existence-leak contract.  The
+        dispatcher's local-operator exception supplies the admin role for the
+        auth-disabled desktop path, so absence of a role is not treated as
+        proof of a local operator here.
+        """
+        shared_delete_allowed = caller_role == "admin"
+        if owner_id is None and not shared_delete_allowed:
+            return False
+        row = await self._repo.get_by_pk_for_owner(alias, owner_id)
+        if row is None:
+            return False
+        if (
+            owner_id is not None
+            and row.owner_id != owner_id
+            and not shared_delete_allowed
+        ):
+            return False
+        await self._db.delete(row)
+        await self._db.flush()
+        return True
+
+    async def can_mutate_profile_alias(
+        self,
+        alias: str,
+        owner_id: int | None = None,
+        caller_role: str | None = None,
+    ) -> bool:
+        """Whether the caller may mutate the owner-tracked profile alias.
+
+        Admins retain operator authority.  Otherwise the caller must own the
+        settings row: shared rows and fingerprint-only legacy aliases have no
+        non-admin owner because fingerprint files themselves predate per-user
+        ownership metadata.
+        """
+        if caller_role == "admin":
+            return True
+        if owner_id is None:
+            return False
+        row = await self._repo.get_by_pk_for_owner(alias, owner_id)
+        return row is not None and row.owner_id == owner_id
 
     async def list_setting_aliases(
         self, owner_id: int | None = None,

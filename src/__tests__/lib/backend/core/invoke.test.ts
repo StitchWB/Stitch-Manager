@@ -3,7 +3,13 @@
  */
 
 import { describe, it, expect, jest, beforeEach, afterEach } from '@jest/globals';
-import { safeInvoke, safeInvokeWithRetry, batchInvoke } from '../../../../lib/backend/core/invoke';
+import {
+  safeInvoke,
+  safeInvokeWithRetry,
+  batchInvoke,
+  _resetForTests,
+  _responseCacheSizeForTests,
+} from '../../../../lib/backend/core/invoke';
 import { BackendError } from '../../../../lib/backend/core/types';
 
 // Helper: create a mock fetch response
@@ -26,6 +32,7 @@ const originalFetch = globalThis.fetch;
 describe('safeInvoke', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    _resetForTests();
   });
 
   afterEach(() => {
@@ -150,6 +157,35 @@ describe('safeInvoke', () => {
     expect(message).not.toContain('Traceback');
     expect(message).not.toContain('super secret internals');
   });
+
+  it('does not retain noCache request keys or secret-bearing values in the response cache', async () => {
+    globalThis.fetch = mockFetchOk({ token: 'secret-value' }) as typeof fetch;
+
+    await safeInvoke('secret_bearing_cmd', { token: 'secret-value' }, { noCache: true });
+    await safeInvoke('secret_bearing_cmd', { token: 'secret-value' }, { noCache: true });
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    expect(_responseCacheSizeForTests()).toBe(0);
+  });
+
+  it('evicts expired response-cache entries instead of retaining their keys indefinitely', async () => {
+    let now = 1_000;
+    const dateNowSpy = jest.spyOn(Date, 'now').mockImplementation(() => now);
+    globalThis.fetch = mockFetchOk({ ok: true }) as typeof fetch;
+
+    try {
+      await safeInvoke('cache_expire_probe_a', { token: 'would-expire' });
+      expect(_responseCacheSizeForTests()).toBe(1);
+
+      now += 100;
+      await safeInvoke('cache_expire_probe_b');
+
+      // The expired A entry was pruned before B was inserted; only B remains.
+      expect(_responseCacheSizeForTests()).toBe(1);
+    } finally {
+      dateNowSpy.mockRestore();
+    }
+  });
 });
 
 describe('safeInvokeWithRetry', () => {
@@ -211,6 +247,7 @@ describe('safeInvokeWithRetry', () => {
 describe('batchInvoke', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    _resetForTests();
   });
 
   afterEach(() => {

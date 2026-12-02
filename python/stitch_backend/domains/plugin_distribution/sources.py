@@ -67,6 +67,9 @@ class PluginSourceSpec:
     release: tag name (release mode, informational).
     expected_sha256: required for release mode (checksum verify before
         extract).  Optional for git (commit SHA is pinned post-clone).
+    expected_commit_sha: optional git commit SHA that the cloned HEAD must
+        match exactly.  Used when an approval flow resolved a mutable ref and
+        execution must remain bound to that approved commit.
     auth_token: optional Bearer token sent on the release download.  Callers
         must only set it for first-party URLs (e.g. the distribution
         server's ``/community-pkg/``) — it is attached verbatim.
@@ -78,6 +81,9 @@ class PluginSourceSpec:
     release: str | None = None
     expected_sha256: str | None = None
     auth_token: str | None = None
+    # Appended after the existing fields so positional construction by older
+    # callers keeps the pre-change argument meanings.
+    expected_commit_sha: str | None = None
 
 
 class SourceError(Exception):
@@ -117,6 +123,19 @@ def _fetch_git(spec: PluginSourceSpec, dest_dir: Path) -> Path:
     try:
         _git_clone(spec.url, ref, tmp_clone)
         commit_sha = _git_rev_parse(tmp_clone)
+        if spec.expected_commit_sha is not None:
+            expected_commit = spec.expected_commit_sha.lower()
+            if not _looks_like_sha(expected_commit):
+                raise SourceError(
+                    "bad_expected_commit",
+                    "git expected_commit_sha must be a 40-character hex commit SHA",
+                )
+            if commit_sha.lower() != expected_commit:
+                raise SourceError(
+                    "commit_mismatch",
+                    "git commit mismatch after clone: "
+                    f"expected {expected_commit}, got {commit_sha.lower()}",
+                )
 
         pkg_dir = _find_package_dir(tmp_clone)
         if pkg_dir is None:
@@ -432,6 +451,18 @@ async def install_from_source(
                     "success": False,
                     "error": "git fetch produced no pinned commit SHA",
                     "reason": "no_pinned_sha",
+                }
+            if spec.expected_commit_sha is not None and pinned.lower() != spec.expected_commit_sha.lower():
+                # ``_fetch_git`` performs this check immediately after clone;
+                # repeat it at the install trust boundary so a custom/mocked
+                # fetch path cannot widen the approved artifact binding.
+                return {
+                    "success": False,
+                    "error": (
+                        "git commit mismatch after clone: "
+                        f"expected {spec.expected_commit_sha.lower()}, got {pinned.lower()}"
+                    ),
+                    "reason": "commit_mismatch",
                 }
             if pin_gate is not None:
                 gate_error = pin_gate(pinned)

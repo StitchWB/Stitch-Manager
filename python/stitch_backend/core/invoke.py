@@ -160,6 +160,14 @@ def _apply_trusted_caller(args: dict, trusted_caller: dict[str, Any] | None) -> 
                 clean[key] = value
     if clean.get("_caller_role") is None:
         clean["_caller_role"] = (os.getenv("STITCH_COMMAND_CALLER_ROLE") or "agent").strip().lower() or "agent"
+    # Transport provenance: this invoke layer is only reachable through the
+    # local CLI / MCP surfaces — never through the network API (the HTTP
+    # dispatcher calls handlers directly and strips every client-supplied
+    # ``_caller_*`` key, so this marker is unforgeable from the network).
+    # Security-sensitive bootstrap paths use it to distinguish a same-user
+    # local operator shell from network automation.
+    if clean.get("_caller_transport") is None:
+        clean["_caller_transport"] = "local"
     return clean
 
 

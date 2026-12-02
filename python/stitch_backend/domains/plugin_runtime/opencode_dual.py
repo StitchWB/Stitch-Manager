@@ -31,6 +31,7 @@ from stitch_backend.domains.plugin_runtime.dual_error import (
     raise_plugin_unavailable,
     require_plugin_entitlement,
 )
+from stitch_backend.domains.plugin_runtime.identity import plugin_forward_params
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ async def try_opencode_dual_route(
     await require_plugin_entitlement(OPENCODE_PLUGIN_ID, body)
 
     # Strip internal dispatcher keys before forwarding to the plugin.
-    params = {k: v for k, v in body.items() if not k.startswith("_")}
+    params = plugin_forward_params(body)
 
     try:
         return await host.call(plugin_cmd, params)

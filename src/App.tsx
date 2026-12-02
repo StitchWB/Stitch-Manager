@@ -652,8 +652,8 @@ function App() {
             <Route path="/mail" element={<SectionRoute section="section.mail"><Mail /></SectionRoute>} />
             <Route path="/settings" element={<SectionRoute section="section.settings"><Settings /></SectionRoute>} />
             <Route path="/logs" element={<SectionRoute section="section.logs"><Logs /></SectionRoute>} />
-            <Route path="/scenarios" element={<Scenarios />} />
-            <Route path="/tools" element={<Tools />} />
+            <Route path="/scenarios" element={<SectionRoute section="section.scenarios"><Scenarios /></SectionRoute>} />
+            <Route path="/tools" element={<SectionRoute section="section.tools"><Tools /></SectionRoute>} />
             <Route path="/totp" element={<SectionRoute section="section.totp"><Totp /></SectionRoute>} />
             {/* Admin zone — guarded by AdminRoute */}
             <Route path="/admin" element={<AdminRoute><AdminOverview /></AdminRoute>} />

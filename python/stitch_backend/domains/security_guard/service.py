@@ -30,6 +30,7 @@ from .approvals import (
     queue_pending,
     reject_pending,
 )
+from .artifact_binding import attach_artifact_binding, strip_artifact_binding
 from .policy import (
     _CONTROL_PLANE_COMMANDS,
     _SECRET_ACCESS_COMMANDS,
@@ -265,12 +266,18 @@ def catalog_install_binding_params(
 
     Marketplace/community install commands carry only ``id``/``version``.  Without
     resolving the catalog entry, an approval would be for a mutable indirection
-    rather than for the artifact bytes/ref that will be installed.  The returned
-    copy is used only for fingerprinting; execution still uses the original
-    command parameters and must resolve to the same catalog state on retry.
+    rather than for the artifact bytes/ref that will be installed.  Resolution
+    failure is explicit (``artifactBindingError``) so the guard can fail closed
+    instead of queueing that bare mutable indirection.
     """
     if name not in {"install_marketplace_plugin", "install_community_plugin"}:
         return params
+
+    def unbound(reason: str) -> dict[str, Any]:
+        bound = dict(params)
+        bound["artifactBindingError"] = reason
+        return bound
+
     try:
         from stitch_backend.domains.plugin_distribution.community import (
             _find_catalog_entry,
@@ -281,7 +288,7 @@ def catalog_install_binding_params(
 
         plugin_id = str(params.get("id", ""))
         if not plugin_id:
-            return params
+            return unbound("catalog plugin id is missing")
         version = params.get("version")
         if catalog is None:
             catalog = fetch_catalog()
@@ -294,15 +301,19 @@ def catalog_install_binding_params(
                 if isinstance(e, dict) and str(e.get("id", "")) == plugin_id
             ]
             if not versions:
-                return params
+                return unbound("community catalog entry could not be resolved")
             version = max(versions, key=_safe_semver)
         if version is None:
-            return params
+            return unbound("catalog plugin version is missing")
         entry = _find_catalog_entry(catalog, plugin_id, str(version))
         if entry is None:
-            return params
+            return unbound("community catalog entry could not be resolved")
         parsed = _parse_source(entry)
+        if parsed.get("kind") == "malformed":
+            return unbound(f"community catalog source is malformed: {parsed.get('reason', 'unknown')}")
+
         bound = dict(params)
+        bound["catalogSourceKind"] = str(parsed.get("kind", "unknown"))
         if parsed.get("kind") == "git":
             bound["url"] = parsed["url"]
             bound["ref"] = parsed["ref"]
@@ -310,28 +321,62 @@ def catalog_install_binding_params(
             bound["release"] = str(version)
             bound["expected_sha256"] = parsed["sha256"]
             bound["url"] = parsed["url"]
+        elif parsed.get("kind") == "none":
+            # Legacy zip entries have no source object.  Their mutable catalog
+            # indirection is the pair (archive member path, canonical package
+            # sha256), so both values must become approval fingerprint material.
+            # They are deliberately not named plain ``path``: that key is used
+            # for local artifact digests and must never cause a catalog-relative
+            # member path to be interpreted as a local filesystem path.
+            rel_path = entry.get("path")
+            sha256 = entry.get("sha256")
+            if not isinstance(rel_path, str) or not rel_path:
+                return unbound("legacy community catalog entry has no package path")
+            if not isinstance(sha256, str) or not sha256:
+                return unbound("legacy community catalog entry has no package sha256")
+            bound["catalogPath"] = rel_path
+            bound["catalogSha256"] = sha256
+        else:
+            return unbound("community catalog source kind is unknown")
         return bound
-    except Exception:
+    except Exception as exc:
         logger.debug("catalog artifact binding resolution failed for %s", name, exc_info=True)
-        return params
+        return unbound(f"community catalog resolution failed: {type(exc).__name__}")
 
 
 async def resolve_catalog_install_binding_params(name: str, params: dict[str, Any]) -> dict[str, Any]:
-    """Resolve catalog install identity, including the server-catalog fallback.
+    """Resolve marketplace/catalog artifact identity before approval queueing.
 
     ``install_marketplace_plugin(source='community')`` falls back at execution
     time from the GitHub community catalog to the distribution server's
-    approved-community catalog.  The guard must resolve the same indirection;
-    otherwise an approval for that path is still just approval of a mutable
-    plugin id.  This lookup is async because the server catalog is an HTTP
-    resource.  Failure degrades to the GitHub-catalog/unbound result rather
-    than making ordinary guard evaluation network-critical.
+    approved-community catalog.  Official installs resolve the distribution
+    manifest's concrete package identity.  Any failure is represented as
+    ``artifactBindingError`` so the caller can block rather than approving a
+    mutable plugin-id indirection.
     """
+    if name == "install_marketplace_plugin" and str(params.get("source", "")) == "official":
+        try:
+            from stitch_backend.domains.plugin_distribution.marketplace_commands import (
+                resolve_official_install_identity,
+            )
+
+            identity = await resolve_official_install_identity(str(params.get("id", "")))
+            bound = dict(params)
+            bound.update(identity)
+            return bound
+        except Exception as exc:
+            logger.debug("official artifact binding resolution failed", exc_info=True)
+            bound = dict(params)
+            bound["artifactBindingError"] = (
+                f"official artifact identity could not be resolved ({type(exc).__name__})"
+            )
+            return bound
+
     bound = catalog_install_binding_params(name, params)
     if (
-        bound is not params
-        or name != "install_marketplace_plugin"
+        name != "install_marketplace_plugin"
         or str(params.get("source", "")) != "community"
+        or "artifactBindingError" not in bound
     ):
         return bound
     try:
@@ -339,17 +384,20 @@ async def resolve_catalog_install_binding_params(name: str, params: dict[str, An
 
         server_catalog = await fetch_server_catalog()
         server_bound = catalog_install_binding_params(name, params, catalog=server_catalog)
-        if server_bound is not params:
+        if "artifactBindingError" not in server_bound:
             server_bound["catalogChannel"] = "server-approved-community"
-        return server_bound
+            return server_bound
     except Exception:
         logger.debug("server catalog binding resolution failed for %s", name, exc_info=True)
-        return bound
+    return bound
 
 
 async def guard_command(name: str, params: dict[str, Any], caller_role: str | None) -> Assessment:
     """Assess one command. Never raises; ordinary work must not break."""
     try:
+        # Artifact execution bindings are produced only after this guard consumes
+        # a matching one-shot approval.  They are never caller-controlled input.
+        strip_artifact_binding(params)
         cfg = await get_config()
         mode = cfg["mode"]
         if mode == GuardMode.OFF:
@@ -358,9 +406,21 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
         if assessment.decision == Decision.DEFER:
             binding_params = await resolve_catalog_install_binding_params(name, params)
             artifact_digests = _artifact_digests(binding_params)
+            if isinstance(binding_params.get("artifactBindingError"), str):
+                assessment = replace(
+                    assessment,
+                    decision=Decision.BLOCK,
+                    reason=(
+                        f"{assessment.reason}; cannot bind artifact identity: "
+                        f"{binding_params['artifactBindingError']}"
+                    ),
+                )
+                if _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg["minSeverity"])):
+                    await record_event(name, params, caller_role, assessment, mode)
+                return assessment
             resolved_remote_ref = artifact_digests.get("remoteArtifact.urlRef")
             if (
-                name == "install_plugin_from_source"
+                name in {"install_plugin_from_source", "install_community_plugin", "install_marketplace_plugin"}
                 and isinstance(resolved_remote_ref, str)
                 and len(resolved_remote_ref) == 40
                 and all(ch in "0123456789abcdef" for ch in resolved_remote_ref.lower())
@@ -368,10 +428,43 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                 # Bind execution to the exact commit that was approved rather
                 # than cloning the mutable branch/tag again after approval.
                 # The dispatcher passes this same params object to the command,
-                # so rewriting here closes the approval-to-clone race.
+                # so rewriting here closes the approval-to-clone race.  Catalog
+                # installs do not accept ``ref`` as a caller input; carry the
+                # approved resolution explicitly so their execution layer can
+                # checkout + verify that commit instead of trusting a fresh
+                # catalog/ref lookup.
                 binding_params["ref"] = resolved_remote_ref
-                params["ref"] = resolved_remote_ref
+                if name == "install_plugin_from_source":
+                    params["ref"] = resolved_remote_ref
+                else:
+                    binding_params["approvedCommitSha"] = resolved_remote_ref
+                    params["approvedCommitSha"] = resolved_remote_ref
                 artifact_digests = _artifact_digests(binding_params)
+            for binding_key in (
+                "catalogPath",
+                "catalogSha256",
+                "officialVersion",
+                "officialPackageUrl",
+                "officialPackageSha256",
+                "officialPackageSignature",
+                "officialArtifactPlatform",
+                "officialArtifactVariantIndex",
+            ):
+                if binding_key in binding_params:
+                    # Keep the artifact identity with the command invocation.
+                    # Execution validates it against the catalog/manifest entry it uses,
+                    # then works from the copied values rather than re-reading
+                    # mutable feed fields after the guard decision.
+                    params[binding_key] = binding_params[binding_key]
+            if binding_params.get("catalogSourceKind") == "release":
+                # Execution aliases for the already fingerprinted release identity.
+                # Include them in the fingerprint as deterministic aliases as well:
+                # the first guard call copies them into ``params``, so a retry would
+                # otherwise carry caller-visible keys that were absent on queueing.
+                binding_params["catalogReleaseUrl"] = binding_params.get("url")
+                binding_params["catalogReleaseSha256"] = binding_params.get("expected_sha256")
+                params["catalogReleaseUrl"] = binding_params["catalogReleaseUrl"]
+                params["catalogReleaseSha256"] = binding_params["catalogReleaseSha256"]
             fingerprint = action_fingerprint(
                 name,
                 binding_params,
@@ -414,6 +507,16 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     reason=f"{assessment.reason}; exact action rejected by operator",
                 )
             elif consume_approved(fingerprint):
+                # The digest manifest was measured before consumption and is the
+                # byte identity that made this retry exactly match the approved
+                # fingerprint.  Carry it into the handler so execution re-checks
+                # those bytes instead of trusting the mutable path again.
+                attach_artifact_binding(
+                    params,
+                    command=name,
+                    fingerprint=fingerprint,
+                    artifact_digests=artifact_digests,
+                )
                 assessment = replace(
                     assessment,
                     decision=Decision.ALLOW,
@@ -431,6 +534,16 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     "version",
                     "source",
                     "catalogChannel",
+                    "catalogSourceKind",
+                    "catalogPath",
+                    "catalogSha256",
+                    "approvedCommitSha",
+                    "officialVersion",
+                    "officialPackageUrl",
+                    "officialPackageSha256",
+                    "officialPackageSignature",
+                    "officialArtifactPlatform",
+                    "officialArtifactVariantIndex",
                     "url",
                     "ref",
                     "release",

@@ -48,16 +48,21 @@ def websocket_origin_allowed(origin: str | None, allowed_origins: set[str]) -> b
 
 
 async def websocket_user(ws: WebSocket):
-    """Resolve the authenticated websocket user, or ``None`` in desktop mode.
+    """Resolve the authenticated websocket user, or ``None`` for a local desktop owner.
 
     ``None`` is ambiguous by design at this layer: callers combine it with
-    ``websocket_authorized`` for admission.  In authenticated web mode a
-    resolved user object enables per-user event filtering below.
+    ``websocket_authorized`` for admission.  Remote or untrusted-proxy clients
+    do not receive the desktop machine-owner shortcut merely because
+    ``desktop_mode`` is set; their session cookie/token is still resolved so
+    authenticated remote users can be admitted and filtered as themselves.
     """
     from stitch_backend.config import get_settings
+    from stitch_backend.core.net_boundary import is_local_operator_connection
 
     settings = get_settings()
-    if not settings.auth_enabled or settings.desktop_mode:
+    if not settings.auth_enabled:
+        return None
+    if settings.desktop_mode and is_local_operator_connection(ws, settings):
         return None
 
     from stitch_backend.database import get_db
@@ -75,16 +80,22 @@ async def websocket_user(ws: WebSocket):
 
 
 async def websocket_authorized(ws: WebSocket) -> bool:
-    """Require a valid user session on authenticated non-desktop deployments.
+    """Require a valid session except for a genuine local machine-owner transport.
 
-    Desktop mode intentionally keeps the local machine-owner trust model.  Web
-    deployments must not broadcast operational events to an unauthenticated
-    network client merely because it can reach the port.
+    Desktop mode intentionally keeps the local loopback machine-owner UX, but
+    it is not a network authorization bypass: remote peers and clients behind
+    an untrusted proxy must authenticate even when ``desktop_mode=True``.  When
+    auth is disabled entirely there is no credential to check, so only the
+    local transport is admitted.
     """
     from stitch_backend.config import get_settings
+    from stitch_backend.core.net_boundary import is_local_operator_connection
 
     settings = get_settings()
-    if not settings.auth_enabled or settings.desktop_mode:
+    local_operator = is_local_operator_connection(ws, settings)
+    if not settings.auth_enabled:
+        return local_operator
+    if settings.desktop_mode and local_operator:
         return True
 
     return await websocket_user(ws) is not None

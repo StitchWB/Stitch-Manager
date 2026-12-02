@@ -590,6 +590,10 @@ async def test_operator_password_bootstrap_and_rotation(monkeypatch) -> None:
         "newOperatorPassword": "first-secret",
         "operatorInitiated": True,
         "_caller_role": "admin",
+        # Zero-state bootstrap is closed on the network API; the local
+        # CLI/MCP invoke layer marks its calls with this server-injected
+        # transport provenance.
+        "_caller_transport": "local",
     })
     assert result["success"] is True
     assert stored == ["first-secret"]

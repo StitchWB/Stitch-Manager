@@ -29,6 +29,7 @@ from stitch_backend.core.command_registry import (
     get_command_handler,
     register_command,
 )
+from stitch_backend.domains.plugin_runtime.identity import plugin_forward_params
 
 logger = logging.getLogger(__name__)
 
@@ -98,9 +99,7 @@ async def try_totp_route(name: str, body: dict[str, Any]) -> Any:
         return _FALLTHROUGH
 
     # Strip internal dispatcher keys, then forward caller identity.
-    params = {k: v for k, v in body.items() if not k.startswith("_")}
-    params["caller_user_id"] = body.get("_caller_user_id")
-    params["caller_role"] = body.get("_caller_role")
+    params = plugin_forward_params(body)
 
     try:
         return await host.call(plugin_cmd, params)
@@ -213,5 +212,15 @@ async def cmd_migrate_totp_to_plugin(params: dict[str, Any]) -> dict[str, Any]:
         )
 
     rows = await _read_core_totp_rows()
-    result = await host.call("import_secrets", {"rows": rows})
+    from autoreg.plugin.rpc import RpcCallError
+
+    try:
+        result = await host.call("_spi_import_secrets", {"rows": rows})
+    except RpcCallError as exc:
+        if exc.code != -32601:  # method not found → older plugin child below
+            raise
+        # Backward compatibility during plugin upgrades: older children only
+        # register the legacy name.  This remains host-internal because the
+        # user-facing bridge enforces contributions.commands before host.call.
+        result = await host.call("import_secrets", {"rows": rows})
     return {"rows": len(rows), "plugin": result}

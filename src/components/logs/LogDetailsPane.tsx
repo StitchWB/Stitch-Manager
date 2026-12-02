@@ -4,7 +4,8 @@ import { useUIPreferencesStore } from '../../stores/uiPreferences';
 import { useUIState } from '../../hooks/useUIState';
 import { t } from '../../lib/i18n';
 import { cn, formatDateTime } from '../../lib/utils';
-import { copyToClipboard as copyTextToClipboard } from '@/lib/backend/modules/utils';
+import { copyToClipboard as copyTextToClipboard } from '@/hooks/useCopyToClipboard';
+import { containsTokenLikeSecret } from '@/lib/utils/sensitiveData';
 import { Badge, Button, Modal } from '@/components/ui';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 
@@ -183,7 +184,12 @@ export function LogDetailsPane({ onCopyMessage }: LogDetailsPaneProps) {
           variant="secondary"
           onClick={() => {
             const payload = JSON.stringify(selectedLog, null, 2);
-            void copyTextToClipboard({ text: payload });
+            const sensitive = containsTokenLikeSecret(selectedLog);
+            void copyTextToClipboard(payload, {
+              sensitive,
+              requireConfirmation: sensitive,
+              autoClear: sensitive,
+            });
           }}
         >
           {t('logs.copyJson')}

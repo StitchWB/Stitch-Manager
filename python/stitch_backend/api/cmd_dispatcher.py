@@ -87,15 +87,23 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
     # opencode/radar/cards dual routes, and the fallthrough command-registry
     # handler) receives the AUTHENTICATED identity.  Body-supplied
     # ``_caller_*`` keys from the client are OVERWRITTEN — never trusted.
-    # Auth disabled (single-trusted-user desktop) → caller is admin; a
-    # guest session (auth on, no user) resolves to None (below every tier).
-    caller_role: str | None = "admin"
+    # Auth disabled (single-trusted-user desktop) → caller is admin only for
+    # a genuine local transport.  A remote network peer must never inherit the
+    # machine-owner trust domain merely because the process is running in a
+    # desktop/dev auth configuration.  A guest session (auth on, no user)
+    # resolves to None (below every tier) unless the same local-transport
+    # desktop exception applies.
+    from stitch_backend.config import get_settings
+    from stitch_backend.core.net_boundary import is_local_operator_connection
+
+    settings = get_settings()
+    local_operator = is_local_operator_connection(request, settings)
+    caller_role: str | None = "admin" if not settings.auth_enabled and local_operator else None
     caller_user_id: int | None = None
     caller_username: str | None = None
     caller_telegram_id: int | None = None
-    from stitch_backend.config import get_settings
 
-    if get_settings().auth_enabled:
+    if settings.auth_enabled:
         from stitch_backend.domains.auth.router import _current_user_optional
 
         user, preview_role, _raw = await _current_user_optional(request)
@@ -107,11 +115,11 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
         caller_user_id = user.id if user is not None else None
         caller_username = user.username if user is not None else None
         caller_telegram_id = user.telegram_id if user is not None else None
-        if user is None and get_settings().desktop_mode:
+        if user is None and settings.desktop_mode and local_operator:
             # Desktop guest (auth on, no session, desktop launcher): the local
             # machine is the trusted owner — act as admin, same as the
-            # auth-disabled desktop path.  Web guests (desktop_mode unset)
-            # stay None — below every tier.
+            # auth-disabled desktop path.  Remote/untrusted-proxy guests stay
+            # None even when desktop_mode is set.
             caller_role = "admin"
     # Remove client-supplied caller metadata at every nesting level, then
     # overwrite the top-level keys with server-resolved identity.  Nested

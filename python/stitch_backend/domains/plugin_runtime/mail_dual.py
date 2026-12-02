@@ -32,6 +32,7 @@ from stitch_backend.domains.plugin_runtime.dual_error import (
     raise_plugin_unavailable,
     require_plugin_entitlement,
 )
+from stitch_backend.domains.plugin_runtime.identity import plugin_forward_params
 
 logger = logging.getLogger(__name__)
 
@@ -119,9 +120,7 @@ async def try_mail_dual_route(
     await require_plugin_entitlement(MAIL_PLUGIN_ID, body)
 
     # Strip internal dispatcher keys, then forward caller identity.
-    params = {k: v for k, v in body.items() if not k.startswith("_")}
-    params["caller_user_id"] = body.get("_caller_user_id")
-    params["caller_role"] = body.get("_caller_role")
+    params = plugin_forward_params(body)
 
     try:
         return await host.call(plugin_cmd, params)

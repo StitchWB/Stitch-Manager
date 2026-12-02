@@ -14,9 +14,11 @@ import { DatabaseSection } from './DatabaseSection';
 import { TelemetrySection } from './TelemetrySection';
 import { SecurityGuardSection } from './SecurityGuardSection';
 import { saveSettingsSlice, useDebouncedSave } from './shared';
+import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
 
 export function SystemSection() {
   const { copy } = useCopyToClipboard();
+  const operatorPrompt = useOperatorPasswordPrompt();
 
   const authEnabled = useAuthStore(state => state.enabled);
   const authUser = useAuthStore(state => state.user);
@@ -127,7 +129,9 @@ export function SystemSection() {
               setEnforceLoginDraft(v);
               setPolicyBusy(true);
               try {
-                const operatorPassword = window.prompt(t('settings.securityGuard.operatorPasswordPrompt')) || undefined;
+                const operatorPassword = await operatorPrompt.requestPassword({
+                  description: t('settings.authPolicy.title'),
+                }) ?? undefined;
                 if (!operatorPassword) {
                   setEnforceLoginDraft(prev);
                   return;
@@ -145,6 +149,7 @@ export function SystemSection() {
           />
         </div>
       )}
+      {operatorPrompt.promptModal}
     </>
   );
 }

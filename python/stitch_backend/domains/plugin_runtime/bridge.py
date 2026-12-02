@@ -32,6 +32,7 @@ from stitch_backend.domains.plugin_runtime import (
     get_manifest,
 )
 from stitch_backend.domains.plugin_runtime.host import SUPPORTED_CAPABILITIES
+from stitch_backend.domains.plugin_runtime.identity import plugin_forward_params
 from stitch_backend.domains.plugin_runtime.runtime_state import (
     is_plugin_disabled,
     set_plugin_disabled,
@@ -157,9 +158,7 @@ async def call_plugin_command(name: str, body: dict[str, Any]) -> Any:
 
     # Strip internal dispatcher keys, then forward caller identity so
     # plugins can scope rows by owner (parallel to totp_dual / mail_dual).
-    params = {k: v for k, v in body.items() if not k.startswith("_")}
-    params["caller_user_id"] = body.get("_caller_user_id")
-    params["caller_role"] = body.get("_caller_role")
+    params = plugin_forward_params(body)
 
     # Host-served metrics: short-circuit before the RPC call so the
     # child process is not touched (the host tracks counters around

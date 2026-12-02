@@ -132,6 +132,15 @@ async function clickRowDelete(rowIndex = 0) {
   });
 }
 
+async function submitOperatorPassword(password = 'pw') {
+  const input = await screen.findByLabelText(/Current operator\/account password/);
+  expect(input).toHaveAttribute('type', 'password');
+  fireEvent.change(input, { target: { value: password } });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+  });
+}
+
 function renderPage(initialEntries = ['/users']) {
   return render(
     <MemoryRouter initialEntries={initialEntries}>
@@ -279,7 +288,6 @@ describe('Users page — row kebab menu', () => {
 describe('Users page — impact-aware delete', () => {
   beforeEach(() => {
     jest.clearAllMocks();
-    jest.spyOn(window, 'prompt').mockReturnValue('pw');
   });
 
   it('deletes without transfer_to when the impact preview is empty', async () => {
@@ -288,6 +296,7 @@ describe('Users page — impact-aware delete', () => {
     await waitFor(() => expect(screen.getByText('alice')).toBeTruthy());
 
     await clickRowDelete(0);
+    await submitOperatorPassword('pw');
 
     await waitFor(() => expect(findDeleteCall(fetchMock)).toBeTruthy());
     expect(askConfirm).toHaveBeenCalled();
@@ -332,6 +341,7 @@ describe('Users page — impact-aware delete', () => {
     await act(async () => {
       fireEvent.click(confirmBtn);
     });
+    await submitOperatorPassword('pw');
 
     await waitFor(() => expect(findDeleteCall(fetchMock)).toBeTruthy());
     expect(findDeleteCall(fetchMock)![0]).toContain('/api/auth/users/1?transfer_to=2');
@@ -346,6 +356,7 @@ describe('Users page — impact-aware delete', () => {
     await waitFor(() => expect(screen.getByText('alice')).toBeTruthy());
 
     await clickRowDelete(0);
+    await submitOperatorPassword('pw');
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith('User gained new groups meanwhile');

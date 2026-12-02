@@ -184,10 +184,24 @@ class Settings(BaseSettings):
     )
     # Desktop mode marker (set by the desktop launcher / dev launcher).  A
     # guest session on a desktop backend is the machine owner → admin caller
-    # context.  Never set on the VDS (web guests must stay below every tier).
+    # context, but only when the network transport itself is genuinely local
+    # (see stitch_backend.core.net_boundary).  Never set on the VDS (web guests
+    # must stay below every tier).
     desktop_mode: bool = Field(
         False,
         validation_alias=AliasChoices("desktop_mode", "STITCH_DESKTOP_MODE"),
+    )
+    # Comma-separated CIDRs of reverse proxies whose forwarding headers may be
+    # trusted (for example ``127.0.0.1/32,::1/128`` for a correctly configured
+    # local proxy, or the LAN IP of an upstream proxy).  Empty is intentionally
+    # fail-closed: client-supplied XFF is ignored for identity/throttle trust.
+    # A trusted proxy must overwrite XFF or append the immediate client IP;
+    # passing a client-supplied chain through unchanged remains spoofable.
+    trusted_proxy_cidrs: str = Field(
+        "",
+        validation_alias=AliasChoices(
+            "trusted_proxy_cidrs", "STITCH_TRUSTED_PROXY_CIDRS", "TRUSTED_PROXY_CIDRS"
+        ),
     )
     # Domain-binding gate (desktop).  When ``True``, the desktop (auth
     # disabled, no caller context) no longer gets the ``{"*"}`` wildcard:
@@ -207,6 +221,26 @@ class Settings(BaseSettings):
     admin_password: str | None = Field(
         None,
         validation_alias=AliasChoices("admin_password", "STITCH_ADMIN_PASSWORD"),
+    )
+    # Bootstrap only — used by the lifespan to seed the dedicated security
+    # operator approval password hash when none is configured yet.  Never
+    # logged.  Reads ``STITCH_OPERATOR_PASSWORD`` (the same variable the
+    # ``create-admin`` CLI accepts as operator proof).  Once seeded, the
+    # dedicated password is the only accepted operator approval proof
+    # (capability split) — set this only when that separation is intended.
+    operator_password: str | None = Field(
+        None,
+        validation_alias=AliasChoices("operator_password", "STITCH_OPERATOR_PASSWORD"),
+    )
+    # Out-of-band bootstrap token for the unauthenticated first-admin setup
+    # endpoint.  ``POST /api/auth/setup`` is loopback-only by default; a
+    # network-reachable instance (VDS) either uses the ``create-admin`` CLI
+    # over SSH, or configures this token out-of-band and provides it as the
+    # ``setupToken`` body field / ``X-Setup-Token`` header.  Empty means no
+    # remote setup is possible at all (fail-closed).  Never logged.
+    setup_token: str = Field(
+        "",
+        validation_alias=AliasChoices("setup_token", "STITCH_SETUP_TOKEN"),
     )
     # Shared admin secret (X-Admin-Key) used by the Telegram bot to manage web
     # accounts (set password / sync username). Same value as the distribution

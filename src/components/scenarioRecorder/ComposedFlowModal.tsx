@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useUIState } from '@/hooks/useUIState';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import { toast } from 'sonner';
 import {
   deleteComposedFlow,
@@ -39,6 +40,7 @@ export function ComposedFlowModal({ alias, isOpen, onClose }: ComposedFlowModalP
   const [selectedFlowId, setSelectedFlowId] = useState<string>('');
   const [flow, setFlow] = useState<ComposedFlow | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
+  const canExecuteHostJobs = useEffectiveAdmin();
 
   const updateFlow = useCallback((fn: (prev: ComposedFlow) => ComposedFlow) => {
     setFlow((prev) => {
@@ -164,6 +166,12 @@ export function ComposedFlowModal({ alias, isOpen, onClose }: ComposedFlowModalP
   }, [alias, flow, refresh]);
 
   const runFlow = useCallback(async () => {
+    if (!canExecuteHostJobs) {
+      const message = 'Host execution requires an admin role';
+      setRunState({ jobId: null, status: 'error', error: message, lastJobStatus: null });
+      toast.error(message);
+      return;
+    }
     if (!flow || !alias) return;
     const validation = validateComposedFlow(flow);
     if (!validation.canRun) {
@@ -223,7 +231,7 @@ export function ComposedFlowModal({ alias, isOpen, onClose }: ComposedFlowModalP
       });
       toast.error(error instanceof Error ? error.message : 'Failed to start composed flow');
     }
-  }, [alias, flow, setRunState]);
+  }, [alias, canExecuteHostJobs, flow, setRunState]);
 
   const createSchedulerTaskFromFlow = useCallback(() => {
     if (!flow || !alias) {

@@ -91,10 +91,24 @@ async def load_fingerprint(email: str) -> dict[str, Any] | None:
 
 
 @profiles_router.delete("/fingerprints/{email:path}")
-async def delete_fingerprint(email: str, request: Request) -> dict[str, bool]:
+async def delete_fingerprint(
+    email: str,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+) -> dict[str, bool]:
     from stitch_backend.api.direct_guard import enforce_direct_guard
 
     await enforce_direct_guard("profile_fingerprint_delete", {"email": email}, request=request)
+    identity = await _identity(request)
+    settings_svc = ProfileSettingsService(db)
+    if not await settings_svc.can_mutate_profile_alias(
+        email,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
+    ):
+        # 404 rather than 403: fingerprint/settings aliases must not become an
+        # existence oracle for another user's private profile.
+        raise HTTPException(status_code=404, detail=f"Profile not found: {email}")
     svc = _require_fingerprint_service()
     svc.delete(email)
     return {"success": True}
@@ -172,7 +186,11 @@ async def delete_settings(
     await enforce_direct_guard("profile_settings_delete", {"alias": alias}, request=request)
     identity = await _identity(request)
     svc = ProfileSettingsService(db)
-    await svc.delete_settings(alias, owner_id=identity.get("user_id"))
+    await svc.delete_settings(
+        alias,
+        owner_id=identity.get("user_id"),
+        caller_role=identity.get("role"),
+    )
     return {"success": True}
 
 

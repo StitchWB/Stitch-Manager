@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hmac
-import ipaddress
 import logging
 import time
 from datetime import UTC, datetime
@@ -501,28 +500,15 @@ def _require_auth(
 
 
 def _is_loopback_client(request: Request) -> bool:
-    """True only when the direct TCP peer is a loopback address.
+    """True only for the central genuine-local-transport boundary.
 
-    Uses ``request.client.host`` — the actual peer of this connection — and
-    NEVER trusts ``X-Forwarded-For`` (client-controlled, trivially spoofed).
-    Accepts the full 127.0.0.0/8 range, ``::1``, and IPv4-mapped
-    ``::ffff:127.x`` peers (dual-stack sockets commonly surface IPv4
-    loopback in IPv6-mapped form).  Comparison goes through
-    :mod:`ipaddress` — never string equality — so non-canonical spellings
-    cannot slip past or be wrongly rejected.
+    Install keys are machine-local credentials.  They therefore use the same
+    strict rule as desktop machine-owner trust: direct peer loopback, with
+    forwarding metadata honored only through configured trusted proxies.
     """
-    client = request.client
-    if client is None or not client.host:
-        return False
-    try:
-        ip = ipaddress.ip_address(client.host)
-    except ValueError:
-        return False
-    # ipv4_mapped exists only on IPv6Address; unwrap ::ffff:a.b.c.d first.
-    mapped = getattr(ip, "ipv4_mapped", None)
-    if mapped is not None:
-        ip = mapped
-    return ip.is_loopback
+    from stitch_backend.core.net_boundary import is_local_operator_connection
+
+    return is_local_operator_connection(request)
 
 
 def _extract_bearer(authorization: str | None) -> str | None:

@@ -18,10 +18,27 @@ const _inFlightRequests = new Map<string, Promise<unknown>>();
 const _responseCache = new Map<string, { data: unknown; expires: number }>();
 const CACHE_TTL_MS = 50;
 
+/**
+ * Drop expired entries opportunistically. The cache exists only to collapse
+ * StrictMode duplicate mounts; without pruning, dead keys (which include the
+ * serialized request arguments) would otherwise live until the next write to
+ * the same exact key.
+ */
+function evictExpiredResponseCache(now = Date.now()): void {
+  for (const [key, entry] of _responseCache) {
+    if (entry.expires <= now) _responseCache.delete(key);
+  }
+}
+
 /** Test-only: drops in-flight dedup and response cache between test cases. */
 export function _resetForTests(): void {
   _inFlightRequests.clear();
   _responseCache.clear();
+}
+
+/** Test-only: observes retention so expiry eviction cannot regress silently. */
+export function _responseCacheSizeForTests(): number {
+  return _responseCache.size;
 }
 
 function getRequestKey(command: string, args?: Record<string, unknown>): string {
@@ -64,6 +81,15 @@ let _onAuthExpired: (() => void) | null = null;
  */
 export function setAuthExpiredHandler(handler: (() => void) | null): void {
   _onAuthExpired = handler;
+}
+
+/**
+ * Invoke the registered session-expired callback. Auth endpoints use direct
+ * fetch and therefore cannot rely on safeInvoke's 401 path; only wrappers for
+ * endpoints that require an existing session should call this on a 401.
+ */
+export function notifyAuthExpired(): void {
+  _onAuthExpired?.();
 }
 
 function isConnectionError(error: unknown): boolean {
@@ -200,14 +226,17 @@ export async function safeInvoke<T>(
     return demoInvoke(command) as Promise<T>;
   }
 
-  // noCache: secrets must not linger in the renderer response cache
-  // (security review: expired entries were never evicted from the Map).
+  // noCache: secrets must not linger in the renderer response cache.
+  // Even cacheable commands prune dead entries before lookup so expired keys
+  // (and their serialized argument values) are not retained indefinitely.
+  evictExpiredResponseCache();
   if (!opts?.noCache) {
     // Check cache first (for sequential StrictMode calls)
     const cached = _responseCache.get(key);
     if (cached && cached.expires > Date.now()) {
       return cached.data as T;
     }
+    if (cached) _responseCache.delete(key);
   }
   
   // Check if identical request is already in flight
@@ -244,8 +273,8 @@ export async function safeInvoke<T>(
         response.status === 401 &&
         contentType.includes('application/json') &&
         detail === 'Not authenticated';
-      if (isSessionExpired401 && _onAuthExpired && !opts?._suppressAuthExpired) {
-        _onAuthExpired();
+      if (isSessionExpired401 && !opts?._suppressAuthExpired) {
+        notifyAuthExpired();
       }
 
       if (!response.ok) {

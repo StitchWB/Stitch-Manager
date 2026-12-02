@@ -25,7 +25,7 @@ async def test_websocket_auth_rejects_missing_session_when_web_auth_enabled(monk
     assert await websocket_authorized(ws) is False
 
 
-async def test_websocket_auth_desktop_mode_keeps_machine_owner_trust(monkeypatch):
+async def test_websocket_auth_desktop_mode_keeps_loopback_machine_owner_trust(monkeypatch):
     import stitch_backend.config as config
 
     monkeypatch.setattr(
@@ -33,8 +33,76 @@ async def test_websocket_auth_desktop_mode_keeps_machine_owner_trust(monkeypatch
         "get_settings",
         lambda: types.SimpleNamespace(auth_enabled=True, desktop_mode=True),
     )
-    ws = types.SimpleNamespace(cookies={}, headers={})
+    ws = types.SimpleNamespace(cookies={}, headers={}, client=("127.0.0.1", 4444))
     assert await websocket_authorized(ws) is True
+
+
+async def test_websocket_auth_desktop_mode_rejects_direct_remote_guest(monkeypatch):
+    import stitch_backend.config as config
+
+    monkeypatch.setattr(
+        config,
+        "get_settings",
+        lambda: types.SimpleNamespace(auth_enabled=True, desktop_mode=True),
+    )
+    ws = types.SimpleNamespace(cookies={}, headers={}, client=("203.0.113.7", 4444))
+    assert await websocket_authorized(ws) is False
+
+
+async def test_websocket_auth_desktop_mode_rejects_untrusted_forwarded_client(monkeypatch):
+    import stitch_backend.config as config
+
+    monkeypatch.setattr(
+        config,
+        "get_settings",
+        lambda: types.SimpleNamespace(auth_enabled=True, desktop_mode=True),
+    )
+    ws = types.SimpleNamespace(
+        cookies={},
+        headers={"x-forwarded-for": "127.0.0.1"},
+        client=("127.0.0.1", 4444),
+    )
+    assert await websocket_authorized(ws) is False
+
+
+async def test_websocket_auth_disabled_is_loopback_only(monkeypatch):
+    import stitch_backend.config as config
+
+    monkeypatch.setattr(
+        config,
+        "get_settings",
+        lambda: types.SimpleNamespace(auth_enabled=False, desktop_mode=True),
+    )
+    local = types.SimpleNamespace(cookies={}, headers={}, client=("127.0.0.1", 4444))
+    remote = types.SimpleNamespace(cookies={}, headers={}, client=("203.0.113.7", 4444))
+    assert await websocket_authorized(local) is True
+    assert await websocket_authorized(remote) is False
+
+
+async def test_websocket_auth_desktop_mode_uses_trusted_proxy_xff(monkeypatch):
+    import stitch_backend.config as config
+
+    monkeypatch.setattr(
+        config,
+        "get_settings",
+        lambda: types.SimpleNamespace(
+            auth_enabled=True,
+            desktop_mode=True,
+            trusted_proxy_cidrs="127.0.0.1/32,::1/128",
+        ),
+    )
+    local = types.SimpleNamespace(
+        cookies={},
+        headers={"x-forwarded-for": "127.0.0.1"},
+        client=("127.0.0.1", 4444),
+    )
+    remote = types.SimpleNamespace(
+        cookies={},
+        headers={"x-forwarded-for": "203.0.113.7"},
+        client=("127.0.0.1", 4444),
+    )
+    assert await websocket_authorized(local) is True
+    assert await websocket_authorized(remote) is False
 
 
 class _FakeWebSocket:

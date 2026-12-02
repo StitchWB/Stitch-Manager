@@ -222,6 +222,32 @@ async def cmd_set_account_browser_engine(db: AsyncSession, params: dict) -> dict
     acc = await db.get(Account, account_id)
     if acc is None:
         raise StitchError(f"Account not found: {account_id}")
+
+    # Object-level authorization must match the other account mutations:
+    # non-admin callers may mutate their own rows and legacy instance-shared
+    # rows, but never another user's private row.  Admins keep cross-owner
+    # operator authority; auth-disabled desktop passes because caller_uid is
+    # None.  Use AccountService rather than ad-hoc owner comparisons so this
+    # stays aligned with the domain's ownership contract.
+    caller_uid = params.get("_caller_user_id")
+    caller_role = params.get("_caller_role")
+    if caller_role != "admin":
+        if caller_uid is None and (
+            "_caller_user_id" in params or "_caller_role" in params
+        ):
+            # Network/invoke callers always carry server-attributed caller keys,
+            # even when the resolved identity is anonymous.  Unlike a legacy
+            # in-process caller with no identity keys at all, an attributed
+            # uidless caller must not inherit desktop operator authority.
+            from fastapi import HTTPException, status
+
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Browser engine mutation requires an authenticated owner or admin",
+            )
+        svc = AccountService(db)
+        svc._check_ownership(acc, caller_uid, account_id)
+
     acc.browser_engine = engine
     shard_profile_id = params.get("shardProfileId")
     if shard_profile_id is not None:

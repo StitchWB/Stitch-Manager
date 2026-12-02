@@ -57,7 +57,11 @@ def _parse_time(value: Any) -> datetime | None:
 
 
 def _canonical_params(params: dict[str, Any]) -> str:
-    stripped = {key: value for key, value in params.items() if not str(key).startswith("_caller_")}
+    stripped = {
+        key: value
+        for key, value in params.items()
+        if not str(key).startswith("_caller_") and key != "_guard_artifact_binding"
+    }
     try:
         return json.dumps(stripped, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
     except Exception:
@@ -103,12 +107,92 @@ def _python_dependency_closure(
             found.extend((target.with_suffix(".py"), target / "__init__.py"))
         return found
 
-    def imports_for(path: Path) -> list[Path]:
+    def dynamic_dependency_reason(tree: ast.AST) -> str | None:
+        """Return why this module's import graph cannot be closed statically.
+
+        Ordinary ``import`` statements have statically enumerable module names.
+        ``importlib``/``__import__`` and ``exec`` do not: their operand may be
+        computed at runtime and may itself depend on mutable process state.
+        Likewise, mutating ``sys.path`` makes even a later lexical import
+        path-dependent.  Treating those modules as fully digested would let an
+        attacker alter bytes outside the approved closure, so the closure is
+        deliberately marked incomplete instead of trying to guess intent.
+        """
+        sys_names = {"sys"}
+        sys_path_names: set[str] = set()
+        import_module_names = {"import_module"}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "sys":
+                        sys_names.add(alias.asname or "sys")
+            elif isinstance(node, ast.ImportFrom):
+                if node.module == "sys":
+                    for alias in node.names:
+                        if alias.name == "path":
+                            sys_path_names.add(alias.asname or alias.name)
+                elif node.module == "importlib":
+                    for alias in node.names:
+                        if alias.name == "import_module":
+                            import_module_names.add(alias.asname or alias.name)
+
+        def is_sys_path_ref(expr: ast.AST) -> bool:
+            if isinstance(expr, ast.Name) and expr.id in sys_path_names:
+                return True
+            if isinstance(expr, ast.Attribute) and expr.attr == "path":
+                return isinstance(expr.value, ast.Name) and expr.value.id in sys_names
+            if isinstance(expr, ast.Subscript):
+                return is_sys_path_ref(expr.value)
+            return False
+
+        has_import = any(
+            isinstance(node, (ast.Import, ast.ImportFrom)) for node in ast.walk(tree)
+        )
+        path_mutation = False
+        path_mutating_methods = {
+            "append", "extend", "insert", "remove", "pop", "clear", "sort", "reverse"
+        }
+        for node in ast.walk(tree):
+            # Check references as well as direct calls.  Otherwise a trivial
+            # alias such as ``f = importlib.import_module; f(name)`` would
+            # reintroduce an undigested dynamic dependency.  This is intentionally
+            # conservative: a same-named user function also fails closed rather
+            # than allowing a semantic false negative in an approval digest.
+            if isinstance(node, ast.Name) and node.id in {"__import__", "exec", "eval"}:
+                return f"dynamic dependency execution via {node.id}()"
+            if isinstance(node, ast.Attribute) and node.attr == "import_module":
+                return "dynamic dependency import via importlib.import_module()"
+            if isinstance(node, ast.Name) and node.id in import_module_names:
+                return "dynamic dependency import via import_module()"
+            if isinstance(node, ast.Call):
+                func = node.func
+                if (
+                    isinstance(func, ast.Attribute)
+                    and func.attr in path_mutating_methods
+                    and is_sys_path_ref(func.value)
+                ):
+                    path_mutation = True
+            elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
+                targets: list[ast.AST]
+                if isinstance(node, ast.Assign):
+                    targets = list(node.targets)
+                else:
+                    targets = [node.target]
+                if any(is_sys_path_ref(target) for target in targets):
+                    path_mutation = True
+            elif isinstance(node, ast.Delete) and any(is_sys_path_ref(target) for target in node.targets):
+                path_mutation = True
+        if path_mutation and has_import:
+            return "runtime sys.path mutation makes dependency resolution path-dependent"
+        return None
+
+    def imports_for(path: Path) -> tuple[list[Path], str | None]:
         try:
             tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
         except (OSError, SyntaxError, ValueError):
-            return []
+            return [], None
         resolved: list[Path] = []
+        incomplete_reason = dynamic_dependency_reason(tree)
         for node in ast.walk(tree):
             module_names: list[str] = []
             base = path.parent
@@ -142,7 +226,7 @@ def _python_dependency_closure(
                             resolved.append(candidate.resolve())
                     except OSError:
                         continue
-        return resolved
+        return resolved, incomplete_reason
 
     seen = {entry}
     ordered: list[Path] = []
@@ -150,7 +234,9 @@ def _python_dependency_closure(
     incomplete_reason: str | None = None
     while queue:
         current, depth = queue.pop(0)
-        imports = imports_for(current)
+        imports, dynamic_reason = imports_for(current)
+        if dynamic_reason is not None and incomplete_reason is None:
+            incomplete_reason = dynamic_reason
         if depth >= max_depth:
             if imports:
                 incomplete_reason = f"dependency depth cap {max_depth} reached"

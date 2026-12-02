@@ -33,6 +33,9 @@ EXPECTED_RISK_METADATA = {
     "list_totp_keys": {"secret_access"},
     "read_file_text": {"secret_access"},
     "send_python_job_control": {"execution", "control_plane_mutation"},
+    "cancel_python_job": {"execution", "control_plane_mutation"},
+    "mcp_cancel_python_job": {"execution", "control_plane_mutation"},
+    "mcp_start_composed_flow_run": {"execution"},
 }
 
 
@@ -44,6 +47,43 @@ def test_sensitive_commands_have_declarative_risk_metadata():
         if not expected.issubset(actual):
             missing[name] = {"expected": sorted(expected), "actual": sorted(actual)}
     assert not missing, missing
+
+
+def test_host_execution_and_plugin_control_mutations_are_admin_only():
+    """Generic host execution/install control must not depend on guard mode.
+
+    The security guard's monitor/alarm modes are detection/approval controls,
+    not the authorization boundary.  Dispatcher and shared invoke-layer
+    enforcement consume this registration metadata; desktop loopback keeps its
+    intentional local-operator exception there rather than in handlers.
+    """
+    asyncio.run(bootstrap())
+    expected_admin_only = {
+        "run_python_script",
+        "start_python_job",
+        "cancel_python_job",
+        "send_python_job_control",
+        "start_composed_flow_job",
+        "mcp_start_composed_flow_run",
+        "mcp_cancel_python_job",
+        "install_local_plugin",
+        "install_marketplace_plugin",
+        "install_community_plugin",
+        "install_plugin_from_source",
+        "uninstall_local_plugin",
+        "uninstall_marketplace_plugin",
+        "uninstall_community_plugin",
+        "set_service_plugin_enabled",
+        "restart_service_plugin",
+        "reload_service_plugin",
+        "create_override",
+        "clear_override",
+    }
+    actual = {
+        name: get_command_meta(name).admin_only
+        for name in sorted(expected_admin_only)
+    }
+    assert actual == dict.fromkeys(sorted(expected_admin_only), True)
 
 
 def test_registered_execution_metadata_drives_guard_policy():

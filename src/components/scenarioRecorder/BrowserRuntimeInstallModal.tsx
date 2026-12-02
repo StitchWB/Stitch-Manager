@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { listen } from '@/lib/events';
 import { Modal, Button, ProgressBar } from '@/components/ui';
 import { t } from '@/lib/i18n';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
   startPythonJob,
   cancelPythonJob,
@@ -28,6 +29,7 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
   const [approxProgress, setApproxProgress] = useState<number | null>(null);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [installed, setInstalled] = useState<boolean | null>(null);
+  const canExecuteHostJobs = useEffectiveAdmin();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -47,7 +49,7 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
 
   // On open: run a quick check job to show whether runtime exists.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !canExecuteHostJobs) return;
     let disposed = false;
     const run = async () => {
       try {
@@ -99,7 +101,7 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
     return () => {
       disposed = true;
     };
-  }, [isOpen]);
+  }, [canExecuteHostJobs, isOpen]);
 
   useEffect(() => {
     if (!isOpen || status !== 'installing') return;
@@ -207,9 +209,18 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
     };
   }, [isOpen, jobId]);
 
-  const canStart = useMemo(() => status === 'idle' || status === 'error', [status]);
+  const canStart = useMemo(
+    () => canExecuteHostJobs && (status === 'idle' || status === 'error'),
+    [canExecuteHostJobs, status]
+  );
 
   const startInstall = async () => {
+    if (!canExecuteHostJobs) {
+      setStatus('error');
+      setStage('error');
+      setError('Host execution requires an admin role');
+      return;
+    }
     setStatus('starting');
     setError(null);
     setStage('starting');
