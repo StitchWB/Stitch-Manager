@@ -431,6 +431,125 @@ async def cmd_validate_account(params: dict) -> bool:
     return cast("bool", account.status == "active")
 
 
+# ── Explicit lazy secret reveal ─────────────────────────────────────────────
+
+# Whitelist of revealable secret fields: request name → ORM attribute.
+_REVEALABLE_SECRET_FIELDS: dict[str, str] = {
+    "token": "token",
+    "refreshToken": "refresh_token",
+    "refresh_token": "refresh_token",
+    "apiKey": "api_key",
+    "api_key": "api_key",
+    "registrationPassword": "registration_password",
+    "registration_password": "registration_password",
+    "password": "registration_password",
+    "cookies": "cookies",
+    "sessionData": "session_data",
+    "session_data": "session_data",
+}
+# Canonical wire name per ORM attribute (camelCase, frontend-compatible).
+_REVEAL_WIRE_NAMES: dict[str, str] = {
+    "token": "token",
+    "refresh_token": "refreshToken",
+    "api_key": "apiKey",
+    "registration_password": "registrationPassword",
+    "cookies": "cookies",
+    "session_data": "sessionData",
+}
+_DEFAULT_REVEAL_FIELDS = ("token", "registrationPassword")
+
+
+@register_command(
+    "reveal_account_secrets",
+    readonly=True,
+    risk_categories=("secret_access",),
+    approval_class="once",
+)
+async def cmd_reveal_account_secrets(params: dict) -> dict:
+    """Explicit privileged reveal of one account's credential material.
+
+    Ordinary account listings are secretless; this command is the audited,
+    guard-classified path for lazy reveal/copy UX.  Authorization mirrors
+    the listing redaction contract:
+
+    - desktop (auth disabled) — single-trusted-user model, allowed;
+    - admin — any account (operator authority);
+    - otherwise only rows the caller OWNS (``owner_id == caller_uid``).
+      Instance-shared and group-shared visibility is authorization to USE
+      the account in server-side flows, not to export its durable secret.
+
+    Every invocation emits an audit line (account id + field names + caller
+    identity — never secret values) and an ``accounts.secrets_revealed``
+    event with the same non-secret metadata.
+    """
+    from stitch_backend.config import get_settings
+    from stitch_backend.domains.accounts.schemas import RevealAccountSecretsRequest
+
+    req = _parse(RevealAccountSecretsRequest, params)
+    account_id = str(req.account_id)
+    caller_uid = params.get("_caller_user_id")
+    caller_role = params.get("_caller_role")
+
+    # Normalize requested fields to ORM attribute names, preserving order
+    # and dropping unknown/duplicate entries.
+    requested = req.fields if req.fields else list(_DEFAULT_REVEAL_FIELDS)
+    orm_attrs: list[str] = []
+    for name in requested:
+        attr = _REVEALABLE_SECRET_FIELDS.get(str(name))
+        if attr and attr not in orm_attrs:
+            orm_attrs.append(attr)
+
+    async def _op(session):
+        svc = AccountService(session)
+        account = await svc.get_account(account_id)
+        # Baseline IDOR guard: another user's private row → 404.
+        svc._check_ownership(account, caller_uid, account_id)
+        if get_settings().auth_enabled and caller_role != "admin":
+            # Multi-user stricter rule: only the owner may reveal.  This
+            # closes the instance-shared (owner NULL) gap that
+            # ``_check_ownership`` deliberately leaves open for USE flows.
+            if caller_uid is None or account.owner_id != caller_uid:
+                from fastapi import HTTPException, status
+
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"Account not found: {account_id}",
+                )
+        return account
+
+    account = await run_in_read_session(_op)
+
+    secrets: dict[str, Any] = {}
+    for attr in orm_attrs:
+        value = getattr(account, attr, None)
+        # registration_password is backed by the ``password`` ORM column.
+        if attr == "registration_password" and value is None:
+            value = getattr(account, "password", None)
+        secrets[_REVEAL_WIRE_NAMES[attr]] = value
+
+    revealed_at = _now_iso_str()
+    # Audit metadata — field NAMES only, never values.
+    logger.info(
+        "audit: account secrets revealed account_id=%s fields=%s caller_uid=%s caller_role=%s",
+        account_id, sorted(secrets), caller_uid, caller_role,
+    )
+    await event_bus.emit(
+        "accounts.secrets_revealed",
+        {
+            "accountId": account_id,
+            "fields": sorted(secrets),
+            "callerRole": caller_role,
+            "revealedAt": revealed_at,
+        },
+    )
+
+    return {
+        "accountId": account_id,
+        "revealedAt": revealed_at,
+        **secrets,
+    }
+
+
 # ── Bulk operations ──────────────────────────────────────────────────────────
 
 @register_command("bulk_delete_accounts")

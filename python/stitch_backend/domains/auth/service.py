@@ -8,8 +8,9 @@ Password hashing
 
 Session tokens
     Raw token = :func:`secrets.token_hex(32)` (64 hex chars / 32 bytes).
-    Stored: ``sha256(token)`` hex (64 chars).  Expiry: 7 days.  Raw tokens
-    are never stored or logged.
+    Stored: ``sha256(token)`` hex (64 chars).  Sliding expiry: 7 days;
+    absolute maximum lifetime: 30 days.  Raw tokens are never stored or
+    logged, and explicit refresh rotates them on an interval.
 
 Constant-time login
     When the user does not exist, a dummy scrypt hash is still computed so
@@ -51,14 +52,29 @@ _SCRYPT_P = 1
 _SCRYPT_DKLEN = 32  # 256-bit derived key
 _SALT_BYTES = 16
 
-#: Session lifetime — 7 days.
+#: Sliding session lifetime — 7 days since the most recent refresh/use window.
 SESSION_TTL = timedelta(days=7)
 
+#: Absolute maximum session lifetime.  Sliding refreshes and explicit token
+#: rotation never extend a session beyond this bound.  This is deliberately
+#: separate from ``expires_at``: active use may slide the short expiry, but it
+#: must not make a credential effectively immortal.
+SESSION_ABSOLUTE_TTL = timedelta(days=30)
+
 #: Sliding-window refresh threshold.  A *valid* session with less than this
-#: much time remaining is extended back to a full :data:`SESSION_TTL` on use,
-#: so actively-used sessions are not dropped by the absolute TTL.  Sessions
-#: idle beyond ``SESSION_TTL`` still expire normally.
+#: much time remaining is extended toward a full :data:`SESSION_TTL` on use,
+#: capped by :data:`SESSION_ABSOLUTE_TTL`.  Sessions idle beyond
+#: ``SESSION_TTL`` still expire normally.
 SESSION_REFRESH_THRESHOLD = timedelta(days=1)
+
+#: Minimum age of the current bearer token before an explicit refresh rotates
+#: it.  Rotation is intentionally interval-based rather than per-request: the
+#: cookie is shared by tabs, and rotating every keepalive would create avoidable
+#: parallel-tab races without a proportional security benefit.
+SESSION_ROTATION_INTERVAL = timedelta(days=1)
+
+#: Coarse cadence for persisting ``last_seen_at`` during ordinary API use.
+SESSION_LAST_SEEN_UPDATE_INTERVAL = timedelta(minutes=1)
 
 #: A pre-computed dummy hash used to keep login timing roughly constant when
 #: the requested user does not exist.  Format: ``scrypt$<salt>$<hash>``.
@@ -175,18 +191,66 @@ def _generate_raw_token() -> str:
     return secrets.token_hex(32)
 
 
-async def create_session(db: AsyncSession, user_id: int) -> tuple[str, datetime]:
+async def create_session(
+    db: AsyncSession,
+    user_id: int,
+    *,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> tuple[str, datetime]:
     """Create a new session for *user_id*; return ``(raw_token, expires_at)``.
 
     The raw token is returned to the caller (to set as a cookie) but only
-    its sha256 hash is stored in the database.
+    its sha256 hash is stored in the database.  ``user_agent``/``ip_address``
+    are informational device-inventory metadata, never authorization inputs.
     """
     raw_token = _generate_raw_token()
     token_hash = _hash_token(raw_token)
-    expires_at = datetime.now(UTC) + SESSION_TTL
-    db.add(Session(token_hash=token_hash, user_id=user_id, expires_at=expires_at))
+    now = datetime.now(UTC)
+    expires_at = now + SESSION_TTL
+    db.add(
+        Session(
+            token_hash=token_hash,
+            user_id=user_id,
+            expires_at=expires_at,
+            absolute_expires_at=now + SESSION_ABSOLUTE_TTL,
+            last_seen_at=now,
+            rotated_at=now,
+            user_agent=(user_agent or "").strip()[:255] or None,
+            ip_address=(ip_address or "").strip()[:64] or None,
+        )
+    )
     await db.flush()
     return raw_token, expires_at
+
+
+def _as_utc(value: datetime) -> datetime:
+    """Normalize a DB datetime to aware UTC (SQLite drops tzinfo)."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value
+
+
+def session_absolute_expiry(session: Session) -> datetime:
+    """Return the hard expiry for *session*.
+
+    Rows created before the column existed do not have a persisted absolute
+    expiry; anchoring those at ``created_at + SESSION_ABSOLUTE_TTL`` upgrades
+    them to the same hard cap without a destructive migration.
+    """
+    if session.absolute_expires_at is not None:
+        return _as_utc(session.absolute_expires_at)
+    return _as_utc(session.created_at) + SESSION_ABSOLUTE_TTL
+
+
+def _session_expired(session: Session, now: datetime) -> bool:
+    """True when either the sliding or absolute lifetime has elapsed."""
+    return _as_utc(session.expires_at) <= now or session_absolute_expiry(session) <= now
+
+
+def _token_rotation_due(session: Session, now: datetime) -> bool:
+    rotated_at = session.rotated_at or session.created_at
+    return now - _as_utc(rotated_at) >= SESSION_ROTATION_INTERVAL
 
 
 async def resolve_session_with_preview(
@@ -211,21 +275,36 @@ async def resolve_session_with_preview(
     session = result.scalar_one_or_none()
     if session is None:
         return None, None
+    now = datetime.now(UTC)
     # SQLite strips tzinfo on storage; normalise back to UTC for comparison.
-    expires_at = session.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=UTC)
-    if expires_at <= datetime.now(UTC):
-        # Expired — delete and treat as not authenticated.
+    expires_at = _as_utc(session.expires_at)
+    if _session_expired(session, now):
+        # Expired — delete and treat as not authenticated.  The absolute cap
+        # is enforced here too, so sliding refresh can never make a session
+        # effectively immortal.
         await db.delete(session)
         await db.flush()
         return None, None
+
     # Sliding window: extend a valid session that is near expiry so active
-    # users keep their session instead of hitting the absolute TTL mid-use.
-    # A failed refresh must NOT invalidate an otherwise-valid session.
-    if expires_at - datetime.now(UTC) < SESSION_REFRESH_THRESHOLD:
+    # users keep their session instead of hitting the sliding TTL mid-use.
+    # The extension is capped by the absolute expiry.  A failed refresh must
+    # NOT invalidate an otherwise-valid session.
+    should_slide = expires_at - now < SESSION_REFRESH_THRESHOLD
+    last_seen = session.last_seen_at
+    should_touch = (
+        last_seen is None
+        or now - _as_utc(last_seen) >= SESSION_LAST_SEEN_UPDATE_INTERVAL
+    )
+    if should_slide or should_touch:
         try:
-            session.expires_at = datetime.now(UTC) + SESSION_TTL
+            if should_slide:
+                session.expires_at = min(
+                    now + SESSION_TTL,
+                    session_absolute_expiry(session),
+                )
+            if should_touch:
+                session.last_seen_at = now
             await commit_session_shielded(db)
         except Exception:  # noqa: BLE001 — never break a valid session
             await db.rollback()
@@ -279,6 +358,114 @@ async def delete_session(db: AsyncSession, raw_token: str) -> None:
     stmt = delete(Session).where(Session.token_hash == token_hash)
     await db.execute(stmt)
     await db.flush()
+
+
+async def list_sessions_for_user(db: AsyncSession, user_id: int) -> list[Session]:
+    """Return live session rows for inventory, newest first.
+
+    Expired rows are normally deleted lazily on use; retaining any still-present
+    expired row in the inventory would be misleading, so filter them out here.
+    """
+    now = datetime.now(UTC)
+    stmt = select(Session).where(Session.user_id == user_id).order_by(Session.id.desc())
+    result = await db.execute(stmt)
+    return [s for s in result.scalars().all() if not _session_expired(s, now)]
+
+
+async def get_session_by_id(db: AsyncSession, session_id: int) -> Session | None:
+    """Return a session row by public id, or ``None``."""
+    result = await db.execute(select(Session).where(Session.id == session_id))
+    return result.scalar_one_or_none()
+
+
+async def get_session_by_token(db: AsyncSession, raw_token: str) -> Session | None:
+    """Return the session row for a raw bearer token, or ``None``."""
+    if not raw_token:
+        return None
+    result = await db.execute(
+        select(Session).where(Session.token_hash == _hash_token(raw_token))
+    )
+    return result.scalar_one_or_none()
+
+
+async def update_session_metadata(
+    db: AsyncSession,
+    raw_token: str,
+    *,
+    user_agent: str | None = None,
+    ip_address: str | None = None,
+) -> None:
+    """Attach basic login-device metadata to the session for *raw_token*.
+
+    Used by multi-step login exchanges whose shared core does not know the
+    originating HTTP request.  Metadata remains informational only.
+    """
+    session = await get_session_by_token(db, raw_token)
+    if session is None:
+        return
+    session.user_agent = (user_agent or "").strip()[:255] or None
+    session.ip_address = (ip_address or "").strip()[:64] or None
+    await db.flush()
+
+
+async def delete_session_by_id(db: AsyncSession, session_id: int) -> bool:
+    """Delete a session by public id; return whether a row was removed."""
+    result = await db.execute(delete(Session).where(Session.id == session_id))
+    await db.flush()
+    return int(getattr(result, "rowcount", 0) or 0) > 0
+
+
+async def delete_other_sessions(
+    db: AsyncSession, user_id: int, current_raw_token: str
+) -> int:
+    """Delete every session for *user_id* except the current token's session."""
+    current_hash = _hash_token(current_raw_token)
+    result = await db.execute(
+        delete(Session).where(
+            Session.user_id == user_id,
+            Session.token_hash != current_hash,
+        )
+    )
+    await db.flush()
+    return int(getattr(result, "rowcount", 0) or 0)
+
+
+async def refresh_session(
+    db: AsyncSession, raw_token: str
+) -> tuple[Session, str | None] | None:
+    """Refresh the sliding expiry and rotate the bearer token when due.
+
+    Returns ``(session, new_raw_token)``.  ``new_raw_token`` is ``None`` when
+    the rotation interval has not elapsed; the caller then re-issues the same
+    token cookie with the refreshed expiry.  Invalid/expired sessions return
+    ``None`` (and expired rows are removed, matching normal resolution).
+    """
+    if not raw_token:
+        return None
+    token_hash = _hash_token(raw_token)
+    result = await db.execute(select(Session).where(Session.token_hash == token_hash))
+    session = result.scalar_one_or_none()
+    if session is None:
+        return None
+
+    now = datetime.now(UTC)
+    if _session_expired(session, now):
+        await db.delete(session)
+        await db.flush()
+        return None
+
+    absolute_expiry = session_absolute_expiry(session)
+    session.expires_at = min(now + SESSION_TTL, absolute_expiry)
+    session.last_seen_at = now
+
+    new_raw_token: str | None = None
+    if _token_rotation_due(session, now):
+        new_raw_token = _generate_raw_token()
+        session.token_hash = _hash_token(new_raw_token)
+        session.rotated_at = now
+
+    await db.flush()
+    return session, new_raw_token
 
 
 async def delete_user_sessions(db: AsyncSession, user_id: int) -> None:

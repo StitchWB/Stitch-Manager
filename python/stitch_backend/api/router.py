@@ -17,6 +17,7 @@ from stitch_backend.domains.community.partner_router import admin_router as part
 from stitch_backend.domains.community.partner_router import router as partners_router
 from stitch_backend.domains.plugin_distribution.admin_router import router as dist_admin_router
 from stitch_backend.domains.profiles.router import profiles_router
+from stitch_backend.domains.security_guard.posture_routes import router as security_posture_router
 
 api_router = APIRouter(prefix="/api")
 
@@ -35,6 +36,7 @@ api_router.include_router(compression_router)
 api_router.include_router(dist_admin_router)
 api_router.include_router(partners_router)
 api_router.include_router(partners_admin_router)
+api_router.include_router(security_posture_router)
 
 # WebSocket routes (mounted at /api root since the path is already /events)
 api_router.include_router(events_router)

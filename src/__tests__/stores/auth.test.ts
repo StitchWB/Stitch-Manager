@@ -17,6 +17,7 @@ jest.mock('../../lib/backend/modules/auth', () => ({
   getAuthStatus: jest.fn(),
   getCurrentUser: jest.fn(),
   getMyPermissions: jest.fn(),
+  refreshAuthSession: jest.fn(),
   getPermissionsMatrix: jest.fn(),
   setPermission: jest.fn(),
   loginUser: jest.fn(),

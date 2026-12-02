@@ -57,6 +57,45 @@ VALID_PARAM_TYPES = ("string", "number", "boolean", "object", "array")
 VALID_DISTRIBUTION_CHANNELS = ("gated", "public", "none")
 VALID_DISTRIBUTION_CLASSES = ("prohibited", "method", "open-core")
 
+# Host-power capability keys for kind=service plugins.  These are NOT the
+# feature-negotiation strings returned in the plugin.init result; they are
+# manifest declarations for host-mediated powers.  The v1 ``capabilities``
+# field is reused deliberately so signed package metadata remains the single
+# capability contract.
+CAP_STORAGE_READ = "storage.read"
+CAP_STORAGE_WRITE = "storage.write"
+CAP_NETWORK_OUTBOUND = "network.outbound"
+CAP_SECRETS_READ = "secrets.read"
+CAP_SECRETS_WRITE = "secrets.write"
+CAP_PROCESS_ENV = "process.env"
+CAP_PLUGIN_INVOKE = "plugin.invoke"
+CAP_MAIL_READ = "mail.read"
+CAP_HOST_DRIVER = "host_driver"  # pre-existing spelling; kept compatible
+
+SERVICE_HOST_CAPABILITIES = frozenset({
+    CAP_STORAGE_READ,
+    CAP_STORAGE_WRITE,
+    CAP_NETWORK_OUTBOUND,
+    CAP_SECRETS_READ,
+    CAP_SECRETS_WRITE,
+    CAP_PROCESS_ENV,
+    CAP_PLUGIN_INVOKE,
+    CAP_MAIL_READ,
+    CAP_HOST_DRIVER,
+})
+
+# Benign plugin-private storage remains a legacy baseline so existing service
+# plugins keep working.  Dangerous powers have no implicit grant.
+LEGACY_DEFAULT_SERVICE_CAPABILITIES = frozenset({
+    CAP_STORAGE_READ,
+    CAP_STORAGE_WRITE,
+})
+
+# v1/early-v2 manifests used ``capabilities`` for data-plugin feature labels
+# and SPI markers rather than host powers.  Keep those parseable on service
+# manifests; they are inert and never map to a host-power grant.
+_LEGACY_INERT_SERVICE_CAPABILITY_PREFIXES = ("autoreg.", "captcha.", "imap.", "spi.")
+
 _logger = logging.getLogger(__name__)
 
 # Semver 2.0.0 — MAJOR.MINOR.PATCH with optional prerelease and build metadata.
@@ -582,6 +621,25 @@ def validate_manifest(raw: dict[str, Any]) -> PluginManifest:
     ):
         raise ManifestValidationError("capabilities", "must be a list of strings")
     capabilities = list(capabilities_raw)
+    if kind == "service":
+        # Host-power names are security-significant: a typo must fail at
+        # validation time instead of silently producing a denied runtime call.
+        # Legacy inert labels remain accepted for tolerant-reader compatibility.
+        for i, capability in enumerate(capabilities):
+            field_name = f"capabilities[{i}]"
+            if not capability.strip() or capability != capability.strip():
+                raise ManifestValidationError(
+                    field_name, "must be a non-empty capability key without surrounding whitespace"
+                )
+            if (
+                capability not in SERVICE_HOST_CAPABILITIES
+                and not capability.startswith(_LEGACY_INERT_SERVICE_CAPABILITY_PREFIXES)
+            ):
+                raise ManifestValidationError(
+                    field_name,
+                    f"unknown service capability {capability!r}; expected one of "
+                    f"{sorted(SERVICE_HOST_CAPABILITIES)} or a legacy inert label",
+                )
 
     outputs_raw = raw.get("outputs", [])
     if not isinstance(outputs_raw, list) or not all(

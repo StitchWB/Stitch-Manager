@@ -14,6 +14,7 @@ import { useAuthStore } from '@/stores/auth';
 import {
   approveSecurityGuardAction,
   getSecurityGuardStatus,
+  getSecurityPosture,
   listSecurityGuardEvents,
   listSecurityGuardPending,
   rejectSecurityGuardAction,
@@ -23,6 +24,7 @@ import {
   type SecurityGuardConfig,
   type SecurityGuardEvent,
   type SecurityGuardMode,
+  type SecurityPosture,
 } from '@/lib/backend/modules/securityGuard';
 import { t } from '@/lib/i18n';
 
@@ -105,6 +107,7 @@ export function SecurityGuardSection() {
   const [requiresOperatorProof, setRequiresOperatorProof] = useState(false);
   const [operatorProofConfigured, setOperatorProofConfigured] = useState(false);
   const [operatorProofSource, setOperatorProofSource] = useState<'dedicated' | 'account' | 'none'>('none');
+  const [posture, setPosture] = useState<SecurityPosture | null>(null);
   const [operatorPasswords, setOperatorPasswords] = useState<Record<string, string>>({});
   const [configOperatorPassword, setConfigOperatorPassword] = useState('');
   const [currentOperatorPassword, setCurrentOperatorPassword] = useState('');
@@ -145,6 +148,11 @@ export function SecurityGuardSection() {
       setOperatorProofSource(cfg.operatorProofSource || (cfg.operatorProofConfigured ? 'account' : 'none'));
     } catch (error) {
       console.error('Failed to load security guard config:', error);
+    }
+    try {
+      setPosture(await getSecurityPosture());
+    } catch (error) {
+      console.error('Failed to load deployment security posture:', error);
     }
   }
 
@@ -190,6 +198,7 @@ export function SecurityGuardSection() {
       setNotifyUi(cfg.notifyUi);
       setNotifyLog(cfg.notifyLog);
       setMinSeverity(cfg.minSeverity);
+      setPosture(current => current ? { ...current, guardMode: cfg.mode } : current);
     } catch (error) {
       if (notifySecurityGuardDeferred(error)) {
         await refreshGuardData();
@@ -276,6 +285,7 @@ export function SecurityGuardSection() {
   ];
 
   const canUseOperatorForm = operatorProofConfigured || Boolean(authUser);
+  const yesNo = (value: boolean) => value ? t('common.yes') : t('common.no');
   const operatorPasswordsMatch = newOperatorPassword === confirmOperatorPassword;
   const operatorPanelTitle =
     operatorProofSource === 'dedicated'
@@ -303,6 +313,64 @@ export function SecurityGuardSection() {
           </p>
         </div>
       </div>
+      {posture && (
+        <div className="rounded-md border border-sky-500/20 bg-sky-500/[0.04] p-3 space-y-2" data-testid="security-posture">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-sky-200">{t('settings.securityGuard.postureTitle')}</span>
+            <span className="rounded border border-sky-500/30 px-1.5 py-0.5 font-mono text-[10px] text-sky-100">
+              {posture.profile}
+            </span>
+          </div>
+          <div className="grid gap-2 text-[11px] md:grid-cols-3">
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureBind')}</div>
+              <div className="font-mono text-slate-300">{posture.bindHost || '—'} · {posture.bindExposure}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureAuth')}</div>
+              <div className="text-slate-300">
+                {t('settings.securityGuard.postureAuthValue', {
+                  required: yesNo(posture.authRequired),
+                  enabled: yesNo(posture.authEnabled),
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureDesktopTrust')}</div>
+              <div className="text-slate-300">{yesNo(posture.desktopTrustActive)}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureProxyTrust')}</div>
+              <div className="text-slate-300">
+                {posture.proxyTrust.scope} · {t('settings.securityGuard.postureProxyCount', { count: posture.proxyTrust.cidrCount })}
+              </div>
+            </div>
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureOperatorSecret')}</div>
+              <div className="text-slate-300">{yesNo(posture.operatorSecretConfigured)}</div>
+            </div>
+            <div>
+              <div className="text-slate-500">{t('settings.securityGuard.postureGuardMode')}</div>
+              <div className="text-slate-300">{posture.guardMode}</div>
+            </div>
+          </div>
+          {posture.warnings.length > 0 ? (
+            <div className="space-y-1" data-testid="security-posture-warnings">
+              <div className="text-[10px] font-medium uppercase tracking-wider text-amber-400">
+                {t('settings.securityGuard.postureWarnings')}
+              </div>
+              {posture.warnings.map(warning => (
+                <div key={warning.code} className="rounded border border-amber-500/15 bg-black/20 px-2 py-1 text-[11px] text-amber-100/90">
+                  <span className="mr-2 font-mono text-[10px] text-amber-300">{warning.code}</span>
+                  {warning.message}
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="text-[11px] text-emerald-300">{t('settings.securityGuard.postureNoWarnings')}</div>
+          )}
+        </div>
+      )}
       <div className="rounded-md border border-amber-500/20 bg-amber-500/[0.04] p-3 space-y-2">
         <div className="text-xs font-medium text-amber-200">{operatorPanelTitle}</div>
         <div className="text-xs text-slate-500 leading-relaxed">{operatorPanelDescription}</div>

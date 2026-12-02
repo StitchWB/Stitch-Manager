@@ -312,6 +312,15 @@ async def _verify_security_control_step_up(params: dict[str, Any]) -> None:
         await _verify_operator_step_up(params)
 
 
+@register_command("security_posture", readonly=True, admin_only=True)
+async def cmd_security_posture(params: dict) -> dict[str, Any]:
+    """Return the effective deployment posture without exposing secrets."""
+    from stitch_backend.config import get_settings
+    from stitch_backend.core.security_posture import build_security_posture
+
+    return await build_security_posture(get_settings())
+
+
 @register_command("security_guard_status", readonly=True, admin_only=True)
 async def cmd_security_guard_status(params: dict) -> dict[str, Any]:
     cfg = await get_config()
@@ -364,12 +373,38 @@ async def cmd_security_guard_pending(params: dict) -> list[dict[str, Any]]:
     return list_approvals(int(params.get("limit", 100) or 100))
 
 
+def _audit_approval_resolution(event_type: str, params: dict, record: dict[str, Any], outcome: str) -> None:
+    """Best-effort central audit entry for an operator approval decision."""
+    try:
+        from stitch_backend.domains.security_audit.journal import record_audit_event
+
+        caller_user_id = params.get("_caller_user_id")
+        record_audit_event(
+            event_type,
+            actor_role=params.get("_caller_role") if isinstance(params.get("_caller_role"), str) else None,
+            actor_user_id=caller_user_id if isinstance(caller_user_id, int) else None,
+            actor_username=params.get("_caller_username") if isinstance(params.get("_caller_username"), str) else None,
+            command=str(record.get("command") or "") or None,
+            decision=outcome,
+            outcome=outcome,
+            target=str(record.get("id") or "") or None,
+            provenance={"source": "security_guard"},
+            detail={
+                "severity": record.get("severity"),
+                "requestedBy": record.get("callerUsername") or record.get("callerRole"),
+            },
+        )
+    except Exception:
+        pass
+
+
 @register_command("security_guard_approve", admin_only=True)
 async def cmd_security_guard_approve(params: dict) -> dict[str, Any]:
     await _verify_operator_step_up(params)
     record = approve_action(str(params.get("approvalId", "")))
     if record is None:
         raise ValueError("Unknown or already resolved approval id")
+    _audit_approval_resolution("approval.approved", params, record, "approved")
     await event_bus.emit("security.guard.approval_resolved", approval_broadcast_view(record))
     return {"success": True, "approval": record, "retryCommand": True}
 
@@ -380,6 +415,7 @@ async def cmd_security_guard_reject(params: dict) -> dict[str, Any]:
     record = reject_action(str(params.get("approvalId", "")))
     if record is None:
         raise ValueError("Unknown or already resolved approval id")
+    _audit_approval_resolution("approval.rejected", params, record, "rejected")
     await event_bus.emit("security.guard.approval_resolved", approval_broadcast_view(record))
     return {"success": True, "approval": record}
 

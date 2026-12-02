@@ -18,6 +18,7 @@ import {
   setAccountBrowserEngine,
 } from '@/lib/backend/modules/accounts';
 import type { BrowserEngineId } from '@/lib/browser/engines';
+import { fetchAccountSecret } from '@/lib/accounts/revealSecret';
 import { authorizeKiroAccount } from '@/lib/backend';
 import { useAccountsStore } from '../stores/accounts';
 import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
@@ -52,18 +53,21 @@ export function useAccountsActions({
   deleteAccounts,
   clearSelection,
 }: UseAccountsActionsParams) {
-  // Helper: extract Fireworks API key from account (token or parsed metadata)
-  const getFireworksApiKey = (account: Account): string | null => {
+  // Helper: extract Fireworks API key from account (token or parsed metadata).
+  // Listings are secretless, so when the row carries no inline token the key
+  // is lazy-revealed through the privileged backend command at click time.
+  const getFireworksApiKey = async (account: Account): Promise<string | null> => {
     if (account.token?.trim()) return account.token.trim();
     if (account.metadata) {
       try {
         const meta = JSON.parse(account.metadata);
-        return meta.api_key || meta.apiKey || null;
+        const key = meta.api_key || meta.apiKey || null;
+        if (key) return key;
       } catch {
-        return null;
+        // fall through to lazy reveal
       }
     }
-    return null;
+    return fetchAccountSecret(account, 'token');
   };
 
   const handleCheckStatus = useCallback(
@@ -74,7 +78,7 @@ export function useAccountsActions({
       try {
         const account = store.accounts.find(a => a.id === id);
         if (account?.provider?.toLowerCase() === 'fireworks') {
-          const apiKey = getFireworksApiKey(account);
+          const apiKey = await getFireworksApiKey(account);
           if (apiKey) {
             const status = await checkFireworksApiKey({ apiKey });
             if (!status.valid) {

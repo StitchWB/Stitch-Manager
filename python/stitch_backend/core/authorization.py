@@ -405,6 +405,7 @@ EXEMPTIONS: dict[str, str] = {
             "unbind_account",
             "check_windsurf_balance",  # account-card balance action in the Accounts surface
             "get_windsurf_token",  # account-secret reveal in the Accounts surface
+            "reveal_account_secrets",  # explicit audited lazy secret reveal in the Accounts surface
             "update_account_metadata",
             "update_account_notes_tags",
             "update_account_token",

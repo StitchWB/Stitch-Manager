@@ -235,26 +235,71 @@ def compute_script_dependency_manifest(script_path: str) -> list[dict[str, str]]
         return None
 
 
-def pin_script_digest(task_type: TaskType) -> None:
+def pin_script_digest(task_type: TaskType, *, create_snapshot: bool = True) -> None:
     """Pin ``script_sha256`` server-side for customScript task types.
 
     Always recomputed from the bytes on disk — a caller-supplied digest is
     never trusted, since it would let the binding be detached from content.
     The dependency manifest is likewise recomputed rather than accepted from
-    task input.
+    task input.  Guarded command handlers pass ``create_snapshot=False`` so
+    they can prove the measured closure against the consumed approval before
+    copying it; direct/internal callers keep the historical one-shot behavior.
     """
     if task_type.type != "customScript":
+        task_type.__dict__.pop("_execution_snapshot_measurement", None)
         return
     if not task_type.script_path:
+        task_type.__dict__.pop("_execution_snapshot_measurement", None)
         task_type.script_sha256 = None
         task_type.script_dependencies = None
         return
-    manifest = compute_script_dependency_manifest(task_type.script_path)
+    try:
+        from stitch_backend.domains.security_guard.execution_snapshots import (
+            measure_python_closure,
+        )
+
+        measurement = measure_python_closure(resolve_script_path(task_type.script_path))
+    except Exception:
+        measurement = None
+    if measurement is None:
+        task_type.__dict__.pop("_execution_snapshot_measurement", None)
+        task_type.script_dependencies = None
+        task_type.script_sha256 = None
+        return
+
+    manifest = measurement.dependency_manifest()
     task_type.script_dependencies = manifest
     # Derive the entry digest from the same measured manifest.  Reading the
     # entry a second time here would let a concurrent replacement make the two
     # pinned fields inconsistent even when every individual read succeeds.
-    task_type.script_sha256 = manifest[0]["sha256"] if manifest else None
+    task_type.script_sha256 = manifest[0]["sha256"]
+    # The measurement object is transport-internal and intentionally not a
+    # dataclass field: it must never be serialized back to clients or accepted
+    # from them.  It only carries the measured hashes across the approval check.
+    setattr(task_type, "_execution_snapshot_measurement", measurement)  # noqa: B010
+    if create_snapshot and not finalize_script_snapshot(task_type):
+        task_type.script_dependencies = None
+        task_type.script_sha256 = None
+
+
+def finalize_script_snapshot(task_type: TaskType) -> bool:
+    """Copy the already measured closure into its immutable snapshot exactly once."""
+    measurement = getattr(task_type, "_execution_snapshot_measurement", None)
+    if measurement is None:
+        return False
+    try:
+        from stitch_backend.domains.security_guard.execution_snapshots import (
+            ensure_python_execution_snapshot,
+        )
+
+        ensure_python_execution_snapshot(measurement)
+        return True
+    except Exception:
+        return False
+    finally:
+        # One measurement authorizes one snapshot finalization attempt.  It is
+        # not reusable state and must not survive on a mutable task object.
+        task_type.__dict__.pop("_execution_snapshot_measurement", None)
 
 
 def _calculate_next_run(schedule: Schedule, from_time: int | None = None) -> int:
@@ -429,10 +474,11 @@ async def create_task(
 ) -> int:
     now = _now_ts()
     next_run = _calculate_next_run(schedule, now)
-    # Bind the exact approved script bytes at creation time; execution later
-    # re-verifies the digest so post-approval replacement fails closed.  Guarded
-    # command creation pins and re-verifies itself, then suppresses this second
-    # mutable re-read so the measured manifest is the one actually stored.
+    # Bind the exact approved script bytes at creation time and copy them into
+    # the content-addressed execution snapshot.  Later runs execute the snapshot
+    # rather than re-opening the mutable source path.  Guarded command creation
+    # pins and verifies itself, then suppresses this second mutable re-read so
+    # the measured manifest is the one actually stored.
     if pin_script:
         pin_script_digest(task_type)
     result = await db.execute(text(

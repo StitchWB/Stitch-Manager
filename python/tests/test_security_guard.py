@@ -1467,9 +1467,10 @@ async def test_incomplete_python_dependency_closure_is_blocked_not_queued(tmp_pa
 
     script = tmp_path / "job.py"
     script.write_text("import dep0\n", encoding="utf-8")
-    for index in range(8):
+    chain_length = 12
+    for index in range(chain_length):
         (tmp_path / f"dep{index}.py").write_text(
-            f"import dep{index + 1}\n" if index < 7 else "VALUE = 1\n",
+            f"import dep{index + 1}\n" if index < chain_length - 1 else "VALUE = 1\n",
             encoding="utf-8",
         )
 

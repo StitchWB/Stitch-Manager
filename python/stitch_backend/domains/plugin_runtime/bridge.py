@@ -240,6 +240,7 @@ async def _list_service_plugins(params: dict[str, Any]) -> list[dict[str, Any]]:
             # declared capabilities + the host's supported list, so the
             # frontend can gate UI on what the runtime actually offers.
             "capabilities": host.capabilities,
+            "granted_capabilities": sorted(host.granted_capabilities),
             "supported": list(SUPPORTED_CAPABILITIES),
         })
     return result

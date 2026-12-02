@@ -18,6 +18,25 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+_STARTUP_POSTURE_WARNING_CODES = frozenset({
+    "desktop-mode-network-exposure",
+    "proxy-trust-wildcard",
+    "proxy-trust-invalid",
+    "vds-proxy-trust-missing",
+})
+
+
+def _log_posture_warnings(posture: dict, *, only_codes: frozenset[str] | None = None) -> None:
+    for warning in posture.get("warnings", []):
+        if only_codes is not None and warning.get("code") not in only_codes:
+            continue
+        logger.warning(
+            "SECURITY WARNING [%s]: %s",
+            warning.get("code", "unknown"),
+            warning.get("message", "unspecified deployment risk"),
+        )
+
+
 async def log_startup_banner(settings: Settings) -> None:
     try:
         from stitch_backend.version import __version__
@@ -25,23 +44,56 @@ async def log_startup_banner(settings: Settings) -> None:
     except ImportError:
         logger.info("Stitch Backend (dev) starting — port=%d  db=%s", settings.port, settings.database_url)
 
-    # Least-disruptive deployment guard: do not reject the boot (some dev and
-    # container setups intentionally bind broadly), but make a dangerous
-    # desktop-mode exposure impossible to miss.  Per-request machine-owner
-    # trust is still enforced loopback-only in core.net_boundary; this warning
-    # is about the remaining unauthenticated network attack surface.
-    from stitch_backend.core.net_boundary import is_loopback_bind_host
+    # The profile is a machine-checkable security contract.  Impossible
+    # combinations fail startup here; merely risky-but-supported combinations
+    # are loud warnings rather than hidden state.
+    from stitch_backend.core.security_posture import (
+        assert_deployment_invariants,
+        build_base_security_posture,
+    )
 
-    host = getattr(settings, "host", "")
-    if getattr(settings, "desktop_mode", False) and not is_loopback_bind_host(host):
-        logger.warning(
-            "SECURITY WARNING: STITCH_DESKTOP_MODE is enabled while the backend "
-            "binds non-loopback host %r. Remote clients will NOT inherit "
-            "unauthenticated machine-owner/admin trust, but the desktop API "
-            "surface is network-exposed. Prefer host=127.0.0.1 or place the "
-            "service behind explicit authentication.",
-            host,
+    assert_deployment_invariants(settings)
+    posture = build_base_security_posture(settings)
+    logger.info(
+        "Deployment posture: profile=%s bind=%s exposure=%s authRequiredConfigured=%s",
+        posture["profile"],
+        posture["bindHost"] or "(unset)",
+        posture["bindExposure"],
+        posture["authRequiredConfigured"],
+    )
+    _log_posture_warnings(posture, only_codes=_STARTUP_POSTURE_WARNING_CODES)
+
+
+async def log_runtime_security_posture(settings: Settings) -> None:
+    """Log effective runtime posture once auth/operator state is available.
+
+    Static network-exposure warnings are already emitted by the startup banner;
+    this step adds the database-backed parts (effective auth policy, operator
+    proof, guard mode) and reports warnings that only become knowable then.
+    """
+    try:
+        from stitch_backend.core.security_posture import build_security_posture
+
+        posture = await build_security_posture(settings)
+        logger.info(
+            "Effective security posture: profile=%s authRequired=%s desktopTrust=%s "
+            "operatorSecret=%s guardMode=%s proxyTrust=%s",
+            posture["profile"],
+            posture["authRequired"],
+            posture["desktopTrustActive"],
+            posture["operatorSecretConfigured"],
+            posture["guardMode"],
+            posture["proxyTrust"]["scope"],
         )
+        for warning in posture.get("warnings", []):
+            if warning.get("code") not in _STARTUP_POSTURE_WARNING_CODES:
+                logger.warning(
+                    "SECURITY WARNING [%s]: %s",
+                    warning.get("code", "unknown"),
+                    warning.get("message", "unspecified deployment risk"),
+                )
+    except Exception as exc:  # noqa: BLE001 — posture visibility must not break boot
+        logger.warning("Security posture evaluation skipped: %s", exc)
 
 
 async def seed_permission_defaults() -> None:
@@ -362,6 +414,7 @@ def import_command_modules() -> None:
     import stitch_backend.domains.router.commands  # noqa: F401
     import stitch_backend.domains.scenarios.commands  # noqa: F401
     import stitch_backend.domains.scheduler.commands  # noqa: F401
+    import stitch_backend.domains.security_audit.commands  # noqa: F401
     import stitch_backend.domains.security_guard.commands  # noqa: F401
     import stitch_backend.domains.settings.commands  # noqa: F401
     import stitch_backend.domains.totp.commands  # noqa: F401

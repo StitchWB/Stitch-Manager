@@ -33,6 +33,28 @@ export interface AuthUser {
   preview_role?: 'admin' | 'user' | 'vip' | 'premium' | 'elite' | null;
 }
 
+export interface AuthSession {
+  id: number;
+  user_id: number;
+  created_at: string;
+  expires_at: string;
+  absolute_expires_at: string;
+  last_seen_at: string | null;
+  user_agent: string | null;
+  ip_address: string | null;
+  current: boolean;
+}
+
+export interface RefreshSessionResult {
+  success: boolean;
+  session_id: number;
+  expires_at: string;
+  absolute_expires_at: string;
+  rotated: boolean;
+  /** Present only for bearer-token clients after an actual rotation. */
+  session_token?: string | null;
+}
+
 export interface TelegramLoginResult {
   success: boolean;
   user?: AuthUser;
@@ -226,6 +248,104 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
   } catch {
     return null;
   }
+}
+
+/**
+ * POST /api/auth/refresh — refresh the sliding session expiry and rotate the
+ * bearer token when the backend rotation interval has elapsed. Browser clients
+ * consume the rotated credential through the HttpOnly Set-Cookie response; the
+ * backend intentionally does not expose it as JSON to cookie-authenticated
+ * callers.
+ */
+export async function refreshAuthSession(): Promise<RefreshSessionResult> {
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/refresh`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  notifyIfSessionUnauthorized(response);
+  const data = (await parseJson(response)) as Partial<RefreshSessionResult> | null;
+  if (!response.ok) {
+    throw authEndpointError(response, data, 'Failed to refresh session');
+  }
+  return {
+    success: Boolean(data?.success),
+    session_id: Number(data?.session_id ?? 0),
+    expires_at: String(data?.expires_at ?? ''),
+    absolute_expires_at: String(data?.absolute_expires_at ?? ''),
+    rotated: Boolean(data?.rotated),
+    session_token: data?.session_token ?? null,
+  };
+}
+
+/**
+ * GET /api/auth/sessions — live sessions owned by the current user.
+ */
+export async function listSessions(): Promise<AuthSession[]> {
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/sessions`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  notifyIfSessionUnauthorized(response);
+  const data = (await parseJson(response)) as AuthSession[] | { detail?: unknown } | null;
+  if (!response.ok) {
+    throw authEndpointError(response, data, 'Failed to list sessions');
+  }
+  return Array.isArray(data) ? data : [];
+}
+
+/**
+ * GET /api/auth/users/{id}/sessions — admin inventory for one user's sessions.
+ */
+export async function listUserSessions(userId: string | number): Promise<AuthSession[]> {
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/users/${userId}/sessions`, {
+    method: 'GET',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  notifyIfSessionUnauthorized(response);
+  const data = (await parseJson(response)) as AuthSession[] | { detail?: unknown } | null;
+  if (!response.ok) {
+    throw authEndpointError(response, data, 'Failed to list user sessions');
+  }
+  return Array.isArray(data) ? data : [];
+}
+
+/**
+ * DELETE /api/auth/sessions/{id} — revoke one owned session (or any session
+ * for an effective admin). Returns whether the revoked session was current.
+ */
+export async function revokeSession(id: number): Promise<{ current: boolean }> {
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/sessions/${id}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  notifyIfSessionUnauthorized(response);
+  const data = (await parseJson(response)) as { current?: boolean; detail?: unknown } | null;
+  if (!response.ok) {
+    throw authEndpointError(response, data, 'Failed to revoke session');
+  }
+  return { current: Boolean(data?.current) };
+}
+
+/**
+ * POST /api/auth/sessions/revoke_others — revoke every session owned by the
+ * current user except the session making the request.
+ */
+export async function revokeOtherSessions(): Promise<number> {
+  const response = await fetch(`${getApiBaseUrl()}/api/auth/sessions/revoke_others`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { Accept: 'application/json' },
+  });
+  notifyIfSessionUnauthorized(response);
+  const data = (await parseJson(response)) as { revoked?: number; detail?: unknown } | null;
+  if (!response.ok) {
+    throw authEndpointError(response, data, 'Failed to revoke other sessions');
+  }
+  return Number(data?.revoked ?? 0);
 }
 
 /**

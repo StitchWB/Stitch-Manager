@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { FolderOpen, Cookie } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { t } from '@/lib/i18n';
@@ -13,6 +14,7 @@ import { openInFileManager } from '@/lib/backend';
 import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import type { Account } from '@/types/generated';
 import type { useAccountRowData } from '@/hooks/useAccountRow';
+import { fetchAccountSecret } from '@/lib/accounts/revealSecret';
 
 interface SessionTabProps {
   account: Account;
@@ -45,6 +47,25 @@ export function SessionTab({
 }: SessionTabProps) {
   // open_in_file_manager is admin_only on the backend.
   const isAdmin = useEffectiveAdmin();
+  // Secretless listings carry presence metadata instead of the session blob;
+  // the blob itself is lazy-revealed through the privileged backend command
+  // only when the user explicitly reveals/copies it.
+  const hasSession = account.hasSessionData ?? Boolean(account.sessionData);
+  const [revealedSessionData, setRevealedSessionData] = useState<string | null>(null);
+  const sessionDataValue = account.sessionData ?? revealedSessionData;
+
+  const toggleSessionData = () => {
+    if (!showSessionData && !sessionDataValue) {
+      void fetchAccountSecret(account, 'sessionData').then(setRevealedSessionData);
+    }
+    setShowSessionData(!showSessionData);
+  };
+
+  const copySessionData = () => {
+    void fetchAccountSecret(account, 'sessionData').then((value) =>
+      copy(value ?? '', { sensitive: true, successMessage: t('common.copy') })
+    );
+  };
   const formatSessionJSON = (jsonString: string | null): string => {
     if (!jsonString) return t('accounts.notAvailable');
     try {
@@ -102,29 +123,29 @@ export function SessionTab({
           {/* Session Status */}
           <div className="flex items-center justify-between gap-2 px-3 py-1.5">
             <span className="text-[11px] text-slate-500 shrink-0 w-20">{t('accounts.drawer.session')}</span>
-            <Badge variant={account.sessionData ? 'success' : 'default'} size="sm" withDot className="normal-case tracking-normal">
-              {account.sessionData ? t('status.active') : t('status.offline')}
+            <Badge variant={hasSession ? 'success' : 'default'} size="sm" withDot className="normal-case tracking-normal">
+              {hasSession ? t('status.active') : t('status.offline')}
             </Badge>
           </div>
         </div>
       </div>
 
       {/* Session data with show/copy */}
-      {account.sessionData && (
+      {hasSession && (
         <div className="rounded-lg bg-white/[0.02] border border-white/10 overflow-hidden">
           <div className="flex items-center justify-between gap-3 px-3 pt-2.5 pb-2 border-b border-white/[0.04]">
             <h3 className="text-[10px] uppercase tracking-wider text-slate-500 font-medium">{t('accounts.sessionData')}</h3>
             <div className="flex items-center gap-2">
               {showSessionData && (
                 <ButtonBase
-                  onClick={() => copy(account.sessionData!, { sensitive: true, successMessage: t('common.copy') })}
+                  onClick={copySessionData}
                   className="text-[10px] font-bold uppercase tracking-widest text-slate-400 hover:text-white transition-colors"
                 >
                   {t('common.copy')}
                 </ButtonBase>
               )}
               <ButtonBase
-                onClick={() => setShowSessionData(!showSessionData)}
+                onClick={toggleSessionData}
                 className={cn(
                   'text-[10px] font-bold uppercase tracking-widest transition-colors',
                   showSessionData ? 'text-amber-300 hover:text-amber-200' : 'text-slate-400 hover:text-white',
@@ -140,7 +161,7 @@ export function SessionTab({
             </div>
           ) : (
             <pre className="text-[10px] font-mono p-2 bg-black/20 text-slate-400 overflow-auto max-h-32 whitespace-pre-wrap break-all">
-              {formatSessionJSON(account.sessionData)}
+              {formatSessionJSON(sessionDataValue)}
             </pre>
           )}
         </div>

@@ -149,6 +149,7 @@ async def _startup_migrations_and_workers(settings: Settings) -> _FlushTasks:
     await startup.seed_permission_defaults()
     await startup.bootstrap_initial_admin(settings)
     await startup.bootstrap_operator_password(settings)
+    await startup.log_runtime_security_posture(settings)
     await startup.migrate_plaintext_secrets()
     await startup.run_legacy_auto_migration()
     await startup.run_ai_gateway_auto_migration()

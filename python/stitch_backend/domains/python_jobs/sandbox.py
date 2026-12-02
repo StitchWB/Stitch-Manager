@@ -121,10 +121,11 @@ def validate_python_binary(python_binary: str) -> str:
         found = shutil.which(candidate)
         if found:
             resolved_path = Path(found)
-    basename = resolved_path.name.lower()
+    raw_basename = candidate.replace("\\", "/").split("/")[-1].lower()
+    basename = raw_basename or resolved_path.name.lower()
     if basename in _SHELL_BINARY_NAMES:
         raise ValueError(f"shell binaries cannot be used as pythonBinary: {basename}")
-    stem = resolved_path.stem.lower()
+    stem = basename[:-4] if basename.endswith(".exe") else os.path.splitext(basename)[0]
     if candidate != sys.executable and not stem.startswith("python"):
         raise ValueError(f"pythonBinary must be a Python interpreter: {basename}")
     if not resolved_path.exists() or not resolved_path.is_file():

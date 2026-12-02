@@ -13,6 +13,9 @@ from .rpc import _ERR_INTERNAL, _JSONRPC, RpcProtocolError
 
 # JSON-RPC error returned to the plugin when the reverse-RPC pool is saturated.
 _ERR_HOST_BUSY = -32000
+# Server-defined error for a manifest capability denial (clearly distinct from
+# method-not-found and handler-internal failures).
+ERR_CAPABILITY_DENIED = -32003
 
 # Pinned name: tests capture these warnings under the "autoreg.plugin.rpc" logger.
 logger = logging.getLogger("autoreg.plugin.rpc")
@@ -38,6 +41,16 @@ class _ReverseRpcMixin:
         return a JSON-RPC error (-32601) to the plugin.
         """
         self._request_handlers[name] = handler
+
+    def set_reverse_capability_guard(self, guard: Any) -> None:
+        """Install the host-power guard for plugin→host requests.
+
+        ``guard(method)`` returns ``None`` when the method may dispatch, or a
+        human-readable denial message.  The guard runs at the transport broker
+        after method resolution but before handler dispatch, so a registered
+        host power cannot bypass a missing manifest capability.
+        """
+        self._reverse_capability_guard = guard
 
     def get_structured_logs(self, lines: int = 100) -> list[dict[str, Any]]:
         """Return the last *lines* structured log entries from the ring buffer.
@@ -82,6 +95,15 @@ class _ReverseRpcMixin:
                  "error": {"code": -32601, "message": f"method not found: {method}"}}
             )
             return
+        guard = self._reverse_capability_guard
+        if guard is not None:
+            denial = guard(method)
+            if denial:
+                self._send_reply_async(
+                    {"jsonrpc": _JSONRPC, "id": rid,
+                     "error": {"code": ERR_CAPABILITY_DENIED, "message": denial}}
+                )
+                return
         if not self._reverse_slots.acquire(blocking=False):
             self._send_reply_async(
                 {"jsonrpc": _JSONRPC, "id": rid,

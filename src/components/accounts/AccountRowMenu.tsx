@@ -8,6 +8,7 @@ import type { Account } from '@/types/generated';
 import { EngineToggle } from '@/components/profiles/EngineToggle';
 import { normalizeBrowserEngine, type BrowserEngineId } from '@/lib/browser/engines';
 import { getRefMeta } from './AccountRefCell';
+import { accountHasToken, fetchAccountSecret } from '@/lib/accounts/revealSecret';
 
 function isAutoRefreshEnabled(account: Account): boolean {
   if (!account.metadata) return false;
@@ -209,12 +210,17 @@ export function AccountRowMenu({
         </ButtonBase>
       ) : null}
 
-      {account.token ? (
+      {accountHasToken(account) ? (
         <ButtonBase
           type="button"
           className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs text-slate-200 hover:bg-white/5"
           onClick={() => {
-            void onCopyToken(account.token ?? '');
+            // Lazy reveal at click time: listings are secretless, so the
+            // token is fetched through the privileged reveal command and
+            // handed to the parent's sensitive-copy flow.
+            void fetchAccountSecret(account, 'token').then((value) => {
+              if (value) void onCopyToken(value);
+            });
             onCloseMenu();
           }}
         >

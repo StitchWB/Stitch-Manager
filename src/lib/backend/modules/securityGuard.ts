@@ -79,6 +79,45 @@ export async function getSecurityGuardStatus(): Promise<SecurityGuardConfig & {
   return safeInvoke('security_guard_status', {}, { noCache: true });
 }
 
+export interface SecurityPostureWarning {
+  code: string;
+  severity: 'info' | 'warning' | 'critical' | string;
+  message: string;
+}
+
+export interface SecurityPosture {
+  profile: 'desktop' | 'desktop-protected' | 'vds';
+  bindHost: string;
+  bindExposure: 'loopback' | 'wildcard' | 'private' | 'public' | 'hostname' | 'non-loopback' | 'unknown' | string;
+  authEnabled: boolean;
+  authRequiredConfigured: boolean;
+  authRequired: boolean;
+  authPolicyAvailable: boolean;
+  authHasUsers: boolean;
+  authEnforceLogin: boolean;
+  desktopMode: boolean;
+  desktopTrustActive: boolean;
+  proxyTrust: {
+    configured: boolean;
+    cidrCount: number;
+    invalidCount: number;
+    wildcard: boolean;
+    scope: string;
+  };
+  proxyTrustConfigured: boolean;
+  operatorSecretConfigured: boolean;
+  operatorProofConfigured: boolean;
+  operatorProofSource: 'dedicated' | 'account' | 'none' | 'unknown';
+  guardMode: SecurityGuardMode | 'unknown';
+  remoteSetupTokenConfigured: boolean;
+  runtimeAvailable: boolean;
+  warnings: SecurityPostureWarning[];
+}
+
+export async function getSecurityPosture(): Promise<SecurityPosture> {
+  return safeInvoke('security_posture', {}, { noCache: true });
+}
+
 export async function updateSecurityGuardConfig(
   params: Partial<SecurityGuardConfig> & { operatorPassword?: string },
 ): Promise<SecurityGuardConfig> {

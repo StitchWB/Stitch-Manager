@@ -48,6 +48,7 @@ from stitch_backend.domains.plugin_runtime import (
 )
 from stitch_backend.domains.plugin_runtime.host_capabilities import (
     SUPPORTED_CAPABILITIES,
+    effective_service_capabilities,
 )
 from stitch_backend.domains.plugin_runtime.host_errors import (
     PluginCallTimeout,
@@ -79,6 +80,7 @@ class HostInitKwargs(TypedDict, total=False):
     env: dict[str, str]
     sidecar_name: str
     require_signature: bool
+    granted_capabilities: list[str]
 
 
 class ServicePluginHost:
@@ -105,6 +107,7 @@ class ServicePluginHost:
         memory_limit_mb: int | None = None,
         sidecar_name: str | None = None,
         require_signature: bool | None = None,
+        granted_capabilities: list[str] | tuple[str, ...] | set[str] | None = None,
     ) -> None:
         python_module_entry = command is None
         if command is None:
@@ -170,6 +173,13 @@ class ServicePluginHost:
 
         self._log_buffer: collections.deque[str] = host_logs.LogBuffer(self.plugin_id)
         self._stderr_thread: threading.Thread | None = None
+
+        # Host powers granted by the manifest, plus the benign legacy storage
+        # baseline.  This is deliberately separate from `_capabilities`, which
+        # is the plugin.init feature-negotiation result.
+        self._granted_capabilities = frozenset(
+            effective_service_capabilities(set(granted_capabilities or ()))
+        )
 
         # Capabilities from plugin.init; empty until handshake — host keeps unknowns for observability.
         self._capabilities: list[str] = []
@@ -352,9 +362,15 @@ class ServicePluginHost:
             "source": self.source,
             "supported": list(SUPPORTED_CAPABILITIES),
             "capabilities": list(self._capabilities),
+            "granted_capabilities": sorted(self._granted_capabilities),
             "calls": calls,
             "errors": errors,
         }
+
+    @property
+    def granted_capabilities(self) -> frozenset[str]:
+        """Effective host-power grants (manifest + benign legacy baseline)."""
+        return self._granted_capabilities
 
     @property
     def capabilities(self) -> list[str]:

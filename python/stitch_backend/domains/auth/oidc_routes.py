@@ -10,7 +10,11 @@ from pydantic import BaseModel, Field
 from stitch_backend.config import get_settings
 from stitch_backend.database import run_in_session
 from stitch_backend.domains.auth import service as auth_service
-from stitch_backend.domains.auth.helpers import _set_session_cookie, _user_public
+from stitch_backend.domains.auth.helpers import (
+    _set_session_cookie,
+    _user_public,
+    session_request_metadata,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -100,9 +104,13 @@ async def login_telegram_oidc(
         or claims.get("name")
     )
 
+    session_metadata = session_request_metadata(request)
+
     async def _op(session: AsyncSession):
         user = await ensure_oidc_user(session, tg_id, preferred_username)
-        raw_token, expires_at = await auth_service.create_session(session, user.id)
+        raw_token, expires_at = await auth_service.create_session(
+            session, user.id, **session_metadata
+        )
         return user, raw_token, expires_at
 
     user, raw_token, expires_at = await run_in_session(_op)

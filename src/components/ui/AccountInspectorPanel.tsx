@@ -104,7 +104,10 @@ export function AccountInspectorPanel({
   }, [account.expiresAt]);
 
   const kiro = isKiroProvider(account);
-  const cookiesCount = account.cookies
+  // Secretless listings carry the non-secret cookiesCount metadata; the
+  // inline-jar parse is retained only as a fallback for rows that still
+  // embed cookies (legacy/demo/export flows).
+  const cookiesCount = account.cookiesCount ?? (account.cookies
     ? (() => {
         try {
           return JSON.parse(account.cookies).length;
@@ -112,7 +115,7 @@ export function AccountInspectorPanel({
           return 0;
         }
       })()
-    : 0;
+    : 0);
 
   const totpKeys = useMemo(
     () =>

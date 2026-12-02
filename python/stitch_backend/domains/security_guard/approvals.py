@@ -69,15 +69,16 @@ def _canonical_params(params: dict[str, Any]) -> str:
 
 
 def _python_dependency_closure(
-    script_path: Path, *, max_depth: int = 6, max_files: int = 200
+    script_path: Path, *, max_depth: int = 8, max_files: int = 200
 ) -> tuple[list[Path], bool, str | None]:
     """Static local-import closure plus completeness metadata.
 
     Approval digests must cover more than the entry file: mutating a helper
     module after approval is the same byte substitution attack as replacing
     the script itself.  This resolver intentionally follows only imports that
-    resolve to repository/local files; stdlib/site-packages resolution is left
-    to interpreter pinning and environment isolation.
+    resolve to repository/local files (source, sourceless bytecode, or native
+    extension modules); stdlib/site-packages resolution is left to interpreter
+    pinning and environment isolation.
 
     The depth/file caps are safety bounds, not permission to trust a partial
     closure.  ``complete`` is False whenever either cap prevents us from
@@ -97,17 +98,57 @@ def _python_dependency_closure(
     except Exception:
         roots = [entry.parent]
 
+    dynamic_roots: list[Path] = []
+
+    def importable_suffixes() -> list[str]:
+        """Suffixes this interpreter can load from a path entry.
+
+        Native extensions are executable code just like ``.py`` sources.  If a
+        same-directory ``helper.pyd``/``.so`` is omitted, the approved source
+        tree can appear immutable while the real import loads mutable machine
+        code outside the snapshot.  Bytecode-only modules are included for the
+        same reason; bytecode caches below ``__pycache__`` are deliberately not
+        copied, and execution uses ``-B`` so they cannot become a shadow input.
+        """
+        import importlib.machinery
+
+        return list(
+            dict.fromkeys(
+                [
+                    ".py",
+                    *importlib.machinery.BYTECODE_SUFFIXES,
+                    *importlib.machinery.EXTENSION_SUFFIXES,
+                ]
+            )
+        )
+
+    suffixes = importable_suffixes()
+
     def candidates(module: str, base: Path) -> list[Path]:
         parts = [part for part in module.split(".") if part]
         if not parts:
             return []
         found: list[Path] = []
-        for root in [base, *roots]:
+        for root in [base, *dynamic_roots, *roots]:
             target = root.joinpath(*parts)
-            found.extend((target.with_suffix(".py"), target / "__init__.py"))
+            module_candidates = [target.with_suffix(suffix) for suffix in suffixes]
+            module_candidates.extend(target / f"__init__{suffix}" for suffix in suffixes)
+            for candidate in module_candidates:
+                found.append(candidate)
+                # Importing ``a.b.c`` also executes the parent package
+                # initializers for ``a`` and ``a.b``.  Those files are part of
+                # the executable closure even when they are not named directly
+                # in the import statement; omitting them would both change
+                # snapshot semantics and hide imports performed by an initializer.
+                current = candidate.parent
+                while current != root and current.is_relative_to(root):
+                    found.extend(current / f"__init__{suffix}" for suffix in suffixes)
+                    current = current.parent
         return found
 
-    def dynamic_dependency_reason(tree: ast.AST) -> str | None:
+    def dynamic_dependency_reason(
+        tree: ast.AST, module_path: Path
+    ) -> tuple[str | None, list[Path], list[str]]:
         """Return why this module's import graph cannot be closed statically.
 
         Ordinary ``import`` statements have statically enumerable module names.
@@ -120,13 +161,34 @@ def _python_dependency_closure(
         """
         sys_names = {"sys"}
         sys_path_names: set[str] = set()
-        import_module_names = {"import_module"}
+        import_module_names: set[str] = set()
+        importlib_module_names: set[str] = set()
+        unsafe_importlib_import = False
+        path_constructor_names: set[str] = set()
+        pathlib_module_names: set[str] = set()
+        os_names: set[str] = set()
+        os_path_names: set[str] = set()
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
                     if alias.name == "sys":
                         sys_names.add(alias.asname or "sys")
+                    elif alias.name == "pathlib":
+                        pathlib_module_names.add(alias.asname or "pathlib")
+                    elif alias.name == "os":
+                        os_names.add(alias.asname or "os")
+                    elif alias.name == "os.path":
+                        if alias.asname:
+                            os_path_names.add(alias.asname)
+                        else:
+                            os_names.add("os")
+                    if alias.name == "importlib":
+                        importlib_module_names.add(alias.asname or "importlib")
+                    elif alias.name.startswith("importlib."):
+                        unsafe_importlib_import = True
             elif isinstance(node, ast.ImportFrom):
+                if node.module and node.module.startswith("importlib."):
+                    unsafe_importlib_import = True
                 if node.module == "sys":
                     for alias in node.names:
                         if alias.name == "path":
@@ -135,23 +197,324 @@ def _python_dependency_closure(
                     for alias in node.names:
                         if alias.name == "import_module":
                             import_module_names.add(alias.asname or alias.name)
+                        else:
+                            unsafe_importlib_import = True
+                elif node.module == "pathlib":
+                    for alias in node.names:
+                        if alias.name == "Path":
+                            path_constructor_names.add(alias.asname or alias.name)
+                elif node.module == "os":
+                    for alias in node.names:
+                        if alias.name == "path":
+                            os_path_names.add(alias.asname or alias.name)
+
+        def is_path_constructor(expr: ast.AST) -> bool:
+            if isinstance(expr, ast.Name):
+                return expr.id in path_constructor_names
+            return (
+                isinstance(expr, ast.Attribute)
+                and expr.attr == "Path"
+                and isinstance(expr.value, ast.Name)
+                and expr.value.id in pathlib_module_names
+            )
+
+        assignment_counts: dict[str, int] = {}
+        assigned_values: dict[str, ast.AST] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = list(node.targets) if isinstance(node, ast.Assign) else [node.target]
+                value = node.value
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        assignment_counts[target.id] = assignment_counts.get(target.id, 0) + 1
+                        if value is not None:
+                            assigned_values[target.id] = value
+        single_assignment_values = {
+            name: value
+            for name, value in assigned_values.items()
+            if assignment_counts.get(name) == 1
+        }
+        critical_binding_names = (
+            sys_names
+            | os_names
+            | os_path_names
+            | path_constructor_names
+            | pathlib_module_names
+        )
+        if any(assignment_counts.get(name) for name in critical_binding_names):
+            return "runtime module/path binding shadowing makes dependency resolution dynamic", [], []
+        if any(
+            isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
+            and node.name in critical_binding_names
+            for node in ast.walk(tree)
+        ):
+            return "runtime module/path binding shadowing makes dependency resolution dynamic", [], []
+
+        def is_os_path_ref(expr: ast.AST) -> bool:
+            if isinstance(expr, ast.Name):
+                return expr.id in os_path_names
+            return (
+                isinstance(expr, ast.Attribute)
+                and expr.attr == "path"
+                and isinstance(expr.value, ast.Name)
+                and expr.value.id in os_names
+            )
+
+        def literal_path_fragment(expr: ast.AST) -> str | None:
+            if not isinstance(expr, ast.Constant) or not isinstance(expr.value, str):
+                return None
+            # Absolute RHS segments reset os.path.join/Path division semantics in
+            # platform-specific ways.  They are rare in bootstraps; fail closed
+            # rather than approximating them incorrectly.
+            fragment_path = Path(expr.value)
+            if fragment_path.is_absolute():
+                return None
+            return expr.value
+
+        def eval_static_path(expr: ast.AST, visiting: frozenset[str] = frozenset()) -> Path | None:
+            """Evaluate the tiny deterministic path DSL used by runner bootstraps.
+
+            Supported forms are intentionally exact and literal: ``__file__``,
+            single-assigned variables, ``Path(...)``, ``.parent``,
+            ``.resolve()``/``.absolute()``, ``str()``, path division by literal
+            segments, ``os.path.dirname/abspath`` and ``os.path.join``.  Anything
+            else returns None and the surrounding sys.path mutation fails closed.
+            """
+            if isinstance(expr, ast.Constant) and isinstance(expr.value, str):
+                # Even an absolute literal remains a mutable original-tree path at
+                # runtime.  Only ``__file__``-derived additions move together with
+                # the content-addressed snapshot and can therefore be closed over
+                # safely.
+                return None
+            if isinstance(expr, ast.Name):
+                if expr.id == "__file__":
+                    return module_path
+                if expr.id in visiting or expr.id not in single_assignment_values:
+                    return None
+                return eval_static_path(
+                    single_assignment_values[expr.id], visiting | {expr.id}
+                )
+            if isinstance(expr, ast.Attribute) and expr.attr == "parent":
+                base = eval_static_path(expr.value, visiting)
+                return base.parent if base is not None else None
+            if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Div):
+                base = eval_static_path(expr.left, visiting)
+                fragment = literal_path_fragment(expr.right)
+                if base is None or fragment is None:
+                    return None
+                return Path(os.path.normpath(str(base / fragment)))
+            if not isinstance(expr, ast.Call) or expr.keywords:
+                return None
+            func = expr.func
+            if (
+                isinstance(func, ast.Name)
+                and func.id == "str"
+                and len(expr.args) == 1
+            ):
+                return eval_static_path(expr.args[0], visiting)
+            if is_path_constructor(func) and len(expr.args) == 1:
+                return eval_static_path(expr.args[0], visiting)
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr in {"resolve", "absolute"}
+                and not expr.args
+            ):
+                return eval_static_path(func.value, visiting)
+            if (
+                isinstance(func, ast.Attribute)
+                and func.attr == "fspath"
+                and isinstance(func.value, ast.Name)
+                and func.value.id in os_names
+                and len(expr.args) == 1
+            ):
+                return eval_static_path(expr.args[0], visiting)
+            if (
+                isinstance(func, ast.Attribute)
+                and is_os_path_ref(func.value)
+                and func.attr in {"dirname", "abspath"}
+                and len(expr.args) == 1
+            ):
+                base = eval_static_path(expr.args[0], visiting)
+                if base is None:
+                    return None
+                return base.parent if func.attr == "dirname" else base
+            if (
+                isinstance(func, ast.Attribute)
+                and is_os_path_ref(func.value)
+                and func.attr == "join"
+                and len(expr.args) >= 2
+            ):
+                result = eval_static_path(expr.args[0], visiting)
+                if result is None:
+                    return None
+                for segment_expr in expr.args[1:]:
+                    fragment = literal_path_fragment(segment_expr)
+                    if fragment is None:
+                        return None
+                    if fragment:
+                        result = result / fragment
+                return Path(os.path.normpath(str(result)))
+            return None
+
+        def deterministic_path_addition(method: str, node: ast.Call) -> Path | None:
+            if node.keywords:
+                return None
+            if method == "append" and len(node.args) == 1:
+                return eval_static_path(node.args[0])
+            if method == "insert" and len(node.args) == 2:
+                return eval_static_path(node.args[1])
+            return None
 
         def is_sys_path_ref(expr: ast.AST) -> bool:
             if isinstance(expr, ast.Name) and expr.id in sys_path_names:
                 return True
             if isinstance(expr, ast.Attribute) and expr.attr == "path":
                 return isinstance(expr.value, ast.Name) and expr.value.id in sys_names
+            if (
+                isinstance(expr, ast.Call)
+                and isinstance(expr.func, ast.Name)
+                and expr.func.id == "getattr"
+                and len(expr.args) >= 2
+                and isinstance(expr.args[0], ast.Name)
+                and expr.args[0].id in sys_names
+                and isinstance(expr.args[1], ast.Constant)
+                and expr.args[1].value == "path"
+            ):
+                return True
+            if (
+                isinstance(expr, ast.Call)
+                and isinstance(expr.func, ast.Name)
+                and expr.func.id == "vars"
+                and len(expr.args) == 1
+                and isinstance(expr.args[0], ast.Name)
+                and expr.args[0].id in sys_names
+            ):
+                return True
+            if (
+                isinstance(expr, ast.Attribute)
+                and expr.attr == "__dict__"
+                and isinstance(expr.value, ast.Name)
+                and expr.value.id in sys_names
+            ):
+                return True
             if isinstance(expr, ast.Subscript):
                 return is_sys_path_ref(expr.value)
             return False
+
+        # Propagate simple object aliases (``p = sys.path``) before looking for
+        # mutations.  Without this, the lexical import list could be captured
+        # while ``p.append(...)`` silently mutates the real search path.  A
+        # bound-method alias (``f = sys.path.append``) is not statically
+        # enumerable enough to reason about, so it fails closed immediately.
+        changed = True
+        while changed:
+            changed = False
+            for node in ast.walk(tree):
+                if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+                    continue
+                targets = list(node.targets) if isinstance(node, ast.Assign) else [node.target]
+                value = node.value
+                if value is None:
+                    continue
+                if (
+                    isinstance(value, ast.Attribute)
+                    and is_sys_path_ref(value.value)
+                    and any(isinstance(target, ast.Name) for target in targets)
+                ):
+                    return "runtime sys.path mutation through a bound method alias", [], []
+                for target in targets:
+                    if (
+                        isinstance(target, ast.Name)
+                        and is_sys_path_ref(value)
+                        and target.id not in sys_path_names
+                    ):
+                        sys_path_names.add(target.id)
+                        changed = True
+
+        parent_nodes: dict[ast.AST, ast.AST] = {
+            child: parent
+            for parent in ast.walk(tree)
+            for child in ast.iter_child_nodes(parent)
+        }
+
+        def import_module_call_kind(func: ast.AST) -> str | None:
+            """Classify possible import_module calls as trusted/candidate/None."""
+            if isinstance(func, ast.Name):
+                if func.id in import_module_names:
+                    return "trusted"
+                # A same-named user function is not proof of a dynamic import,
+                # but treating it as trusted would be a semantic false negative.
+                if func.id == "import_module":
+                    return "candidate"
+                return None
+            if isinstance(func, ast.Attribute) and func.attr == "import_module":
+                if (
+                    isinstance(func.value, ast.Name)
+                    and func.value.id in importlib_module_names
+                ):
+                    return "trusted"
+                return "candidate"
+            return None
+
+        safe_import_module_calls: set[int] = set()
+        static_import_modules: list[str] = []
+        unsafe_importlib = unsafe_importlib_import
+        unsafe_importlib_reason = (
+            "dynamic dependency import via importlib machinery" if unsafe_importlib_import else None
+        )
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call):
+                call_kind = import_module_call_kind(node.func)
+                if call_kind is not None:
+                    if (
+                        call_kind == "trusted"
+                        and len(node.args) == 1
+                        and isinstance(node.args[0], ast.Constant)
+                        and isinstance(node.args[0].value, str)
+                        and node.args[0].value
+                        and not node.keywords
+                    ):
+                        safe_import_module_calls.add(id(node))
+                        static_import_modules.append(node.args[0].value)
+                    else:
+                        unsafe_importlib = True
+                        unsafe_importlib_reason = "dynamic dependency import via importlib.import_module()"
+
+        def is_safe_import_module_reference(node: ast.AST) -> bool:
+            parent = parent_nodes.get(node)
+            return (
+                isinstance(parent, ast.Call)
+                and parent.func is node
+                and id(parent) in safe_import_module_calls
+            )
+
+        def is_importlib_owner_reference(node: ast.AST) -> bool:
+            parent = parent_nodes.get(node)
+            return isinstance(parent, ast.Attribute) and parent.value is node
+
+        if unsafe_importlib:
+            return unsafe_importlib_reason or "dynamic dependency import via importlib machinery", [], []
 
         has_import = any(
             isinstance(node, (ast.Import, ast.ImportFrom)) for node in ast.walk(tree)
         )
         path_mutation = False
+        deterministic_added_paths: list[Path] = []
         path_mutating_methods = {
             "append", "extend", "insert", "remove", "pop", "clear", "sort", "reverse"
         }
+        list_mutator_names: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = list(node.targets) if isinstance(node, ast.Assign) else [node.target]
+                value = node.value
+                if (
+                    isinstance(value, ast.Attribute)
+                    and value.attr in path_mutating_methods
+                    and isinstance(value.value, ast.Name)
+                    and value.value.id == "list"
+                ):
+                    list_mutator_names.update(target.id for target in targets if isinstance(target, ast.Name))
         for node in ast.walk(tree):
             # Check references as well as direct calls.  Otherwise a trivial
             # alias such as ``f = importlib.import_module; f(name)`` would
@@ -159,32 +522,74 @@ def _python_dependency_closure(
             # conservative: a same-named user function also fails closed rather
             # than allowing a semantic false negative in an approval digest.
             if isinstance(node, ast.Name) and node.id in {"__import__", "exec", "eval"}:
-                return f"dynamic dependency execution via {node.id}()"
+                return f"dynamic dependency execution via {node.id}()", [], []
             if isinstance(node, ast.Attribute) and node.attr == "import_module":
-                return "dynamic dependency import via importlib.import_module()"
-            if isinstance(node, ast.Name) and node.id in import_module_names:
-                return "dynamic dependency import via import_module()"
+                if not is_safe_import_module_reference(node):
+                    return "dynamic dependency import via importlib.import_module()", [], []
+            elif isinstance(node, ast.Name) and node.id in import_module_names:
+                if not is_safe_import_module_reference(node):
+                    return "dynamic dependency import via import_module()", [], []
+            if (
+                isinstance(node, ast.Name)
+                and node.id in importlib_module_names
+                and not is_importlib_owner_reference(node)
+            ):
+                return "dynamic dependency import via aliased importlib machinery", [], []
+            if (
+                isinstance(node, ast.Attribute)
+                and isinstance(node.value, ast.Name)
+                and node.value.id in importlib_module_names
+                and node.attr != "import_module"
+            ):
+                return "dynamic dependency import via importlib machinery", [], []
             if isinstance(node, ast.Call):
                 func = node.func
                 if (
+                    isinstance(func, ast.Name)
+                    and func.id in list_mutator_names
+                    and node.args
+                    and is_sys_path_ref(node.args[0])
+                ):
+                    path_mutation = True
+                elif (
+                    isinstance(func, ast.Attribute)
+                    and func.attr in path_mutating_methods
+                    and isinstance(func.value, ast.Name)
+                    and func.value.id == "list"
+                    and node.args
+                    and is_sys_path_ref(node.args[0])
+                ):
+                    # ``list.append(sys.path, ...)`` is the same mutation as
+                    # ``sys.path.append(...)``, just spelled through the type.
+                    path_mutation = True
+                elif (
                     isinstance(func, ast.Attribute)
                     and func.attr in path_mutating_methods
                     and is_sys_path_ref(func.value)
                 ):
-                    path_mutation = True
+                    added_path = deterministic_path_addition(func.attr, node)
+                    if added_path is None:
+                        path_mutation = True
+                    else:
+                        deterministic_added_paths.append(added_path)
             elif isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
-                targets: list[ast.AST]
                 if isinstance(node, ast.Assign):
-                    targets = list(node.targets)
+                    assignment_targets = list(node.targets)
                 else:
-                    targets = [node.target]
-                if any(is_sys_path_ref(target) for target in targets):
+                    assignment_targets = [node.target]
+                if any(is_sys_path_ref(target) for target in assignment_targets):
                     path_mutation = True
             elif isinstance(node, ast.Delete) and any(is_sys_path_ref(target) for target in node.targets):
                 path_mutation = True
+        resolved_dynamic_roots: list[Path] = []
+        seen_dynamic_roots: set[Path] = set()
+        for dynamic_root in deterministic_added_paths:
+            if dynamic_root not in seen_dynamic_roots:
+                seen_dynamic_roots.add(dynamic_root)
+                resolved_dynamic_roots.append(dynamic_root)
         if path_mutation and has_import:
-            return "runtime sys.path mutation makes dependency resolution path-dependent"
-        return None
+            return "runtime sys.path mutation makes dependency resolution path-dependent", [], []
+        return None, resolved_dynamic_roots, static_import_modules
 
     def imports_for(path: Path) -> tuple[list[Path], str | None]:
         try:
@@ -192,7 +597,10 @@ def _python_dependency_closure(
         except (OSError, SyntaxError, ValueError):
             return [], None
         resolved: list[Path] = []
-        incomplete_reason = dynamic_dependency_reason(tree)
+        incomplete_reason, module_dynamic_roots, static_import_modules = dynamic_dependency_reason(tree, path)
+        for dynamic_root in module_dynamic_roots:
+            if dynamic_root not in dynamic_roots:
+                dynamic_roots.append(dynamic_root)
         for node in ast.walk(tree):
             module_names: list[str] = []
             base = path.parent
@@ -226,6 +634,16 @@ def _python_dependency_closure(
                             resolved.append(candidate.resolve())
                     except OSError:
                         continue
+        # Constant-string ``import_module("pkg.mod")`` calls are statically
+        # enumerable too.  They are resolved against the importing module's
+        # directory and deterministic bootstrap roots just like lexical imports.
+        for module in static_import_modules:
+            for candidate in candidates(module, path.parent):
+                try:
+                    if candidate.is_file():
+                        resolved.append(candidate.resolve())
+                except OSError:
+                    continue
         return resolved, incomplete_reason
 
     seen = {entry}
@@ -268,6 +686,29 @@ def _python_dependency_files(script_path: Path, *, max_depth: int = 6, max_files
     return files
 
 
+def _artifact_digest_from_file_hashes(
+    artifact_path: Path, entries: list[tuple[Path, str]]
+) -> str:
+    """Aggregate already measured file hashes using the artifact digest format.
+
+    Execution snapshotting must compare the bytes it measured once, not re-read
+    a mutable source file for a second digest computation.  Keeping the exact
+    path-label encoding here lets snapshot code prove equivalence with the
+    digest manifest that was bound at approval time.
+    """
+    digest = hashlib.sha256()
+    base = artifact_path if artifact_path.is_dir() else artifact_path.parent
+    for file_path, file_sha256 in entries:
+        try:
+            rel = str(file_path.relative_to(base))
+        except ValueError:
+            rel = str(file_path.resolve())
+        digest.update(rel.encode("utf-8", errors="replace"))
+        digest.update(bytes([0]))
+        digest.update(bytes.fromhex(file_sha256))
+    return digest.hexdigest()
+
+
 def _artifact_digest(value: Any) -> str:
     """Hash a local artifact file/directory used as an approval subject.
 
@@ -285,29 +726,23 @@ def _artifact_digest(value: Any) -> str:
         path = Path(value).expanduser()
         if not path.exists():
             return "missing"
-        digest = hashlib.sha256()
         files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())
         if path.is_file() and path.suffix.lower() == ".py":
             dependency_files, closure_complete, closure_reason = _python_dependency_closure(path)
             if not closure_complete:
                 return f"unbound:incomplete-python-dependency-closure:{closure_reason or 'truncated'}"
             files.extend(dependency_files)
+        entries: list[tuple[Path, str]] = []
         for file_path in files:
             try:
-                try:
-                    rel = str(file_path.relative_to(path if path.is_dir() else path.parent))
-                except ValueError:
-                    rel = str(file_path.resolve())
                 file_digest = hashlib.sha256()
                 with file_path.open("rb") as handle:
                     for chunk in iter(lambda: handle.read(1024 * 1024), b""):
                         file_digest.update(chunk)
             except (OSError, ValueError):
                 return "unreadable"
-            digest.update(rel.encode("utf-8", errors="replace"))
-            digest.update(bytes([0]))
-            digest.update(file_digest.digest())
-        return digest.hexdigest()
+            entries.append((file_path, file_digest.hexdigest()))
+        return _artifact_digest_from_file_hashes(path, entries)
     except (OSError, ValueError):
         return "unreadable"
 

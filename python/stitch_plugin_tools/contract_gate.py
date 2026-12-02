@@ -218,20 +218,24 @@ def capability_gate(manifest: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(caps, list) or not caps:
         return _skipped("capability", "no capabilities declared")
     try:
-        from stitch_backend.domains.plugin_runtime.host_capabilities import (
-            SUPPORTED_CAPABILITIES,
-        )
+        from autoreg.plugin.manifest import SERVICE_HOST_CAPABILITIES
     except Exception:
-        return _skipped("capability", "host capabilities unavailable")
-    supported = set(SUPPORTED_CAPABILITIES)
+        return _skipped("capability", "host capability registry unavailable")
+    supported = set(SERVICE_HOST_CAPABILITIES)
+    legacy_inert_prefixes = ("autoreg.", "captcha.", "imap.", "spi.")
     findings = [
         {
             "code": "contract.capability.unknown",
             "capability": cap,
-            "message": f"capability {cap!r} is not in SUPPORTED_CAPABILITIES",
+            "message": (
+                f"capability {cap!r} is not a known service host capability "
+                "or legacy inert label"
+            ),
         }
         for cap in caps
-        if isinstance(cap, str) and cap and cap not in supported
+        if isinstance(cap, str) and cap
+        and cap not in supported
+        and not cap.startswith(legacy_inert_prefixes)
     ]
     return {
         "name": "capability",
