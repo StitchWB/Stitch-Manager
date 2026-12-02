@@ -11,6 +11,12 @@ from typing import Any, cast
 from pydantic import AliasChoices, Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from stitch_backend.core.security_posture import (
+    DEPLOYMENT_PROFILE_DESKTOP_PROTECTED,
+    DEPLOYMENT_PROFILE_VDS,
+    normalize_deployment_profile,
+)
+
 # ── Project root detection ────────────────────────────────────────────────────
 # In dev mode: python/stitch_backend/config.py  →  parent.parent = repo root
 # In PyInstaller .exe: use sys._MEIPASS (bundled resources directory)
@@ -82,11 +88,19 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # ── Server ────────────────────────────────────────────────────────────────
+    # ── Server / deployment profile ───────────────────────────────────────────
     host: str = "127.0.0.1"
     port: int = 25584
     debug: bool = False
     log_level: str = "INFO"
+    # Machine-checkable deployment contract.  ``desktop`` preserves the local
+    # convenience model; ``desktop-protected`` opts a desktop install into
+    # mandatory auth and stronger operator expectations; ``vds`` is the
+    # network/multi-user contract.  Reads ``STITCH_DEPLOYMENT_PROFILE``.
+    deployment_profile: str = Field(
+        "desktop",
+        validation_alias=AliasChoices("deployment_profile", "STITCH_DEPLOYMENT_PROFILE"),
+    )
 
     # ── LiteLLM gateway ────────────────────────────────────────────────────────
     litellm_gateway_enabled: bool = True
@@ -267,6 +281,45 @@ class Settings(BaseSettings):
         "8606505679",
         validation_alias=AliasChoices("tg_bot_client_id", "TG_BOT_CLIENT_ID"),
     )
+
+    @model_validator(mode="after")
+    def _apply_deployment_profile(self) -> Settings:
+        """Normalize the profile, apply secure defaults, and reject contradictions.
+
+        Unset auth/desktop fields are brought up to the profile's security
+        floor.  An explicitly configured weaker value is an operator-visible
+        misconfiguration rather than input we silently ignore: it fails fast
+        here and through the startup invariant check.  The plain ``desktop``
+        profile intentionally changes nothing so existing desktop/dev behavior
+        is preserved and reported as residual risk.
+        """
+        profile = normalize_deployment_profile(self.deployment_profile)
+        explicit_fields = set(self.model_fields_set)
+        self.deployment_profile = profile
+
+        required_floor: dict[str, bool] = {}
+        if profile == DEPLOYMENT_PROFILE_VDS:
+            required_floor = {
+                "auth_enabled": True,
+                "auth_required": True,
+                "desktop_mode": False,
+            }
+        elif profile == DEPLOYMENT_PROFILE_DESKTOP_PROTECTED:
+            required_floor = {
+                "auth_enabled": True,
+                "auth_required": True,
+            }
+
+        contradictions = [
+            f"{field}={getattr(self, field)!r} contradicts {profile} profile (requires {desired!r})"
+            for field, desired in required_floor.items()
+            if field in explicit_fields and getattr(self, field) is not desired
+        ]
+        if contradictions:
+            raise ValueError("Invalid deployment profile configuration: " + "; ".join(contradictions))
+        for field, desired in required_floor.items():
+            setattr(self, field, desired)
+        return self
 
     @model_validator(mode="after")
     def _validate_tg_auth_mode(self) -> Settings:

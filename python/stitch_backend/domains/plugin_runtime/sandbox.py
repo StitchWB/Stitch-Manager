@@ -226,6 +226,7 @@ async def ensure_sandbox_host(
                 "source": "sandbox",
                 "memory_limit_mb": _SANDBOX_MEMORY_LIMIT_MB,
                 "sidecar_name": f"sandbox:{user_id}:{plugin_id}",
+                "granted_capabilities": list(manifest.capabilities) if manifest is not None else [],
             }
             if command is not None:
                 host = ServicePluginHost(command=command, **common)

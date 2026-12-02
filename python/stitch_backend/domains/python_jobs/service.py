@@ -85,7 +85,11 @@ class PythonJobManager:
         proc_env["STITCH_JOB_ID"] = job_id
         proc_env["STITCH_CONTROL_FILE"] = str(control_file)
 
-        cmd = [python_binary, script_path] + (args or [])
+        # Disable bytecode writes: approved execution snapshots are exact,
+        # read-only trees and must not acquire attacker-influenced __pycache__
+        # content as a side effect of execution.  This is semantics-neutral
+        # for ordinary scripts (``-B`` is an interpreter flag, not argv).
+        cmd = [python_binary, "-B", script_path] + (args or [])
         try:
             proc = await asyncio.create_subprocess_exec(
                 *cmd,

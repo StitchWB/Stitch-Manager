@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import type { Account } from '@/types/generated';
 import { t } from '@/lib/i18n';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { accountHasRegistrationPassword, fetchAccountSecret } from '@/lib/accounts/revealSecret';
 
 interface AccountRowQuickActionsProps {
   account: Account;
@@ -47,7 +48,7 @@ export function AccountRowQuickActions({
       </Tooltip>
 
       {/* Copy Password */}
-      {account.registrationPassword && (
+      {accountHasRegistrationPassword(account) && (
         <Tooltip content={t('accounts.quickActions.copyPassword')}>
           <IconButton
             type="button"
@@ -56,10 +57,12 @@ export function AccountRowQuickActions({
             className="h-6 w-6 text-slate-400 hover:text-amber-400 hover:bg-white/10"
             onClick={(e) => {
               e.stopPropagation();
-              void copy(account.registrationPassword!, {
-                sensitive: true,
-                successMessage: t('accounts.quickActions.passwordCopied'),
-              });
+              void fetchAccountSecret(account, 'registrationPassword').then((value) =>
+                copy(value ?? '', {
+                  sensitive: true,
+                  successMessage: t('accounts.quickActions.passwordCopied'),
+                })
+              );
             }}
           >
             <Key size={12} />

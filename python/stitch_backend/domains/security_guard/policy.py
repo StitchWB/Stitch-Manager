@@ -96,6 +96,7 @@ _NETWORK_HINT_COMMANDS = {
 _SECRET_ACCESS_COMMANDS = {
     "bulk_export_accounts", "export_ai_proxy_accounts_payload", "gateway_export_payload",
     "get_found_key_secret", "get_windsurf_token", "export_app_logs",
+    "reveal_account_secrets",
     "get_local_chat_token", "proxy_keys_create", "proxy_keys_revoke", "api_keys_get",
     "api_keys_set", "profile_bundle_export",
 }

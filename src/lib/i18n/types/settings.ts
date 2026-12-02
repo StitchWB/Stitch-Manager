@@ -141,6 +141,17 @@ export interface SettingsTranslations {
       operatorPasswordMismatch: string;
       rotateOperatorPassword: string;
       operatorSetupNetworkHint: string;
+      postureTitle: string;
+      postureBind: string;
+      postureAuth: string;
+      postureAuthValue: string;
+      postureDesktopTrust: string;
+      postureProxyTrust: string;
+      postureProxyCount: string;
+      postureOperatorSecret: string;
+      postureGuardMode: string;
+      postureWarnings: string;
+      postureNoWarnings: string;
     }
     domain: string;
     emailCounter: {
@@ -526,6 +537,24 @@ export interface SettingsTranslations {
       description: string;
       updated: string;
       updateFailed: string;
+    }
+    sessions: {
+      title: string;
+      description: string;
+      refresh: string;
+      empty: string;
+      current: string;
+      unknownDevice: string;
+      ip: string;
+      lastSeen: string;
+      expires: string;
+      absoluteExpires: string;
+      revoke: string;
+      revokeOthers: string;
+      revoked: string;
+      revokedOthers: string;
+      revokeFailed: string;
+      loadFailed: string;
     }
     settingsSaved: string;
     title: string;

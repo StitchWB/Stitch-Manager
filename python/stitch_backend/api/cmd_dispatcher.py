@@ -140,6 +140,13 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
     except CommandNotFoundError:
         preliminary_meta = None
     if preliminary_meta is not None and preliminary_meta.admin_only and caller_role != "admin":
+        _audit_permission_denied(
+            name,
+            caller_role=caller_role,
+            caller_user_id=caller_user_id,
+            caller_username=caller_username,
+            reason="command requires admin role",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Command '{name}' requires admin role",
@@ -160,6 +167,13 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
         caller_role,
     )
     if _denied_key is not None:
+        _audit_permission_denied(
+            name,
+            caller_role=caller_role,
+            caller_user_id=caller_user_id,
+            caller_username=caller_username,
+            reason=f"permission required: {_denied_key}",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail=f"Permission required: {_denied_key}",
@@ -352,6 +366,39 @@ async def dispatch_command(name: str, request: Request) -> JSONResponse:
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _audit_permission_denied(
+    name: str,
+    *,
+    caller_role: str | None,
+    caller_user_id: int | None,
+    caller_username: str | None,
+    reason: str,
+) -> None:
+    """Best-effort central audit entry for an authorization denial.
+
+    Security-relevant only: this fires on 403 authorization outcomes, not on
+    ordinary request traffic or input-validation failures.
+    """
+    try:
+        from stitch_backend.domains.security_audit.journal import record_audit_event
+
+        record_audit_event(
+            "authz.permission_denied",
+            actor_role=caller_role,
+            actor_user_id=caller_user_id,
+            actor_username=caller_username,
+            command=name,
+            route=f"/api/{name}",
+            decision="deny",
+            outcome="forbidden",
+            target=name,
+            provenance={"source": "cmd_dispatcher"},
+            detail={"reason": reason},
+        )
+    except Exception:
+        logger.debug("security audit recording skipped for permission denial", exc_info=True)
+
 
 def _json_safe(value: Any) -> Any:
     """Recursively coerce plain dicts/lists into JSON-safe data.

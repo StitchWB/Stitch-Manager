@@ -44,6 +44,21 @@ def _redact_provider_metadata(value: str | None) -> str | None:
 
 
 def _redact_secrets(resp: AccountResponse) -> AccountResponse:
+    # Preserve non-secret presence flags before wiping the credential
+    # material (fallback for responses that did not pass through
+    # ``_to_response``'s ORM path, where the flags are already set).
+    if resp.has_token is None:
+        resp.has_token = bool(resp.token)
+    if resp.has_registration_password is None:
+        resp.has_registration_password = bool(resp.registration_password)
+    if resp.has_refresh_token is None:
+        resp.has_refresh_token = bool(resp.refresh_token)
+    if resp.has_session_data is None:
+        resp.has_session_data = bool(resp.session_data)
+    if resp.cookies_count is None:
+        from stitch_backend.domains.accounts.helpers import _count_cookies
+
+        resp.cookies_count = _count_cookies(resp.cookies)
     for field in _SECRET_FIELDS:
         setattr(resp, field, None)
     resp.provider_metadata = _redact_provider_metadata(resp.provider_metadata)

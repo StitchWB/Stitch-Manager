@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Copy,
   RefreshCw,
@@ -7,6 +8,12 @@ import {
 import { t } from '@/lib/i18n';
 import { IconButton } from '@/components/ui/IconButton';
 import type { Account } from '@/types/generated';
+import {
+  accountHasRefreshToken,
+  accountHasRegistrationPassword,
+  accountHasToken,
+  fetchAccountSecret,
+} from '@/lib/accounts/revealSecret';
 
 interface OverviewCredentialsCardProps {
   account: Account;
@@ -31,6 +38,29 @@ export function OverviewCredentialsCard({
   onCopyToken,
   copy,
 }: OverviewCredentialsCardProps) {
+  // Lazy-revealed secret values.  Listings are secretless, so the values
+  // only materialize here after an explicit user action (reveal toggle or
+  // copy click) through the privileged backend command.  Inline values on
+  // the row (legacy/demo/export flows) still take precedence.
+  const [revealedPassword, setRevealedPassword] = useState<string | null>(null);
+  const [revealedToken, setRevealedToken] = useState<string | null>(null);
+  const passwordValue = account.registrationPassword ?? revealedPassword;
+  const tokenValue = account.token ?? revealedToken;
+
+  const togglePassword = () => {
+    if (!showPassword && !passwordValue) {
+      void fetchAccountSecret(account, 'registrationPassword').then(setRevealedPassword);
+    }
+    setShowPassword(!showPassword);
+  };
+
+  const toggleToken = () => {
+    if (!showToken && !tokenValue) {
+      void fetchAccountSecret(account, 'token').then(setRevealedToken);
+    }
+    setShowToken(!showToken);
+  };
+
   return (
     <div className="rounded-lg bg-white/[0.02] border border-white/10 overflow-hidden">
       <h3 className="text-[10px] uppercase tracking-wider text-slate-500 font-medium px-3 pt-2.5 pb-2 border-b border-white/[0.04]">
@@ -53,19 +83,23 @@ export function OverviewCredentialsCard({
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <span className="text-[11px] text-slate-500 shrink-0 w-20">{t('accounts.password')}</span>
           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
-            {account.registrationPassword ? (
+            {accountHasRegistrationPassword(account) ? (
               <>
                 <span className="text-xs text-slate-200 font-mono truncate">
-                  {showPassword ? account.registrationPassword : '••••••••'}
+                  {showPassword && passwordValue ? passwordValue : '••••••••'}
                 </span>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
                   tooltip={t(showPassword ? 'accounts.hide' : 'accounts.show')}
-                  onClick={() => setShowPassword(!showPassword)}>
+                  onClick={togglePassword}>
                   {showPassword ? <EyeOff size={10} /> : <Eye size={10} />}
                 </IconButton>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
                   tooltip={t('accounts.quickActions.copyPassword')}
-                  onClick={() => copy(account.registrationPassword!, { sensitive: true, successMessage: t('accounts.quickActions.passwordCopied') })}>
+                  onClick={() =>
+                    void fetchAccountSecret(account, 'registrationPassword').then((value) =>
+                      copy(value ?? '', { sensitive: true, successMessage: t('accounts.quickActions.passwordCopied') })
+                    )
+                  }>
                   <Copy size={10} />
                 </IconButton>
               </>
@@ -78,22 +112,26 @@ export function OverviewCredentialsCard({
         <div className="flex items-center justify-between gap-2 px-3 py-1.5">
           <span className="text-[11px] text-slate-500 shrink-0 w-20">{t('accounts.authToken')}</span>
           <div className="flex items-center gap-1 min-w-0 flex-1 justify-end">
-            {account.token ? (
+            {accountHasToken(account) ? (
               <>
                 <span className="text-xs text-slate-200 font-mono truncate max-w-[140px]">
-                  {showToken ? account.token : '••••••••••••'}
+                  {showToken && tokenValue ? tokenValue : '••••••••••••'}
                 </span>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
                   tooltip={t(showToken ? 'accounts.hide' : 'accounts.show')}
-                  onClick={() => setShowToken(!showToken)}>
+                  onClick={toggleToken}>
                   {showToken ? <EyeOff size={10} /> : <Eye size={10} />}
                 </IconButton>
                 <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-white"
                   tooltip={t('accounts.copyToken')}
-                  onClick={() => onCopyToken(account.token!)}>
+                  onClick={() =>
+                    void fetchAccountSecret(account, 'token').then((value) => {
+                      if (value) void onCopyToken(value);
+                    })
+                  }>
                   <Copy size={10} />
                 </IconButton>
-                {account.refreshToken && (
+                {accountHasRefreshToken(account) && (
                   <IconButton type="button" size="sm" variant="ghost" className="h-5 w-5 shrink-0 text-slate-500 hover:text-indigo-400"
                     tooltip={t('accounts.refreshToken')}
                     disabled={isRefreshingToken} onClick={handleRefreshToken}>

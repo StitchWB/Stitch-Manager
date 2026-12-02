@@ -23,6 +23,11 @@ import type { AccountRelationEdge, RelationType } from '@/lib/accounts/relations
 import type { BrowserEngineId } from '@/lib/browser/engines';
 import { useAccountRowData } from '@/hooks/useAccountRow';
 import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import {
+  accountHasRegistrationPassword,
+  accountHasToken,
+  fetchAccountSecret,
+} from '@/lib/accounts/revealSecret';
 import { AccountRowMenu } from './AccountRowMenu';
 import { AccountQuotaCell } from './AccountQuotaCell';
 import { AccountRefCell } from './AccountRefCell';
@@ -341,16 +346,18 @@ export function AccountRow({
         onClick={event => event.stopPropagation()}
       >
         <div className="flex items-center gap-1">
-          {account.registrationPassword ? (
+          {accountHasRegistrationPassword(account) ? (
             <Tooltip content={t('accounts.quickActions.copyPassword')} side="top">
               <IconButton
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  void copy(account.registrationPassword!, {
-                    sensitive: true,
-                    successMessage: t('accounts.quickActions.passwordCopied'),
-                  });
+                  void fetchAccountSecret(account, 'registrationPassword').then((value) =>
+                    copy(value ?? '', {
+                      sensitive: true,
+                      successMessage: t('accounts.quickActions.passwordCopied'),
+                    })
+                  );
                 }}
                 size="sm"
                 variant="ghost"
@@ -360,16 +367,18 @@ export function AccountRow({
               </IconButton>
             </Tooltip>
           ) : null}
-          {account.token ? (
+          {accountHasToken(account) ? (
             <Tooltip content={t('accounts.copyToken')} side="top">
               <IconButton
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  void copy(account.token!, {
-                    sensitive: true,
-                    successMessage: t('accounts.tokenCopied'),
-                  });
+                  void fetchAccountSecret(account, 'token').then((value) =>
+                    copy(value ?? '', {
+                      sensitive: true,
+                      successMessage: t('accounts.tokenCopied'),
+                    })
+                  );
                 }}
                 size="sm"
                 variant="ghost"
@@ -379,7 +388,7 @@ export function AccountRow({
               </IconButton>
             </Tooltip>
           ) : null}
-          {!account.registrationPassword && !account.token ? (
+          {!accountHasRegistrationPassword(account) && !accountHasToken(account) ? (
             <Tooltip content={t('accounts.notAvailable')} side="top">
               <span className="text-slate-600">—</span>
             </Tooltip>

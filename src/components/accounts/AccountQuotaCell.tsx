@@ -1,4 +1,5 @@
 import { t } from "@/lib/i18n";import React, { useState } from 'react';
+import { accountHasToken } from '@/lib/accounts/revealSecret';
 import { RefreshCw, Loader2 } from 'lucide-react';
 import type { Account } from '@/types/generated';
 import { useAccountsStore } from '@/stores/accounts';
@@ -73,7 +74,7 @@ export const AccountQuotaCell = React.memo(function AccountQuotaCell({
   'text-amber-400' :
   'text-emerald-400';
 
-  const canRefresh = Boolean(account.token);
+  const canRefresh = accountHasToken(account);
   const isBusy = isChecking || isRefreshingQuota;
 
   // Per-row persisted-quota refresh: calls store.refreshAccount which invokes

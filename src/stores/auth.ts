@@ -47,6 +47,7 @@ import {
   getAuthStatus,
   getCurrentUser,
   getMyPermissions,
+  refreshAuthSession,
   loginUser,
   loginTelegram as loginTelegramApi,
   loginTelegramDeeplink as loginTelegramDeeplinkApi,
@@ -196,10 +197,11 @@ function clearRetry() {
 }
 
 // ── Session keepalive ────────────────────────────────────────────────────────
-// While a user is logged in, ping /api/auth/me periodically so the backend's
-// sliding-window refresh keeps an open (but idle) tab's session alive instead
-// of it silently expiring. The ping also surfaces a genuine expiry, which the
-// registered 401 handler turns into a clean client-side logout.
+// While a user is logged in, call /api/auth/refresh periodically so the
+// backend's sliding-window renewal keeps an open (but idle) tab's session
+// alive and performs interval-based bearer-token rotation when due. The call
+// also surfaces a genuine expiry, which the registered 401 handler turns into
+// a clean client-side logout.
 const KEEPALIVE_INTERVAL_MS = 5 * 60 * 1000;
 let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -209,7 +211,7 @@ function startSessionKeepalive(get: () => AuthState) {
     const { enabled, user } = get();
     if (!enabled || !user) return;
     try {
-      await getCurrentUser();
+      await refreshAuthSession();
     } catch {
       // A genuine 401 fires the global handler -> clearSession; network
       // errors are tolerated (next tick retries).

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import httpx
@@ -9,9 +10,16 @@ from fastapi import APIRouter, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from stitch_backend.config import get_settings
-from stitch_backend.domains.auth.helpers import _set_session_cookie, _user_public
+from stitch_backend.database import run_in_session
+from stitch_backend.domains.auth import service as auth_service
+from stitch_backend.domains.auth.helpers import (
+    _set_session_cookie,
+    _user_public,
+    session_request_metadata,
+)
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 _DEEPLINK_TIMEOUT = 30.0
 
@@ -173,6 +181,17 @@ async def deeplink_login(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Deeplink service unreachable",
         ) from exc
+
+    # Attach HTTP request device metadata outside the transport-agnostic
+    # exchange core (same pattern as /login_telegram).
+    try:
+        await run_in_session(
+            lambda db: auth_service.update_session_metadata(
+                db, raw_token, **session_request_metadata(request)
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 — inventory metadata must not fail login
+        logger.warning("Could not attach deeplink login session metadata: %s", exc)
 
     # Sync role + tg_tier from the TG bot's signals (mirror — may demote on next login, intended behavior).
     user = await _sync_role_and_tier(user, tg_admin, tier)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime  # noqa: TC003 — pydantic resolves annotations at runtime
 from typing import TYPE_CHECKING
 
 from fastapi import HTTPException, Request, Response, status
@@ -11,7 +12,7 @@ from stitch_backend.config import get_settings
 from stitch_backend.domains.auth import service as auth_service
 
 if TYPE_CHECKING:
-    from stitch_backend.domains.auth.models import User
+    from stitch_backend.domains.auth.models import Session, User
 
 #: Cookie name for the session token.
 COOKIE_NAME = "stitch_session"
@@ -30,6 +31,53 @@ class UserPublic(BaseModel):
 
 class LoginResponse(BaseModel):
     user: UserPublic
+
+
+class SessionPublic(BaseModel):
+    """Public inventory view of one login session.
+
+    Never includes the token hash or raw token.  ``current`` is derived by
+    comparing the row id with the session that authenticated the request.
+    """
+
+    id: int
+    user_id: int
+    created_at: datetime
+    expires_at: datetime
+    absolute_expires_at: datetime
+    last_seen_at: datetime | None = None
+    user_agent: str | None = None
+    ip_address: str | None = None
+    current: bool = False
+
+
+def _session_public(session: Session, current_session_id: int | None = None) -> SessionPublic:
+    """Build a redacted public session-inventory row."""
+    return SessionPublic(
+        id=session.id,
+        user_id=session.user_id,
+        created_at=session.created_at,
+        expires_at=session.expires_at,
+        absolute_expires_at=auth_service.session_absolute_expiry(session),
+        last_seen_at=session.last_seen_at,
+        user_agent=session.user_agent,
+        ip_address=session.ip_address,
+        current=session.id == current_session_id,
+    )
+
+
+def session_request_metadata(request: Request) -> dict[str, str | None]:
+    """Extract basic device metadata for a newly created session.
+
+    The IP resolver is the central trusted-proxy-aware network-boundary helper;
+    untrusted forwarding headers are never trusted.  Values are truncated here
+    as well as at the service layer so oversized headers cannot bloat rows.
+    """
+    from stitch_backend.core.net_boundary import client_ip_for_throttle
+
+    user_agent = (request.headers.get("user-agent") or "").strip()[:255] or None
+    ip_address = (client_ip_for_throttle(request, get_settings()) or "").strip()[:64] or None
+    return {"user_agent": user_agent, "ip_address": ip_address}
 
 
 def _user_public(user: User, preview_role: str | None = None) -> UserPublic:

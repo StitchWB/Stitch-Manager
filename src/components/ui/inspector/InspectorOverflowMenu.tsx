@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { accountHasRegistrationPassword, accountHasToken, fetchAccountSecret } from '@/lib/accounts/revealSecret';
 import { useNavigate } from 'react-router-dom';
 import {
   Copy,
@@ -72,24 +73,29 @@ export function InspectorOverflowMenu({
         onSelect: () => copy(account.email, { successMessage: t('accounts.quickActions.emailCopied') }),
       },
     ];
-    if (account.registrationPassword) {
+    if (accountHasRegistrationPassword(account)) {
       items.push({
         id: 'copy-password',
         label: t('accounts.quickActions.copyPassword'),
         icon: <Eye size={12} />,
         onSelect: () =>
-          copy(account.registrationPassword!, {
-            sensitive: true,
-            successMessage: t('accounts.quickActions.passwordCopied'),
-          }),
+          void fetchAccountSecret(account, 'registrationPassword').then((value) =>
+            copy(value ?? '', {
+              sensitive: true,
+              successMessage: t('accounts.quickActions.passwordCopied'),
+            })
+          ),
       });
     }
-    if (account.token) {
+    if (accountHasToken(account)) {
       items.push({
         id: 'copy-token',
         label: t('accounts.copyToken'),
         icon: <Copy size={12} />,
-        onSelect: () => onCopyToken(account.token!),
+        onSelect: () =>
+          void fetchAccountSecret(account, 'token').then((value) => {
+            if (value) void onCopyToken(value);
+          }),
       });
     }
     return items;

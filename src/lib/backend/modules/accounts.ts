@@ -75,27 +75,75 @@ export interface TokenWriteResult {
 // ============================================
 
 /**
- * List all accounts, optionally filtered by provider
+ * List all accounts, optionally filtered by provider.
+ *
+ * Secretless by design: rows carry non-secret presence flags
+ * (`hasToken` / `hasRegistrationPassword`) but no credential material.
+ * Copy/reveal UX must lazy-invoke {@link revealAccountSecrets} at click time.
  */
 export async function listAccounts(params?: ListAccountsParams): Promise<Account[]> {
   return safeInvoke<Account[]>(
     'list_accounts',
-    { provider: params?.provider, includeSecrets: true },
+    { provider: params?.provider },
     NO_CACHE,
   );
 }
 
 /**
  * Get accounts with optional filtering by provider_type and provider_subtype
- * Supports unified accounts UI with provider filtering
+ * Supports unified accounts UI with provider filtering.
+ * Secretless — see {@link listAccounts}.
  */
 export async function getAccounts(params?: GetAccountsParams): Promise<Account[]> {
   return safeInvoke<Account[]>('get_accounts', {
     providerType: params?.providerType,
     providerSubtype: params?.providerSubtype,
     showArchived: params?.showArchived,
-    includeSecrets: true,
   }, NO_CACHE);
+}
+
+// ============================================
+// Explicit secret reveal (lazy, audited)
+// ============================================
+
+export type RevealableSecretField =
+  | 'token'
+  | 'registrationPassword'
+  | 'refreshToken'
+  | 'apiKey'
+  | 'cookies'
+  | 'sessionData';
+
+export interface RevealedAccountSecrets {
+  accountId: string;
+  revealedAt?: string;
+  token?: string | null;
+  registrationPassword?: string | null;
+  refreshToken?: string | null;
+  apiKey?: string | null;
+  cookies?: string | null;
+  sessionData?: string | null;
+}
+
+/**
+ * Explicit privileged reveal of one account's credential material.
+ *
+ * Backend-guarded (secret_access risk category, owner-or-admin in multi-user
+ * mode) and audited server-side.  Call ONLY at the moment the user explicitly
+ * asks for a secret (copy click / reveal toggle) — never prefetch into lists.
+ */
+export async function revealAccountSecrets(params: {
+  accountId: number | string;
+  fields?: RevealableSecretField[];
+}): Promise<RevealedAccountSecrets> {
+  return safeInvoke<RevealedAccountSecrets>(
+    'reveal_account_secrets',
+    {
+      accountId: params.accountId,
+      fields: params.fields,
+    },
+    NO_CACHE,
+  );
 }
 
 /**

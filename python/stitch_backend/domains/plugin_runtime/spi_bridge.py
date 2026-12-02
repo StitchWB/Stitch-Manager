@@ -29,6 +29,11 @@ import logging
 import time
 from typing import TYPE_CHECKING, Any
 
+from autoreg.plugin.manifest import (
+    CAP_MAIL_READ,
+    CAP_NETWORK_OUTBOUND,
+    CAP_SECRETS_READ,
+)
 from autoreg.plugin.rpc import RpcCallError, RpcTimeoutError
 from stitch_backend.core.spi import (
     register_impl,
@@ -53,6 +58,26 @@ _SPI_NAME_MAP: dict[str, str] = {
     "OAuthProvider": "oauth",
     "DomainProviderSPI": "domain_provider",
 }
+
+# Registering a plugin-backed SPI is a host-mediated power: core traffic and
+# sensitive arguments are delegated into the plugin process.  Gate each SPI
+# class on the least broad manifest capability that describes that traffic.
+_SPI_REQUIRED_CAPABILITIES: dict[str, tuple[str, ...]] = {
+    "MailInboxSPI": (CAP_MAIL_READ,),
+    "EmailVerificationProvider": (CAP_MAIL_READ,),
+    "TotpProvider": (CAP_SECRETS_READ,),
+    "OAuthProvider": (CAP_NETWORK_OUTBOUND,),
+    "DomainProviderSPI": (CAP_NETWORK_OUTBOUND,),
+}
+
+
+def spi_capability_denials(
+    class_name: str, capabilities: list[str] | tuple[str, ...] | set[str] | frozenset[str]
+) -> list[str]:
+    """Return missing capability keys for one declared SPI class."""
+    required = _SPI_REQUIRED_CAPABILITIES.get(class_name, ())
+    granted = set(capabilities)
+    return [capability for capability in required if capability not in granted]
 
 #: TTL for a positive (healthy) health-check cache entry, in seconds.
 #: Within this window, repeated ``spi.resolve()`` calls skip the RPC ping.
@@ -478,6 +503,7 @@ def register_plugin_spi(
         return []
 
     registered: list[str] = []
+    declared_capabilities = getattr(manifest, "capabilities", [])
     for class_name in spi_names_raw:
         if not isinstance(class_name, str):
             continue
@@ -486,6 +512,14 @@ def register_plugin_spi(
             logger.warning(
                 "Plugin %s: unknown SPI class name %r — skipping",
                 manifest.id, class_name,
+            )
+            continue
+        missing = spi_capability_denials(class_name, declared_capabilities)
+        if missing:
+            logger.warning(
+                "Plugin %s: capability denied for SPI %s — missing manifest "
+                "capability %s; not registered",
+                manifest.id, class_name, ", ".join(missing),
             )
             continue
         proxy = _PluginSpiProxy(host, spi_const=spi_const)

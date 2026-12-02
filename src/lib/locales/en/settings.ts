@@ -142,7 +142,18 @@ export const settings: SettingsTranslations = {
       confirmOperatorPasswordPrompt: "Confirm new operator password",
       operatorPasswordMismatch: "New operator passwords do not match",
       rotateOperatorPassword: "Rotate password",
-      operatorSetupNetworkHint: "If this install has no authenticated account yet, the network UI cannot prove a local operator. Seed the dedicated password during first-admin setup, set STITCH_OPERATOR_PASSWORD before first run, or recover with the local CLI as documented."
+      operatorSetupNetworkHint: "If this install has no authenticated account yet, the network UI cannot prove a local operator. Seed the dedicated password during first-admin setup, set STITCH_OPERATOR_PASSWORD before first run, or recover with the local CLI as documented.",
+      postureTitle: "Deployment posture",
+      postureBind: "Bind exposure",
+      postureAuth: "Authentication",
+      postureAuthValue: "required: {required} · enabled: {enabled}",
+      postureDesktopTrust: "Desktop guest trust",
+      postureProxyTrust: "Proxy trust",
+      postureProxyCount: "{count} CIDRs",
+      postureOperatorSecret: "Dedicated operator secret",
+      postureGuardMode: "Guard mode",
+      postureWarnings: "Residual risks",
+      postureNoWarnings: "No residual deployment warnings."
     },
     domain: "Domain",
     emailCounter: {
@@ -528,6 +539,24 @@ export const settings: SettingsTranslations = {
       description: "When off, the app is usable without login even though user accounts exist. An admin can turn it back on at any time.",
       updated: "Login policy updated",
       updateFailed: "Failed to update login policy"
+    },
+    sessions: {
+      title: "Active sessions",
+      description: "Devices currently signed in to your account. Revoke anything you do not recognize.",
+      refresh: "Refresh",
+      empty: "No active sessions",
+      current: "Current",
+      unknownDevice: "Unknown device",
+      ip: "IP",
+      lastSeen: "Last seen",
+      expires: "Expires",
+      absoluteExpires: "Absolute expiry",
+      revoke: "Revoke",
+      revokeOthers: "Revoke other sessions",
+      revoked: "Session revoked",
+      revokedOthers: "Revoked {count} other sessions",
+      revokeFailed: "Failed to revoke session",
+      loadFailed: "Failed to load sessions"
     },
     settingsSaved: "Saved",
     title: "Settings"

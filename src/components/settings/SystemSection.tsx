@@ -13,6 +13,7 @@ import { IDEPathsSection } from './IDEPathsSection';
 import { DatabaseSection } from './DatabaseSection';
 import { TelemetrySection } from './TelemetrySection';
 import { SecurityGuardSection } from './SecurityGuardSection';
+import { SessionSecuritySection } from './SessionSecuritySection';
 import { saveSettingsSlice, useDebouncedSave } from './shared';
 import { useOperatorPasswordPrompt } from '@/components/auth/useOperatorPasswordPrompt';
 import { asSecurityGuardDeferredError } from '@/lib/securityGuard/deferred';
@@ -81,6 +82,7 @@ export function SystemSection() {
       <DatabaseSection dbPath={dbPath} onCopy={copy} />
       <TelemetrySection />
       <SecurityGuardSection />
+      {authEnabled && authUser && <SessionSecuritySection />}
       <div className="rounded-lg border border-white/10 bg-white/[0.02] p-4 flex items-center justify-between gap-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-9 h-9 rounded-lg bg-indigo-500/15 border border-indigo-500/30 flex items-center justify-center shrink-0">

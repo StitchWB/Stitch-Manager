@@ -13,6 +13,10 @@ from stitch_backend.domains.security_guard.artifact_binding import (
     ArtifactBindingError,
     verify_approved_artifact,
 )
+from stitch_backend.domains.security_guard.execution_snapshots import (
+    ExecutionSnapshotError,
+    prepare_python_execution_snapshot,
+)
 from stitch_backend.domains.security_guard.redaction import scrub_secret_text
 
 
@@ -48,18 +52,22 @@ async def cmd_start_python_job(params: dict) -> dict:
         return {"error": str(exc)}
 
     try:
-        # Re-check immediately before spawning the job: approval consumption and
-        # handler execution are separate trust-boundary steps, and the path is mutable.
-        verify_approved_artifact(params, "start_python_job", "scriptPath", script)
+        # Measure the complete local import closure once, prove that those
+        # measured bytes match the consumed approval, then execute only the
+        # content-addressed immutable copy.  The mutable caller-supplied path
+        # is never passed to the interpreter.
+        snapshot = prepare_python_execution_snapshot(
+            params, "start_python_job", "scriptPath", script
+        )
         if req.get("pythonBinary"):
             verify_approved_artifact(
                 params, "start_python_job", "pythonBinary", validated_python_binary
             )
-    except ArtifactBindingError as exc:
+    except (ArtifactBindingError, ExecutionSnapshotError) as exc:
         return {"error": str(exc), "reason": "artifact_binding_mismatch"}
 
     job = await get_job_manager().start(
-        script_path=script,
+        script_path=str(snapshot.entry_path),
         args=req.get("args"),
         env=req.get("env"),
         cwd=req.get("cwd"),
@@ -137,16 +145,18 @@ async def cmd_run_python_script(params: dict) -> str:
 
     try:
         script_key = "scriptPath" if "scriptPath" in params else "script"
-        verify_approved_artifact(params, "run_python_script", script_key, script)
+        snapshot = prepare_python_execution_snapshot(
+            params, "run_python_script", script_key, script
+        )
         if params.get("pythonBinary"):
             verify_approved_artifact(
                 params, "run_python_script", "pythonBinary", python_binary
             )
-    except ArtifactBindingError as exc:
+    except (ArtifactBindingError, ExecutionSnapshotError) as exc:
         return f"error: {exc}"
 
     env = sanitized_subprocess_env(params.get("env"))
-    cmd = [python_binary, script] + args
+    cmd = [python_binary, "-B", str(snapshot.entry_path)] + args
     try:
         proc = await asyncio.create_subprocess_exec(
             *cmd,

@@ -27,6 +27,7 @@ from stitch_backend.domains.scheduler.service import (
     delete_task,
     delete_template,
     execution_to_dict,
+    finalize_script_snapshot,
     get_executions,
     get_task_by_id,
     get_tasks,
@@ -39,6 +40,7 @@ from stitch_backend.domains.scheduler.service import (
 )
 from stitch_backend.domains.scheduler.worker import execute_task_now, get_worker
 from stitch_backend.domains.security_guard.artifact_binding import (
+    ArtifactBindingError,
     verify_approved_python_dependency_manifest,
 )
 
@@ -114,11 +116,12 @@ def _script_param_key(raw_task_type: Any) -> str:
 def _verify_script_binding_before_pinning(
     params: dict[str, Any], command_name: str, raw_task_type: Any, task_type: TaskType
 ) -> None:
-    """Re-check script bytes at the exact point where the server pins them.
+    """Verify the already measured manifest before canonizing it as a snapshot.
 
-    Creation/update performs database work after approval consumption.  The check
-    therefore lives inside the DB operation immediately before ``pin_script_digest``;
-    a post-consumption byte swap cannot be canonized into the stored task manifest.
+    ``pin_script_digest`` measures hashes first and does not copy bytes when
+    invoked by these guarded handlers.  This check compares that exact
+    measurement with the consumed approval; only then may the measured closure
+    be copied into the immutable execution snapshot and stored in the task row.
     """
     if task_type.type != "customScript" or not task_type.script_path:
         return
@@ -129,6 +132,17 @@ def _verify_script_binding_before_pinning(
         task_type.script_path,
         task_type.script_dependencies,
     )
+
+
+def _finalize_verified_script_snapshot(raw_task_type: Any, task_type: TaskType) -> None:
+    """Copy only after approval verification; copy verification still uses measured hashes."""
+    if task_type.type != "customScript" or not task_type.script_path:
+        return
+    if not finalize_script_snapshot(task_type):
+        raise ArtifactBindingError(
+            f"{_script_param_key(raw_task_type)} dependency closure could not be pinned "
+            "completely; refusing to execute"
+        )
 
 
 # ── Task CRUD ─────────────────────────────────────────────────────────────────
@@ -156,10 +170,11 @@ async def cmd_create_task(params: dict) -> int:
             # Measure first, then prove the measured files still match the
             # approved closure.  create_task must not re-read and silently re-pin
             # different bytes after this check.
-            pin_script_digest(task_type)
+            pin_script_digest(task_type, create_snapshot=False)
             _verify_script_binding_before_pinning(
                 params, "create_scheduled_task", raw_task_type, task_type
             )
+            _finalize_verified_script_snapshot(raw_task_type, task_type)
             return await create_task(
                 db, name, task_type, schedule, config, pin_script=False
             )
@@ -193,10 +208,11 @@ async def cmd_update_task(params: dict) -> dict:
             # recomputing there would rebind approval to attacker-swapped bytes.
             # Measure first and then verify the measured closure so a concurrent
             # replacement cannot be canonized into the stored digest manifest.
-            pin_script_digest(existing.task_type)
+            pin_script_digest(existing.task_type, create_snapshot=False)
             _verify_script_binding_before_pinning(
                 params, "update_scheduled_task", raw_task_type, existing.task_type
             )
+            _finalize_verified_script_snapshot(raw_task_type, existing.task_type)
         if "schedule" in task_data:
             existing.schedule = _parse_schedule(task_data["schedule"])
             existing.next_run = _calculate_next_run(existing.schedule)

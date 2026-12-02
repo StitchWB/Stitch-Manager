@@ -297,29 +297,71 @@ class SchedulerWorker:
                 "task to pin the dependency closure"
             )
         try:
-            validated_script = validate_python_script(resolve_script_path(script_path))
             python_binary = validate_python_binary(sys.executable)
         except ValueError as exc:
             raise RuntimeError(f"Script validation failed: {exc}") from exc
-        actual_sha256 = hashlib.sha256(Path(validated_script).read_bytes()).hexdigest()
-        if actual_sha256 != expected_sha256:
-            raise RuntimeError(
-                "script content does not match the digest pinned at scheduling time — "
-                "possible tampering; refusing to execute"
-            )
-        from stitch_backend.domains.scheduler.service import compute_script_dependency_manifest
 
-        actual_dependencies = compute_script_dependency_manifest(script_path)
-        if actual_dependencies != expected_dependencies:
+        from stitch_backend.domains.security_guard.execution_snapshots import (
+            ExecutionSnapshotError,
+            ensure_python_snapshot_from_dependency_manifest,
+            python_snapshot_root_from_dependency_manifest,
+        )
+
+        first_dependency = expected_dependencies[0] if expected_dependencies else None
+        if not isinstance(first_dependency, dict):
+            raise RuntimeError("pinned scriptDependencies manifest is malformed")
+        if first_dependency.get("sha256") != expected_sha256:
             raise RuntimeError(
-                "script dependency closure does not match the manifest pinned at "
-                "scheduling time — possible dependency tampering; refusing to execute"
+                "pinned scriptSha256 does not match the first dependency manifest entry — "
+                "refusing to execute an inconsistent artifact binding"
             )
+        try:
+            snapshot_root = python_snapshot_root_from_dependency_manifest(expected_dependencies)
+            snapshot_preexists = snapshot_root.exists()
+        except ExecutionSnapshotError as exc:
+            # Prefer the historical source-validation error for plainly invalid
+            # script paths; otherwise malformed pinned metadata is the problem.
+            try:
+                validate_python_script(resolve_script_path(script_path))
+            except ValueError as validation_exc:
+                raise RuntimeError(f"Script validation failed: {validation_exc}") from validation_exc
+            raise RuntimeError(f"pinned scriptDependencies manifest is invalid: {exc}") from exc
+
+        if not snapshot_preexists:
+            # Legacy-row migration path: rows created before immutable snapshots
+            # do not yet have server-owned bytes.  Verify the mutable source exactly
+            # as the previous wave did, then copy those verified bytes.  The copy
+            # itself is hash-checked again, so a swap during migration still fails.
+            try:
+                validated_script = validate_python_script(resolve_script_path(script_path))
+            except ValueError as exc:
+                raise RuntimeError(f"Script validation failed: {exc}") from exc
+            actual_sha256 = hashlib.sha256(Path(validated_script).read_bytes()).hexdigest()
+            if actual_sha256 != expected_sha256:
+                raise RuntimeError(
+                    "script content does not match the digest pinned at scheduling time — "
+                    "possible tampering; refusing to execute"
+                )
+            from stitch_backend.domains.scheduler.service import compute_script_dependency_manifest
+
+            actual_dependencies = compute_script_dependency_manifest(script_path)
+            if actual_dependencies != expected_dependencies:
+                raise RuntimeError(
+                    "script dependency closure does not match the manifest pinned at "
+                    "scheduling time — possible dependency tampering; refusing to execute"
+                )
+
+        try:
+            snapshot = ensure_python_snapshot_from_dependency_manifest(expected_dependencies)
+        except ExecutionSnapshotError as exc:
+            raise RuntimeError(f"immutable script snapshot unavailable: {exc}") from exc
+
         try:
             proc = await asyncio.create_subprocess_exec(
                 # Scheduled user scripts must inherit the backend interpreter
                 # (venv/bundle), not whatever `python` resolves to on PATH.
-                python_binary, validated_script,
+                # ``-B`` prevents bytecode writes in the exact-tree snapshot.
+                python_binary, "-B", str(snapshot.entry_path),
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
                 # Never inherit backend credentials (tokens, cookies, API keys).

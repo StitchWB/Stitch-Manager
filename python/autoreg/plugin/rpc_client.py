@@ -82,6 +82,10 @@ class RpcPluginClient(_ReverseRpcMixin):
         self._init_result: Any = None
         # Reverse RPC: handlers for plugin→host requests (engine.oauth.* etc.)
         self._request_handlers: dict[str, Any] = {}
+        # Optional host-capability guard: callable(method) -> denial message | None.
+        # Production ServicePluginHost wiring installs one; a raw client keeps
+        # legacy unrestricted behavior for tests and the author playground.
+        self._reverse_capability_guard: Any = None
         # _reverse_slots caps in-flight reverse-RPC requests so the reader never blocks on saturation.
         self._reverse_pool = ThreadPoolExecutor(
             max_workers=_REVERSE_POOL_WORKERS, thread_name_prefix="rpc-reverse"

@@ -5,7 +5,8 @@ Two tables on the shared :class:`stitch_backend.database.Base`:
   - ``users``     — id PK, username unique indexed, password_hash, role,
     created_at.  ``role`` is ``'admin'`` or ``'user'`` (default ``'user'``).
   - ``sessions``  — id PK, token_hash unique indexed (sha256 of the raw
-    token), user_id FK users.id, created_at, expires_at, preview_role.
+    token), user_id FK users.id, created_at, sliding/absolute expiry,
+    rotation/use timestamps, basic device metadata, preview_role.
     Raw tokens are never stored; only their sha256 hash.  ``preview_role``
     is a per-session admin role-preview (NULL when inactive).
 
@@ -113,7 +114,31 @@ class Session(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
     expires_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, comment="Session expiry (UTC)"
+        DateTime(timezone=True), nullable=False, comment="Sliding session expiry (UTC)"
+    )
+    #: Hard upper bound for the session, independent of sliding refreshes.
+    #: Nullable for sessions created before this column existed; the service
+    #: treats those as ``created_at + SESSION_ABSOLUTE_TTL``.
+    absolute_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, comment="Absolute session expiry (UTC)"
+    )
+    #: Last time the token was presented.  Updated at a coarse cadence by
+    #: session resolution so inventory does not write on every API request.
+    last_seen_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, comment="Last session use (UTC)"
+    )
+    #: Last token rotation time.  NULL only for rows created before rotation
+    #: support; the service falls back to ``created_at`` for those rows.
+    rotated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, comment="Last token rotation (UTC)"
+    )
+    #: Basic device metadata captured at login.  These are informational
+    #: inventory fields only; they are never authorization inputs.
+    user_agent: Mapped[str | None] = mapped_column(
+        String(255), nullable=True, comment="Login User-Agent (truncated)"
+    )
+    ip_address: Mapped[str | None] = mapped_column(
+        String(64), nullable=True, comment="Login client IP (trusted-proxy aware)"
     )
     #: Admin role-preview (per-session).  NULL when no preview is active.
     #: Only honored when the real user role is 'admin'; sanitized by

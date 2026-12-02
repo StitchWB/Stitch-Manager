@@ -7,6 +7,7 @@ import {
   Square,
 } from 'lucide-react';
 import { t } from '@/lib/i18n';
+import { accountHasRefreshToken } from '@/lib/accounts/revealSecret';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { IconButton } from '@/components/ui/IconButton';
 import { Button } from '@/components/ui/Button';
@@ -103,7 +104,7 @@ export function InspectorActionBar({
           size="sm"
           variant="ghost"
           className="h-7 w-7 text-slate-400 hover:text-indigo-400 hover:bg-white/10"
-          disabled={isRefreshingToken || !account.refreshToken}
+          disabled={isRefreshingToken || !accountHasRefreshToken(account)}
           onClick={onRefreshToken}
         >
           {isRefreshingToken ? <LoadingSpinner size="xs" /> : <RefreshCw size={14} />}

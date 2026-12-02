@@ -106,6 +106,15 @@ class AccountResponse(BaseModel):
     mine: bool | None = None
     shared: bool | None = None
 
+    # Additive non-secret presence flags — populated by the serialization
+    # layer so secretless listings can still render "has token/password"
+    # affordances without exposing the credential material itself.
+    has_token: bool | None = Field(None, alias="hasToken")
+    has_registration_password: bool | None = Field(None, alias="hasRegistrationPassword")
+    has_refresh_token: bool | None = Field(None, alias="hasRefreshToken")
+    has_session_data: bool | None = Field(None, alias="hasSessionData")
+    cookies_count: int | None = Field(None, alias="cookiesCount")
+
     # Additive group membership fields — populated by the service layer
     # via resource_shares() when the caller is a member of groups the
     # account is shared into.  Empty lists when the caller is None
@@ -316,6 +325,24 @@ class BulkExportRequest(BaseModel):
 
     provider: str | None = None
     ids: list[str | int] | None = None
+
+
+class RevealAccountSecretsRequest(BaseModel):
+    """Request body for the explicit ``reveal_account_secrets`` command.
+
+    ``fields`` is a whitelist of secret field names (snake_case or
+    camelCase); unknown names are dropped so the response never carries
+    more than the caller asked for.  Defaults to the two copy-centric
+    fields the Accounts UI needs.
+    """
+
+    model_config = ConfigDict(populate_by_name=True, extra="ignore")
+
+    account_id: int | str = Field(
+        alias="accountId",
+        validation_alias=AliasChoices("accountId", "id"),
+    )
+    fields: list[str] | None = None
 
 
 # ── Kiro-specific request DTOs ────────────────────────────────────────────────

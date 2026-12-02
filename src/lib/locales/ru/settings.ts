@@ -142,7 +142,18 @@ export const settings: SettingsTranslations = {
       confirmOperatorPasswordPrompt: "Подтвердите новый пароль оператора",
       operatorPasswordMismatch: "Новые пароли оператора не совпадают",
       rotateOperatorPassword: "Сменить пароль",
-      operatorSetupNetworkHint: "Если в инсталляции ещё нет аутентифицированной учётной записи, сетевой UI не может доказать присутствие локального оператора. Задайте отдельный пароль при создании первого администратора, установите STITCH_OPERATOR_PASSWORD до первого запуска или восстановите доступ через локальный CLI согласно документации."
+      operatorSetupNetworkHint: "Если в инсталляции ещё нет аутентифицированной учётной записи, сетевой UI не может доказать присутствие локального оператора. Задайте отдельный пароль при создании первого администратора, установите STITCH_OPERATOR_PASSWORD до первого запуска или восстановите доступ через локальный CLI согласно документации.",
+      postureTitle: "Профиль развёртывания",
+      postureBind: "Сетевой bind",
+      postureAuth: "Аутентификация",
+      postureAuthValue: "обязательна: {required} · включена: {enabled}",
+      postureDesktopTrust: "Desktop guest trust",
+      postureProxyTrust: "Доверие proxy",
+      postureProxyCount: "CIDR: {count}",
+      postureOperatorSecret: "Отдельный секрет оператора",
+      postureGuardMode: "Режим guard",
+      postureWarnings: "Остаточные риски",
+      postureNoWarnings: "Нет предупреждений о posture развёртывания."
     },
     domain: "Домен",
     emailCounter: {
@@ -528,6 +539,24 @@ export const settings: SettingsTranslations = {
       description: "Когда выключено, приложение доступно без входа, даже если есть учётные записи. Администратор может включить это в любой момент.",
       updated: "Политика входа обновлена",
       updateFailed: "Не удалось обновить политику входа"
+    },
+    sessions: {
+      title: "Активные сессии",
+      description: "Устройства, сейчас вошедшие в вашу учётную запись. Отзовите всё незнакомое.",
+      refresh: "Обновить",
+      empty: "Нет активных сессий",
+      current: "Текущая",
+      unknownDevice: "Неизвестное устройство",
+      ip: "IP",
+      lastSeen: "Последняя активность",
+      expires: "Истекает",
+      absoluteExpires: "Абсолютный срок",
+      revoke: "Отозвать",
+      revokeOthers: "Отозвать другие сессии",
+      revoked: "Сессия отозвана",
+      revokedOthers: "Отозвано других сессий: {count}",
+      revokeFailed: "Не удалось отозвать сессию",
+      loadFailed: "Не удалось загрузить сессии"
     },
     settingsSaved: "Настройки сохранены",
     title: "Настройки"

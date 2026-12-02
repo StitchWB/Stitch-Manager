@@ -43,6 +43,8 @@ from autoreg.plugin.layout import (
 )
 from autoreg.plugin.loader import PluginLoader
 from autoreg.plugin.manifest import (
+    CAP_PROCESS_ENV,
+    CAP_SECRETS_READ,
     PluginManifest,
     parse_semver,
     resolve_entry_command,
@@ -139,37 +141,46 @@ def build_child_env(manifest: PluginManifest, source: str = "local") -> dict[str
     Shared by discovery and reload so the two spawn paths cannot drift.
     """
     child_env: dict[str, str] = {}
+    capabilities = set(manifest.capabilities)
     storage_decl = manifest.contributions.get("storage", {})
-    # SECURITY: the core Fernet key must never reach unsigned community/sandbox code.
+    # SECURITY: the core Fernet key is a dangerous host secret.  It is injected
+    # only for trusted sources that explicitly declare secrets.read; unsigned
+    # community/sandbox code remains source-blocked as before.
     if (
         storage_decl
+        and CAP_SECRETS_READ in capabilities
         and source not in ("community", "sandbox")
         and (tok := os.environ.get("TOKEN_ENCRYPTION_KEY", ""))
     ):
         child_env["TOKEN_ENCRYPTION_KEY"] = tok
 
+    # Host-resolved env/path injection is itself a host-mediated power: it can
+    # expose real-user config locations or executables hidden from the scoped
+    # child environment.  Each built-in integration must declare process.env.
+    process_env_granted = CAP_PROCESS_ENV in capabilities
+
     # The claude CLI is invisible under the supervisor's stripped PATH — resolve it here.
-    if manifest.id == "stitch-freemodel":
+    if manifest.id == "stitch-freemodel" and process_env_granted:
         from stitch_backend.domains.ai_proxy.freemodel_sidecar import (
             freemodel_child_env,
         )
         child_env.update(freemodel_child_env())
 
     # Auth files live under the real user home, invisible to the sandbox-scoped child.
-    if manifest.id == "stitch-antigravity":
+    if manifest.id == "stitch-antigravity" and process_env_granted:
         from stitch_backend.domains.ai_proxy.antigravity_sidecar import (
             antigravity_child_env,
         )
         child_env.update(antigravity_child_env())
 
     # The opencode config dir under the real home is invisible to the sandbox-scoped child.
-    if manifest.id == "stitch-opencode":
+    if manifest.id == "stitch-opencode" and process_env_granted:
         from stitch_backend.domains.plugin_runtime.opencode_sidecar import (
             opencode_child_env,
         )
         child_env.update(opencode_child_env())
 
-    if manifest.id == "stitch-velly":
+    if manifest.id == "stitch-velly" and process_env_granted:
         from stitch_backend.domains.plugin_runtime.velly_sidecar import velly_child_env
 
         child_env.update(velly_child_env())
@@ -253,6 +264,7 @@ def _make_service_host(
         "host_driver": host_driver,
         "memory_limit_mb": memory_limit_mb,
         "env": build_child_env(manifest, source),
+        "granted_capabilities": list(manifest.capabilities),
     }
     if require_signature is not None:
         common["require_signature"] = require_signature
@@ -479,6 +491,7 @@ async def rollback_service_plugin(plugin_id: str) -> bool:
         "source": host.source,
         "host_driver": host.host_driver,
         "memory_limit_mb": host.memory_limit_mb,
+        "granted_capabilities": list(prev_manifest.capabilities),
         # Rollback is a fresh execution of previously signed bytes.  Preserve
         # the original host's signature requirement even if the sidecar was
         # deleted after the running version was first verified.

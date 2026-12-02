@@ -256,6 +256,30 @@ async def record_event(
         _append_event(event)
     except OSError:
         logger.warning("Security guard event journal write failed", exc_info=True)
+    try:
+        from stitch_backend.domains.security_audit.journal import record_audit_event
+
+        _caller_user_id = params.get("_caller_user_id")
+        record_audit_event(
+            "guard.decision",
+            actor_role=caller_role,
+            actor_user_id=_caller_user_id if isinstance(_caller_user_id, int) else None,
+            actor_username=params.get("_caller_username") if isinstance(params.get("_caller_username"), str) else None,
+            command=name,
+            decision=assessment.decision.value,
+            outcome=assessment.decision.value,
+            target=str(assessment.approval_id) if assessment.approval_id else None,
+            provenance={"source": "security_guard", "guardEventId": event["id"]},
+            detail={
+                "severity": assessment.severity.value,
+                "categories": list(assessment.categories),
+                "reason": assessment.reason,
+                "mode": mode.value,
+            },
+        )
+    except Exception:
+        # Audit is best-effort: it must never break the guarded command path.
+        logger.debug("security audit recording skipped for guard event", exc_info=True)
     cfg = await get_config()
     if cfg["notifyLog"]:
         log = logger.warning if assessment.severity in {Severity.HIGH, Severity.CRITICAL} else logger.info
@@ -521,6 +545,24 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     reason=f"{assessment.reason}; exact action rejected by operator",
                 )
             elif consume_approved(fingerprint):
+                try:
+                    from stitch_backend.domains.security_audit.journal import record_audit_event
+
+                    _uid = params.get("_caller_user_id")
+                    record_audit_event(
+                        "approval.consumed",
+                        actor_role=caller_role,
+                        actor_user_id=_uid if isinstance(_uid, int) else None,
+                        actor_username=params.get("_caller_username") if isinstance(params.get("_caller_username"), str) else None,
+                        command=name,
+                        decision="allow",
+                        outcome="consumed",
+                        target=fingerprint,
+                        provenance={"source": "security_guard"},
+                        detail={"severity": assessment.severity.value},
+                    )
+                except Exception:
+                    logger.debug("security audit recording skipped for approval consumption", exc_info=True)
                 # The digest manifest was measured before consumption and is the
                 # byte identity that made this retry exactly match the approved
                 # fingerprint.  Carry it into the handler so execution re-checks
@@ -586,6 +628,24 @@ async def guard_command(name: str, params: dict[str, Any], caller_role: str | No
                     artifact_digests=artifact_digests,
                 )
                 assessment = replace(assessment, approval_id=str(pending["id"]))
+                try:
+                    from stitch_backend.domains.security_audit.journal import record_audit_event
+
+                    _uid = params.get("_caller_user_id")
+                    record_audit_event(
+                        "approval.requested",
+                        actor_role=caller_role,
+                        actor_user_id=_uid if isinstance(_uid, int) else None,
+                        actor_username=params.get("_caller_username") if isinstance(params.get("_caller_username"), str) else None,
+                        command=name,
+                        decision="defer",
+                        outcome="pending",
+                        target=str(pending["id"]),
+                        provenance={"source": "security_guard"},
+                        detail={"severity": assessment.severity.value, "reason": assessment.reason},
+                    )
+                except Exception:
+                    logger.debug("security audit recording skipped for approval request", exc_info=True)
                 await event_bus.emit(
                     "security.guard.approval_requested",
                     approval_broadcast_view(pending),

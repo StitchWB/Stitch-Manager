@@ -11,6 +11,7 @@ import {
   getAccounts,
   listAccounts,
   refreshAccounts,
+  revealAccountSecrets,
 } from '../../../../lib/backend/modules/accounts';
 import { _resetForTests } from '../../../../lib/backend/core/invoke';
 
@@ -74,37 +75,79 @@ describe('lib/backend/modules/accounts — refreshAccounts', () => {
     expect(res.results[1].account).toBeUndefined();
   });
 
-  it('keeps secret-bearing account list/get/export calls out of the invoke response cache', async () => {
+  it('keeps account list/get/export calls out of the invoke response cache', async () => {
     mockFetchOk([]);
     await listAccounts();
     await listAccounts();
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('list/get are secretless: they never request includeSecrets', async () => {
+    // Ordinary account listings must not carry credential material.  Copy and
+    // reveal UX goes through the explicit reveal_account_secrets command at
+    // click time; secrets only appear when a caller explicitly exports.
+    mockFetchOk([]);
+    await listAccounts();
     expect(globalThis.fetch).toHaveBeenLastCalledWith(
       '/api/list_accounts',
       expect.objectContaining({
-        body: JSON.stringify({ includeSecrets: true }),
+        body: JSON.stringify({ provider: undefined }),
       }),
     );
+    const listBody = JSON.parse(
+      (globalThis.fetch as jest.Mock<any>).mock.calls.at(-1)![1].body as string,
+    ) as Record<string, unknown>;
+    expect(listBody).not.toHaveProperty('includeSecrets');
 
     jest.clearAllMocks();
     mockFetchOk([]);
     await getAccounts({ showArchived: false });
-    await getAccounts({ showArchived: false });
-    expect(globalThis.fetch).toHaveBeenCalledTimes(2);
-    expect(globalThis.fetch).toHaveBeenLastCalledWith(
-      '/api/get_accounts',
-      expect.objectContaining({
-        body: JSON.stringify({
-          showArchived: false,
-          includeSecrets: true,
-        }),
-      }),
-    );
+    const getBody = JSON.parse(
+      (globalThis.fetch as jest.Mock<any>).mock.calls.at(-1)![1].body as string,
+    ) as Record<string, unknown>;
+    expect(getBody).not.toHaveProperty('includeSecrets');
 
     jest.clearAllMocks();
     mockFetchOk('[]');
     await bulkExportAccounts({ accountIds: [1], format: 'json' });
     await bulkExportAccounts({ accountIds: [1], format: 'json' });
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('lib/backend/modules/accounts — revealAccountSecrets', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    _resetForTests();
+  });
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  it('invokes reveal_account_secrets with accountId + fields, uncached', async () => {
+    const revealed = {
+      accountId: '7',
+      token: 'tok-secret',
+      registrationPassword: 'pw-secret',
+      revealedAt: '2026-01-01T00:00:00+00:00',
+    };
+    mockFetchOk(revealed);
+
+    await expect(
+      revealAccountSecrets({ accountId: 7, fields: ['token', 'registrationPassword'] }),
+    ).resolves.toEqual(revealed);
+    expect(globalThis.fetch).toHaveBeenLastCalledWith(
+      '/api/reveal_account_secrets',
+      expect.objectContaining({
+        body: JSON.stringify({ accountId: 7, fields: ['token', 'registrationPassword'] }),
+      }),
+    );
+
+    // Secret-bearing: a second identical call must hit the backend again.
+    jest.clearAllMocks();
+    mockFetchOk(revealed);
+    await revealAccountSecrets({ accountId: 7, fields: ['token', 'registrationPassword'] });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 });

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime  # noqa: TC003 — pydantic resolves annotations at runtime
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -14,13 +15,16 @@ from stitch_backend.domains.auth import service as auth_service
 from stitch_backend.domains.auth.helpers import (
     COOKIE_NAME,
     LoginResponse,
+    SessionPublic,
     UserPublic,
     _current_user_optional,
     _resolve_raw_token,
+    _session_public,
     _set_session_cookie,
     _user_public,
     get_current_user,
     require_role,
+    session_request_metadata,
 )
 from stitch_backend.domains.auth.roles import SELECTABLE_ROLES
 
@@ -231,7 +235,9 @@ async def setup(
         # Operator proof is either the live account password verified against
         # the current user row, or a dedicated approval password configured
         # explicitly in the security-guard UI.
-        raw_token, expires_at = await auth_service.create_session(session, user.id)
+        raw_token, expires_at = await auth_service.create_session(
+            session, user.id, **session_request_metadata(request)
+        )
         return user, raw_token, expires_at
 
     try:
@@ -259,6 +265,180 @@ async def logout(request: Request, response: Response) -> dict[str, bool]:
     if raw_token:
         await run_in_session(lambda db: auth_service.delete_session(db, raw_token))
     return {"success": True}
+
+
+class RefreshResponse(BaseModel):
+    """Result of POST /api/auth/refresh.
+
+    ``session_token`` is populated only for bearer-token clients when rotation
+    actually occurred.  Cookie clients never receive the raw token in JSON:
+    their rotated token travels exclusively in the HttpOnly Set-Cookie header.
+    """
+
+    success: bool
+    session_id: int
+    expires_at: datetime
+    absolute_expires_at: datetime
+    rotated: bool
+    session_token: str | None = None
+
+
+@router.post("/refresh", response_model=RefreshResponse)
+async def refresh_session(request: Request, response: Response) -> RefreshResponse:
+    """Refresh the current session and rotate its bearer token when due.
+
+    This endpoint is intentionally explicit rather than rotating transparently
+    on every API call: token rotation must update the client credential, which
+    ordinary endpoint responses cannot safely coordinate across concurrent
+    requests/tabs.  The frontend keepalive calls this endpoint, so active
+    browser sessions receive both sliding-expiry renewal and interval-based
+    rotation without weakening the absolute maximum lifetime.
+    """
+    user, _preview, raw_token = await _current_user_optional(request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+
+    result = await run_in_session(
+        lambda db: auth_service.refresh_session(db, raw_token)
+    )
+    if result is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+    session, new_raw_token = result
+
+    # Re-issue the cookie only for cookie-authenticated callers.  Pure bearer
+    # clients must not silently become cookie clients (the cookie would then
+    # take precedence over Authorization on later requests and blur which
+    # credential was actually revoked/rotated).
+    cookie_present = bool(request.cookies.get(COOKIE_NAME))
+    if cookie_present:
+        cookie_token = new_raw_token or raw_token
+        _set_session_cookie(response, request, cookie_token, session.expires_at)
+
+    # Bearer clients cannot consume Set-Cookie.  Return the replacement token
+    # only when the presented credential actually came from Authorization:
+    # a browser/XSS caller using the ambient cookie cannot use this endpoint
+    # to turn an HttpOnly cookie into readable token material.
+    auth_header = request.headers.get("authorization", "")
+    bearer_token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    used_bearer = not cookie_present and bearer_token == raw_token
+    return RefreshResponse(
+        success=True,
+        session_id=session.id,
+        expires_at=session.expires_at,
+        absolute_expires_at=auth_service.session_absolute_expiry(session),
+        rotated=new_raw_token is not None,
+        session_token=new_raw_token if used_bearer and new_raw_token else None,
+    )
+
+
+@router.get("/sessions", response_model=list[SessionPublic])
+async def list_my_sessions(request: Request) -> list[SessionPublic]:
+    """List live sessions owned by the current user.
+
+    This is deliberately ownership-scoped for non-admins.  Administrators use
+    the admin inventory endpoint below for a specific user's sessions.
+    """
+    user, _preview, raw_token = await _current_user_optional(request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+
+    async def _op(db: AsyncSession):
+        current = await auth_service.get_session_by_token(db, raw_token)
+        rows = await auth_service.list_sessions_for_user(db, user.id)
+        return rows, current.id if current is not None else None
+
+    rows, current_id = await run_in_session(_op)
+    return [_session_public(row, current_id) for row in rows]
+
+
+@router.post("/sessions/revoke_others")
+async def revoke_other_sessions(request: Request) -> dict[str, int | bool]:
+    """Revoke every session owned by the current user except this one."""
+    user, _preview, raw_token = await _current_user_optional(request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+    revoked = await run_in_session(
+        lambda db: auth_service.delete_other_sessions(db, user.id, raw_token)
+    )
+    return {"success": True, "revoked": revoked}
+
+
+@router.delete("/sessions/{session_id}")
+async def revoke_session(
+    session_id: int,
+    request: Request,
+    response: Response,
+) -> dict[str, bool]:
+    """Revoke one session.
+
+    Ownership/authorization rule: users may revoke their own sessions; an
+    effective admin may revoke any session.  A non-admin probing somebody
+    else's session id receives the same 404 as a missing row (no inventory
+    enumeration).  Effective role is used so an admin previewing a lower role
+    honestly loses admin-only revocation power during the preview.
+    """
+    user, preview_role, raw_token = await _current_user_optional(request)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
+    effective_role = preview_role or user.role
+
+    async def _op(db: AsyncSession) -> bool:
+        target = await auth_service.get_session_by_id(db, session_id)
+        if target is None or (
+            target.user_id != user.id and effective_role != "admin"
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Session not found",
+            )
+        current = await auth_service.get_session_by_token(db, raw_token)
+        current_id = current.id if current is not None else None
+        await auth_service.delete_session_by_id(db, session_id)
+        return target.id == current_id
+
+    revoked_current = await run_in_session(_op)
+    if revoked_current:
+        response.delete_cookie(key=COOKIE_NAME, path="/")
+    return {"success": True, "current": revoked_current}
+
+
+@router.get(
+    "/users/{user_id}/sessions",
+    response_model=list[SessionPublic],
+    dependencies=[Depends(require_role("admin"))],
+)
+async def list_user_sessions(user_id: int, request: Request) -> list[SessionPublic]:
+    """List live sessions for a specific user (effective-admin only)."""
+    _user, _preview, raw_token = await _current_user_optional(request)
+
+    async def _op(db: AsyncSession):
+        target = await auth_service.get_user(db, user_id)
+        if target is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"User not found: {user_id}",
+            )
+        current = await auth_service.get_session_by_token(db, raw_token)
+        rows = await auth_service.list_sessions_for_user(db, user_id)
+        return rows, current.id if current is not None else None
+
+    rows, current_id = await run_in_session(_op)
+    return [_session_public(row, current_id) for row in rows]
 
 
 @router.post(

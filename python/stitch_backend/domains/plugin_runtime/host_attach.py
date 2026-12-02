@@ -10,6 +10,7 @@ from stitch_backend.core.spi_builtin_oauth import register_engine_handlers
 from stitch_backend.domains.plugin_runtime import host_resources
 from stitch_backend.domains.plugin_runtime.host_capabilities import (
     SUPPORTED_CAPABILITIES,
+    make_reverse_rpc_capability_guard,
 )
 from stitch_backend.domains.plugin_runtime.host_secrets import (
     register_secret_handlers,
@@ -100,6 +101,9 @@ def attach_rpc(
         "supported": list(SUPPORTED_CAPABILITIES),
     }
     host.rpc = RpcPluginClient(default_timeout=host.default_timeout)
+    host.rpc.set_reverse_capability_guard(
+        make_reverse_rpc_capability_guard(host.plugin_id, host.granted_capabilities)
+    )
 
     host.rpc.attach(
         proc,

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import TYPE_CHECKING
 
 from fastapi import APIRouter, HTTPException, Request, Response, status
@@ -16,12 +17,44 @@ from stitch_backend.domains.auth.helpers import (
     UserPublic,
     _set_session_cookie,
     _user_public,
+    session_request_metadata,
 )
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
+
+
+def _audit_login(
+    *,
+    method: str,
+    outcome: str,
+    username: str | None,
+    user_id: int | None = None,
+    role: str | None = None,
+    client_host: str | None = None,
+    detail: dict | None = None,
+) -> None:
+    """Best-effort central audit entry for an authentication outcome."""
+    try:
+        from stitch_backend.domains.security_audit.journal import record_audit_event
+
+        record_audit_event(
+            "auth.login",
+            actor_role=role,
+            actor_user_id=user_id,
+            actor_username=username if outcome == "success" else None,
+            route=f"/api/auth/login ({method})",
+            decision="allow" if outcome == "success" else "deny",
+            outcome=outcome,
+            target=username,
+            provenance={"source": "auth", "method": method, "clientIp": client_host},
+            detail=detail or {},
+        )
+    except Exception:
+        pass
 
 
 class StatusResponse(BaseModel):
@@ -112,20 +145,39 @@ async def login(
             detail="Login is temporarily locked after repeated password failures",
         )
 
+    session_metadata = session_request_metadata(request)
+
     async def _op(session: AsyncSession):
         user = await auth_service.authenticate(session, body.username, body.password)
-        raw_token, expires_at = await auth_service.create_session(session, user.id)
+        raw_token, expires_at = await auth_service.create_session(
+            session, user.id, **session_metadata
+        )
         return user, raw_token, expires_at
 
     try:
         user, raw_token, expires_at = await run_in_session(_op)
     except StitchError as exc:
         _record_step_up_failure(throttle_identity)
+        _audit_login(
+            method="password",
+            outcome="failure",
+            username=body.username,
+            client_host=client_host,
+            detail={"error": str(exc.detail)[:200]},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=exc.detail,
         ) from exc
     _clear_step_up_throttle(throttle_identity)
+    _audit_login(
+        method="password",
+        outcome="success",
+        username=user.username,
+        user_id=user.id,
+        role=user.role,
+        client_host=client_host,
+    )
 
     # Set cookie — single source of truth for cookie attributes.
     _set_session_cookie(response, request, raw_token, expires_at)
@@ -193,14 +245,41 @@ async def login_telegram(
     except Exception as exc:  # noqa: BLE001 — friendly 401, same as /login
         if isinstance(exc, httpx.HTTPStatusError) and exc.response.status_code in {403, 404, 409}:
             _record_step_up_failure(throttle_identity)
+        _audit_login(
+            method="telegram_code",
+            outcome="failure",
+            username=None,
+            client_host=client_host,
+            detail={"error": type(exc).__name__},
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=_map_activation_error(exc),
         ) from exc
     _clear_step_up_throttle(throttle_identity)
 
+    # The shared Telegram exchange core is transport-agnostic (it is also used
+    # by command-dispatcher logins), so attach HTTP request device metadata in
+    # a small follow-up write instead of changing that command contract.
+    try:
+        await run_in_session(
+            lambda db: auth_service.update_session_metadata(
+                db, raw_token, **session_request_metadata(request)
+            )
+        )
+    except Exception as exc:  # noqa: BLE001 — inventory metadata must not fail login
+        logger.warning("Could not attach Telegram login session metadata: %s", exc)
+
     # Sync role + tg_tier from the TG bot's signals (mirror — may demote on next login, intended behavior).
     user = await _sync_role_and_tier(user, tg_admin, tier)
+    _audit_login(
+        method="telegram_code",
+        outcome="success",
+        username=user.username,
+        user_id=user.id,
+        role=user.role,
+        client_host=client_host,
+    )
 
     # Set cookie — single source of truth for cookie attributes.
     _set_session_cookie(response, request, raw_token, expires_at)

@@ -25,6 +25,11 @@ auth endpoints are the public exceptions:
   POST /api/auth/login           — sets cookie + returns user; 401 on bad creds
   POST /api/auth/setup           — creates first admin when no admin exists (403 otherwise)
   POST /api/auth/logout          — clears cookie, deletes session
+  POST /api/auth/refresh         — sliding renewal + interval token rotation
+  GET  /api/auth/sessions        — current user's session inventory
+  POST /api/auth/sessions/revoke_others — revoke all but current session
+  DELETE /api/auth/sessions/{id} — revoke own session (effective admin: any)
+  GET  /api/auth/users/{id}/sessions (admin) — per-user session inventory
   GET  /api/auth/me              — user object or 401
   POST /api/auth/preview_role (admin) — set/clear per-session role preview
   GET  /api/auth/users (admin)   — list without hashes
