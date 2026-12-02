@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { startPythonJob, getPythonJobStatus } from '@/lib/backend/modules/pythonJobs';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 
 export type ExtensionBridgeProbeState = {
   checking: boolean;
@@ -23,8 +24,19 @@ export function useExtensionBridgeProbe({ isOpen, runnerMode }: UseExtensionBrid
     latencyMs: null,
   });
   const activeCheckRef = useRef(false);
+  const canExecuteHostJobs = useEffectiveAdmin();
 
   const runProbe = useCallback(async () => {
+    if (!canExecuteHostJobs) {
+      setState({
+        checking: false,
+        connected: false,
+        error: 'Host execution requires an admin role',
+        lastCheckedAt: Date.now(),
+        latencyMs: null,
+      });
+      return;
+    }
     if (activeCheckRef.current) return;
     activeCheckRef.current = true;
     setState(prev => ({ ...prev, checking: true, error: null }));
@@ -81,7 +93,7 @@ export function useExtensionBridgeProbe({ isOpen, runnerMode }: UseExtensionBrid
     } finally {
       activeCheckRef.current = false;
     }
-  }, []);
+  }, [canExecuteHostJobs]);
 
   useEffect(() => {
     if (!isOpen || runnerMode !== 'extension') return;

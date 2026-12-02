@@ -1,6 +1,7 @@
 import { t } from '@/lib/i18n';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { listen, type UnlistenFn } from '@/lib/events';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
 import {
   startPythonJob,
   cancelPythonJob,
@@ -119,6 +120,7 @@ export function useScenarioReplay() {
 
   const optionsRef = useRef<ScenarioReplayOptions | null>(null);
   const unlistenRef = useRef<UnlistenFn | null>(null);
+  const canExecuteHostJobs = useEffectiveAdmin();
 
   const reset = useCallback(() => {
     setState(prev => ({
@@ -142,6 +144,10 @@ export function useScenarioReplay() {
   }, []);
 
   const start = useCallback(async (opts: ScenarioReplayOptions) => {
+    if (!canExecuteHostJobs) {
+      setState(prev => ({ ...prev, status: 'error', error: 'Host execution requires an admin role' }));
+      return;
+    }
     if (!opts.alias || !opts.scenarioPath) {
       setState(prev => ({ ...prev, status: 'error', error: 'Missing alias/scenarioPath' }));
       return;
@@ -231,7 +237,7 @@ export function useScenarioReplay() {
     }
 
     setState(prev => ({ ...prev, status: 'running', jobId: job.jobId }));
-  }, []);
+  }, [canExecuteHostJobs]);
 
   const stop = useCallback(async () => {
     const currentState = stateRef.current;

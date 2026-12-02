@@ -1,4 +1,5 @@
 import { getPythonJobStatus, startPythonJob } from '@/lib/backend/modules/pythonJobs';
+import { effectiveRole, useAuthStore } from '@/stores/auth';
 
 export interface BrowserRuntimeCheckResult {
   installed: boolean | null;
@@ -11,7 +12,17 @@ function sleep(ms: number): Promise<void> {
 }
 
 export async function checkBrowserRuntimeOnce(): Promise<BrowserRuntimeCheckResult> {
+  const { user, enabled } = useAuthStore.getState();
+  if (enabled && effectiveRole(user) !== 'admin') {
+    return {
+      installed: null,
+      browsersPath: null,
+      error: 'Host execution requires an admin role',
+    };
+  }
+
   try {
+    // permission-gate: host execution is admin-only; the effective role is checked above.
     const started = await startPythonJob({
       scriptPath: 'python/check_browser_runtime.py',
       args: [],
