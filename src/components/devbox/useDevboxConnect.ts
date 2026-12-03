@@ -26,6 +26,7 @@ import {
 } from '@/lib/backend/modules/devbox';
 import { cardVitalState, findVitalCard, stackVitalState } from './state';
 import { serializeProfileWrite } from './profileWriteLock';
+import { humanizeDevboxError } from './humanError';
 
 export type DevboxTab = 'overview' | 'connect' | 'agent' | 'services' | 'projects' | 'logs';
 export type DevboxIngressMode = 'auto' | 'cloudflare' | 'relay' | 'manual';
@@ -778,7 +779,7 @@ export function useDevboxConnect({
     if (resolvedUrl === '') return t('devboxPage.overviewEndpointMissing');
     if (probeOk) return null;
     if (probeFresh && probeResult !== null && typeof probeResult.error === 'string' && probeResult.error !== '') {
-      return probeResult.error;
+      return humanizeDevboxError(probeResult.error);
     }
     if (savedMode === 'cloudflare' && (savedPublicUrl === '' || envValue(entries, 'TUNNEL_TOKEN') === '')) {
       return t('devboxPage.connectCloudflareWarning');

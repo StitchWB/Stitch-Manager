@@ -201,7 +201,7 @@ describe('DevboxConnect ingress configuration', () => {
 
     const apply = await screen.findByTestId('devbox-connect-apply-recommendation');
     expect(apply.textContent).toContain('Manual');
-    expect(screen.getByTestId('devbox-connect-status').textContent).toContain('bridge unreachable');
+    expect(screen.getByTestId('devbox-connect-status').textContent).toContain('No connection to the machine');
 
     fireEvent.click(apply);
     await waitFor(() =>

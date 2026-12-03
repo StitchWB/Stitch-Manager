@@ -46,6 +46,7 @@ async def monitor(host: ServicePluginHost) -> None:
         except asyncio.CancelledError:
             return
         except Exception:  # noqa: BLE001
+            logger.warning("crash monitor for %s stopped supervising after an error", host.plugin_id, exc_info=True)
             return
 
         if host._stopping:
@@ -115,6 +116,7 @@ async def restart_once(host: ServicePluginHost) -> None:
         return
     new_proc = host.supervisor.get_process(host.sidecar_name)
     if new_proc is None or not isinstance(new_proc, subprocess.Popen):
+        logger.error("[Plugin:%s] restart reported running but no usable process object", host.plugin_id)
         return
     try:
         host._attach_rpc(new_proc)

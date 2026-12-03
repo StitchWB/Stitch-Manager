@@ -20,6 +20,7 @@ import {
 } from '@/lib/backend/modules/devbox';
 import { DevboxSection } from './DevboxSection';
 import { devboxEventLine } from './eventLine';
+import { humanizeDevboxError } from './humanError';
 import { devboxIngressModeLabel } from './labels';
 import { DEVBOX_TOTAL_TOOLS, type DevboxTab, type UseDevboxConnectResult } from './useDevboxConnect';
 
@@ -212,7 +213,7 @@ export function DevboxOverview({
             reason: connect.blockedReason ?? t('devboxPage.overviewHeroPathAlertFallback'),
           })
         : heroVariant === 'plugin' && pollError !== null
-          ? t(hero.alertTextKey, { error: pollError })
+          ? t(hero.alertTextKey, { error: humanizeDevboxError(pollError, { plugin: true }) })
           : t(hero.alertTextKey);
 
   const approvalCount = permissions?.rows.length ?? 0;
@@ -451,45 +452,9 @@ export function DevboxOverview({
               </div>
             }
           >
-            <div className="flex flex-wrap gap-2">
-              <Badge
-                variant={connect.bridgeState === 'healthy' ? 'success' : 'danger'}
-                data-testid="devbox-overview-pill-bridge"
-              >
-                {t('devboxPage.overviewPillBridge')} ·{' '}
-                {connect.bridgeState === 'healthy'
-                  ? t('devboxPage.overviewBridgeReady')
-                  : t('devboxPage.overviewBridgeStopped')}
-              </Badge>
-              <Badge
-                variant={
-                  connect.ingressState === 'down' || connect.pathHealth === 'failed'
-                    ? 'danger'
-                    : connect.pathHealth === 'live'
-                      ? 'success'
-                      : 'slate'
-                }
-                data-testid="devbox-overview-pill-path"
-              >
-                {t('devboxPage.overviewPillPath')} ·{' '}
-                {connect.ingressState === 'down'
-                  ? t('devboxPage.overviewFocusStopped')
-                  : connect.pathHealth === 'live'
-                    ? t('devboxPage.overviewFocusOnline')
-                    : connect.pathHealth === 'failed'
-                      ? t('devboxPage.overviewFocusUnreachable')
-                      : t('devboxPage.overviewFocusUnverified')}
-              </Badge>
-              <Badge
-                variant={connect.handoffStale ? 'warning' : 'success'}
-                data-testid="devbox-overview-pill-session"
-              >
-                {t('devboxPage.overviewPillSession')} ·{' '}
-                {connect.handoffStale
-                  ? t('devboxPage.overviewSessionStale')
-                  : t('devboxPage.overviewFocusReady')}
-              </Badge>
-            </div>
+            <span className="text-2xs text-slate-500" data-testid="devbox-overview-stack-details-hint">
+              {t('devboxPage.overviewStackDetailsHint')}
+            </span>
           </DevboxSection>
 
           <DevboxSection

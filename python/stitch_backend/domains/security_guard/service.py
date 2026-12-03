@@ -291,7 +291,12 @@ async def record_event(
             assessment.decision.value,
         )
     if cfg["notifyUi"] and _severity_rank(assessment.severity.value) >= _severity_rank(str(cfg.get("notifyUiSeverity", "high"))):
-        await event_bus.emit("security.guard.alert", websocket_safe_event(event))
+        try:
+            await event_bus.emit("security.guard.alert", websocket_safe_event(event))
+        except Exception:
+            # UI notification is observability, not enforcement: it must never
+            # change the effective guard decision of the command in flight.
+            logger.warning("security guard UI notification failed", exc_info=True)
     return event
 
 

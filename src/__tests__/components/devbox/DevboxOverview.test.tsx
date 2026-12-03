@@ -156,11 +156,6 @@ describe('DevboxOverview hero variants', () => {
     expect(screen.getByTestId('devbox-overview-tools').textContent).toContain('16 / 16 tools');
     expect(screen.getByTestId('devbox-overview-latency').textContent).toContain('42 ms');
     expect(screen.getByTestId('devbox-overview-mode').textContent).toContain('Localtunnel');
-    expect(screen.getByTestId('devbox-overview-pill-bridge').textContent).toContain(
-      '10 native + 6 control ready',
-    );
-    expect(screen.getByTestId('devbox-overview-pill-path').textContent).toContain('online');
-    expect(screen.getByTestId('devbox-overview-pill-session').textContent).toContain('ready');
 
     const before = devboxCalls(invokeMock, 'connection_check').length;
     fireEvent.click(screen.getByTestId('devbox-overview-hero-action'));
@@ -189,11 +184,9 @@ describe('DevboxOverview hero variants', () => {
     await renderOverview({ cards: bridgeDownCardsFixture });
 
     await waitFor(() =>
-      expect(screen.getByTestId('devbox-overview-hero-title').textContent).toBe('Code bridge stopped'),
+      expect(screen.getByTestId('devbox-overview-hero-title').textContent).toBe('No connection to the agent'),
     );
     expect(screen.getByTestId('devbox-overview-tools').textContent).toContain('no data');
-    expect(screen.getByTestId('devbox-overview-pill-bridge').textContent).toContain('stopped');
-    expect(screen.getByTestId('devbox-overview-pill-path').textContent).toContain('unreachable');
 
     fireEvent.click(screen.getByTestId('devbox-overview-hero-action'));
     await waitFor(() =>
@@ -247,7 +240,9 @@ describe('DevboxOverview hero variants', () => {
       ),
     );
     expect(screen.getByTestId('devbox-overview-hero-state').textContent).toBe('No data');
-    expect(screen.getByTestId('devbox-overview-hero-alert').textContent).toContain('RPC timeout');
+    expect(screen.getByTestId('devbox-overview-hero-alert').textContent).toContain(
+      'The background module is not responding',
+    );
 
     fireEvent.click(screen.getByTestId('devbox-overview-hero-action'));
     expect(onRefresh).toHaveBeenCalled();
@@ -380,12 +375,8 @@ describe('DevboxOverview status matrix', () => {
       ),
     );
     expect(screen.getByTestId('devbox-overview-hero-state').textContent).toBe('Needs attention');
-    expect(screen.getByTestId('devbox-overview-pill-bridge').textContent).toContain(
-      '10 native + 6 control ready',
-    );
-    expect(screen.getByTestId('devbox-overview-pill-path').textContent).toContain('unreachable');
     expect(screen.getByTestId('devbox-overview-hero-alert').textContent).toContain(
-      'bridge unreachable',
+      'No connection to the machine',
     );
 
     const before = devboxCalls(invokeMock, 'connection_check').length;
@@ -403,10 +394,6 @@ describe('DevboxOverview status matrix', () => {
         'Public path is failing',
       ),
     );
-    expect(screen.getByTestId('devbox-overview-pill-bridge').textContent).toContain(
-      '10 native + 6 control ready',
-    );
-    expect(screen.getByTestId('devbox-overview-pill-path').textContent).toContain('stopped');
   });
 
   it('keeps bridge blame only when the bridge card itself is down', async () => {
@@ -414,9 +401,8 @@ describe('DevboxOverview status matrix', () => {
     await renderOverview({ cards: bridgeDownCardsFixture });
 
     await waitFor(() =>
-      expect(screen.getByTestId('devbox-overview-hero-title').textContent).toBe('Code bridge stopped'),
+      expect(screen.getByTestId('devbox-overview-hero-title').textContent).toBe('No connection to the agent'),
     );
-    expect(screen.getByTestId('devbox-overview-pill-path').textContent).toContain('unreachable');
   });
 
   it('labels the endpoint as the agent address, not a generic public address', async () => {

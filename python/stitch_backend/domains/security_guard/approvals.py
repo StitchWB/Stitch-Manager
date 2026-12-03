@@ -10,6 +10,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import logging
 import os
 import shutil
 import subprocess
@@ -920,6 +921,9 @@ def _interprocess_state_lock():
             handle.close()
 
 
+logger = logging.getLogger(__name__)
+
+
 def _empty_state() -> dict[str, dict[str, dict[str, Any]]]:
     return {"pending": {}, "approved": {}, "rejected": {}, "history": {}}
 
@@ -931,6 +935,17 @@ def _read_state() -> dict[str, dict[str, dict[str, Any]]]:
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
+        # Never silently overwrite a corrupt journal on the next write:
+        # quarantine it for operator recovery and start from empty state.
+        quarantine = path.with_name(f"{path.name}.corrupt-{uuid.uuid4().hex[:8]}")
+        try:
+            path.replace(quarantine)
+            logger.warning(
+                "security guard approval state is corrupt; quarantined to %s",
+                quarantine,
+            )
+        except OSError:
+            logger.warning("security guard approval state is corrupt and could not be quarantined", exc_info=True)
         return _empty_state()
     state = _empty_state()
     for key in state:
@@ -947,9 +962,9 @@ def _write_state(state: dict[str, dict[str, dict[str, Any]]]) -> None:
     tmp.replace(path)
 
 
-def _prune_oldest(records: dict[str, dict[str, Any]], limit: int) -> None:
+def _prune_oldest(records: dict[str, dict[str, Any]], limit: int) -> list[dict[str, Any]]:
     if len(records) <= limit:
-        return
+        return []
     ordered = sorted(
         records,
         key=lambda key: str(
@@ -960,8 +975,40 @@ def _prune_oldest(records: dict[str, dict[str, Any]], limit: int) -> None:
             or ""
         ),
     )
+    dropped: list[dict[str, Any]] = []
     for key in ordered[: len(records) - limit]:
-        records.pop(key, None)
+        record = records.pop(key, None)
+        if record is not None:
+            dropped.append(record)
+    return dropped
+
+
+def _prune_audited(state: dict[str, dict[str, dict[str, Any]]], bucket: str, limit: int) -> None:
+    """Prune ``bucket`` without silently dropping records.
+
+    Pending/approved/rejected records that fall out of retention are moved to
+    history with status ``dropped`` so operators can tell them apart from
+    records that never existed.  History overflow is logged.
+    """
+    dropped = _prune_oldest(state[bucket], limit)
+    if not dropped:
+        return
+    if bucket == "history":
+        logger.warning("security guard approval history pruned %d record(s)", len(dropped))
+        return
+    for record in dropped:
+        logger.warning(
+            "security guard approval %s pruned from %s without a decision: command=%s",
+            record.get("id"),
+            bucket,
+            record.get("command"),
+        )
+        item = dict(record)
+        item["status"] = "dropped"
+        item["droppedAt"] = _iso(_utc_now())
+        history_id = str(item.get("id") or uuid.uuid4())
+        state["history"][history_id] = item
+    _prune_oldest(state["history"], _MAX_HISTORY)
 
 
 def _expiry_iso(seconds: int) -> str:
@@ -1031,7 +1078,7 @@ def queue_pending(
             "status": "pending",
         }
         state["pending"][approval_id] = record
-        _prune_oldest(state["pending"], _MAX_PENDING)
+        _prune_audited(state, "pending", _MAX_PENDING)
         _write_state(state)
         return dict(record)
 
@@ -1114,7 +1161,7 @@ def approve_pending(approval_id: str) -> dict[str, Any] | None:
         approved["expiresAt"] = _expiry_iso(APPROVAL_TTL_SECONDS)
         fingerprint = str(approved["fingerprint"])
         state["approved"][fingerprint] = approved
-        _prune_oldest(state["approved"], _MAX_APPROVED)
+        _prune_audited(state, "approved", _MAX_APPROVED)
         _write_state(state)
         return dict(approved)
 
@@ -1130,7 +1177,7 @@ def reject_pending(approval_id: str) -> dict[str, Any] | None:
         rejected["rejectedAt"] = _iso(_utc_now())
         rejected["suppressUntil"] = _expiry_iso(REJECTION_TTL_SECONDS)
         state["rejected"][approval_id] = rejected
-        _prune_oldest(state["rejected"], _MAX_REJECTED)
+        _prune_audited(state, "rejected", _MAX_REJECTED)
         _write_state(state)
         return dict(rejected)
 
