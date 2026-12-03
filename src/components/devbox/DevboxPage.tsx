@@ -49,11 +49,8 @@ import { actionFeedbackCopy, extractActionFailureLine } from './actionFeedback';
 import { humanizeDevboxError } from './humanError';
 import { DEVBOX_REFRESH_MS } from './constants';
 import { DevboxAgent } from './DevboxAgent';
-import { DevboxConnect } from './DevboxConnect';
-import { DevboxLogs } from './DevboxLogs';
-import { DevboxOverview } from './DevboxOverview';
 import { DevboxProjects } from './DevboxProjects';
-import { DevboxServices } from './DevboxServices';
+import { DevboxSettings } from './DevboxSettings';
 import { useDevboxConnect, type DevboxTab } from './useDevboxConnect';
 
 const BUSY_CHIP: Record<string, string> = {
@@ -72,24 +69,18 @@ const COMPOSITE_CHIP: Record<VitalState, string> = {
   disabled: 'devboxPage.stackUnknown',
 };
 
-const TABS: DevboxTab[] = ['overview', 'connect', 'agent', 'services', 'projects', 'logs'];
+const TABS: DevboxTab[] = ['agent', 'projects', 'settings'];
 
 const TAB_LABEL_KEYS: Record<DevboxTab, string> = {
-  overview: 'devboxPage.tabOverview',
-  connect: 'devboxPage.tabConnect',
   agent: 'devboxPage.tabAgent',
-  services: 'devboxPage.tabServices',
   projects: 'devboxPage.tabProjects',
-  logs: 'devboxPage.tabLogs',
+  settings: 'devboxPage.tabSettings',
 };
 
 const INITIAL_MOUNTED: Record<DevboxTab, boolean> = {
-  overview: true,
-  connect: false,
-  agent: false,
-  services: false,
+  agent: true,
   projects: false,
-  logs: false,
+  settings: false,
 };
 
 export function DevboxPage() {
@@ -255,7 +246,7 @@ export function DevboxPage() {
     reloadProfiles();
   }, [reloadPoll, reloadProfiles]);
 
-  const [tab, setTab] = useState<DevboxTab>('overview');
+  const [tab, setTab] = useState<DevboxTab>('agent');
   const [mounted, setMounted] = useState<Record<DevboxTab, boolean>>(INITIAL_MOUNTED);
   const [addSignal, setAddSignal] = useState(0);
   const [seedSignal, setSeedSignal] = useState(0);
@@ -585,28 +576,6 @@ export function DevboxPage() {
           </div>
         )}
 
-        {mounted.overview && (
-          <div className={cn(tab !== 'overview' && 'hidden')} data-testid="devbox-panel-overview">
-            <DevboxOverview
-              connect={connect}
-              gateway={gateway}
-              permissions={permissions}
-              events={events}
-              busy={busy}
-              pollError={poll.error}
-              onOpenTab={openTab}
-              onConfigureMcp={onMcpConfigure}
-              onRefresh={refreshAll}
-            />
-          </div>
-        )}
-
-        {mounted.connect && (
-          <div className={cn(tab !== 'connect' && 'hidden')} data-testid="devbox-panel-connect">
-            <DevboxConnect connect={connect} busy={busy} />
-          </div>
-        )}
-
         {mounted.agent && (
           <div
             className={cn('flex w-full flex-col gap-4', tab !== 'agent' && 'hidden')}
@@ -622,29 +591,33 @@ export function DevboxPage() {
               permissions={permissions}
               events={events}
               busy={busy}
+              pollError={poll.error}
               onAction={onAction}
-              onOpenTab={openTab}
               onPermissionReply={onPermissionReply}
               reloadTick={promptTick}
             />
           </div>
         )}
 
-        {mounted.services && (
+        {mounted.settings && (
           <div
-            className={cn('flex w-full flex-col gap-4', tab !== 'services' && 'hidden')}
-            data-testid="devbox-panel-services"
+            className={cn('flex w-full flex-col gap-4', tab !== 'settings' && 'hidden')}
+            data-testid="devbox-panel-settings"
           >
-            <DevboxServices
+            <DevboxSettings
               connect={connect}
               cards={cards}
               gateway={gateway}
+              events={events}
+              recent={status?.recent ?? null}
               busy={busy}
               pendingPermissions={permissions.rows.length}
+              pollError={poll.error}
               onAction={onAction}
               onOpenTab={openTab}
               onConfigureMcp={onMcpConfigure}
               onChanged={refreshAll}
+              onRetryPoll={reloadPoll}
             />
           </div>
         )}
@@ -674,19 +647,6 @@ export function DevboxPage() {
           </div>
         )}
 
-        {mounted.logs && (
-          <div
-            className={cn('flex w-full flex-col gap-4 lg:h-full', tab !== 'logs' && 'hidden')}
-            data-testid="devbox-panel-logs"
-          >
-            <DevboxLogs
-              events={events}
-              recent={status?.recent ?? null}
-              error={poll.error}
-              onRetry={reloadPoll}
-            />
-          </div>
-        )}
       </div>
     </div>
   );

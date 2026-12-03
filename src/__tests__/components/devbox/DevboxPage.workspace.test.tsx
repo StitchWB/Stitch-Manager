@@ -101,6 +101,11 @@ async function openTab(id: string): Promise<void> {
   fireEvent.click(await screen.findByTestId(`devbox-tab-${id}`));
 }
 
+async function openSettingsSection(id: string): Promise<void> {
+  await openTab('settings');
+  fireEvent.click(await screen.findByTestId(`devbox-settings-${id}-toggle`));
+}
+
 function isHidden(element: HTMLElement): boolean {
   return element.classList.contains('hidden');
 }
@@ -163,10 +168,10 @@ describe('Devbox page poll contract', () => {
     expect(screen.getByTestId('devbox-agent-job-j1').textContent).toContain('bash');
     expect(screen.getByText('rm -rf build/')).toBeTruthy();
 
-    clickTab('services');
+    await openSettingsSection('diagnostics');
     expect(screen.getByTestId('devbox-service-value-ingress').textContent).toBe('running');
 
-    clickTab('logs');
+    fireEvent.click(screen.getByTestId('devbox-settings-logs-toggle'));
     expect(screen.getByTestId('devbox-events-river').textContent).toContain('bash');
 
     for (const cmd of ['overview', 'action_status', 'jobs_live', 'permissions_pending', 'events_tail']) {
@@ -189,11 +194,10 @@ describe('Devbox page poll contract', () => {
       },
     });
     render(<DevboxPage />);
-    await openTab('logs');
-
-    const matches = await screen.findAllByText('sidecar exploded');
-    expect(matches.length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Retry').length).toBeGreaterThan(0);
+    // the page-level poll banner is visible regardless of the selected tab
+    const banner = await screen.findByTestId('devbox-poll-error-banner');
+    expect(banner.textContent).toContain('The background module is not responding');
+    expect(screen.getByTestId('devbox-poll-error-retry')).toBeTruthy();
   });
 });
 
@@ -222,17 +226,14 @@ describe('Devbox page permission cards', () => {
 });
 
 describe('Devbox page header control bar', () => {
-  it('renders the six tabs in the required order', async () => {
+  it('renders the three tabs in the required order', async () => {
     render(<DevboxPage />);
     const tabs = await screen.findByTestId('devbox-tabs');
 
     expect(Array.from(tabs.querySelectorAll('button')).map(button => button.textContent)).toEqual([
-      'Overview',
-      'Connect',
       'Agent',
-      'Services',
       'Projects',
-      'Logs',
+      'Settings',
     ]);
   });
 
@@ -429,7 +430,7 @@ describe('Devbox page header control bar', () => {
 
     fireEvent.change(select, { target: { value: '__add' } });
 
-    expect(isHidden(panel('overview'))).toBe(true);
+    expect(isHidden(panel('agent'))).toBe(true);
     expect(await screen.findByTestId('devbox-panel-projects')).toBeTruthy();
     expect(await screen.findByTestId('devbox-profiles')).toBeTruthy();
     expect(await screen.findByTestId('devbox-profile-new-name')).toBeTruthy();
@@ -447,7 +448,7 @@ describe('Devbox page header control bar', () => {
 
     fireEvent.change(select, { target: { value: '__manage' } });
 
-    expect(isHidden(panel('overview'))).toBe(true);
+    expect(isHidden(panel('agent'))).toBe(true);
     expect(await screen.findByTestId('devbox-profiles')).toBeTruthy();
     expect(screen.queryByTestId('devbox-profile-new-name')).toBeNull();
     await waitFor(() => {
@@ -629,10 +630,10 @@ describe('Devbox page header control bar', () => {
     render(<DevboxPage />);
     await screen.findByTestId('devbox-stack-badge');
 
-    expect(isHidden(panel('overview'))).toBe(false);
+    expect(isHidden(panel('agent'))).toBe(false);
     fireEvent.click(screen.getByTestId('devbox-new-project'));
 
-    expect(isHidden(panel('overview'))).toBe(true);
+    expect(isHidden(panel('agent'))).toBe(true);
     expect(isHidden(panel('projects'))).toBe(false);
     expect(await screen.findByTestId('devbox-profiles')).toBeTruthy();
     expect(await screen.findByTestId('devbox-profile-new-name')).toBeTruthy();
@@ -647,32 +648,34 @@ describe('Devbox page header control bar', () => {
     expect(screen.queryByTestId('devbox-profile-new-name')).toBeNull();
   });
 
-  it('services panel renders focus rows, capabilities and infrastructure in order', async () => {
+  it('settings diagnostics contains capabilities and infrastructure without duplicate focus checks', async () => {
     render(<DevboxPage />);
-    await openTab('services');
+    await openSettingsSection('diagnostics');
 
-    const servicesPanel = await screen.findByTestId('devbox-panel-services');
-    const focus = screen.getByTestId('devbox-services-focus');
+    const settingsPanel = await screen.findByTestId('devbox-panel-settings');
+    const diagnostics = screen.getByTestId('devbox-settings-diagnostics');
     const gateway = screen.getByTestId('devbox-services-gateway');
     const manifest = screen.getByTestId('devbox-services-manifest');
     const infraCards = screen.getByTestId('devbox-services');
     const ports = screen.getByTestId('devbox-services-ports');
 
-    expect(focus.compareDocumentPosition(gateway) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByTestId('devbox-settings-health')).toBeTruthy();
+    expect(screen.queryByTestId('devbox-services-focus')).toBeNull();
+    expect(screen.queryByTestId('devbox-services-check-all')).toBeNull();
     expect(gateway.compareDocumentPosition(manifest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(manifest.compareDocumentPosition(infraCards) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(infraCards.compareDocumentPosition(ports) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    for (const node of [focus, gateway, infraCards, ports]) {
-      expect(servicesPanel.contains(node)).toBe(true);
+    for (const node of [diagnostics, gateway, infraCards, ports]) {
+      expect(settingsPanel.contains(node)).toBe(true);
     }
   });
 
-  it('logs panel renders the console', async () => {
+  it('settings logs section renders the console', async () => {
     render(<DevboxPage />);
-    await openTab('logs');
+    await openSettingsSection('logs');
 
-    const logsPanel = await screen.findByTestId('devbox-panel-logs');
-    expect(logsPanel.contains(screen.getByTestId('devbox-console-tabs'))).toBe(true);
+    const settingsPanel = await screen.findByTestId('devbox-panel-settings');
+    expect(settingsPanel.contains(screen.getByTestId('devbox-console-tabs'))).toBe(true);
   });
 
   it('feeds the gateway to the prompt — the warning plate appears when the gateway is down', async () => {
@@ -731,7 +734,7 @@ describe('Devbox page header control bar', () => {
       },
     });
     render(<DevboxPage />);
-    await openTab('services');
+    await openSettingsSection('diagnostics');
 
     expect(await screen.findByTestId('devbox-services-gateway-context7')).toBeTruthy();
     expect(devboxCallArgs(invokeMock, 'mcp_candidates')).toEqual([{ name: 'midsai' }]);
@@ -792,18 +795,25 @@ describe('Devbox page header control bar', () => {
     render(<DevboxPage />);
     await screen.findByTestId('devbox-stack-badge');
 
-    expect(isHidden(panel('overview'))).toBe(false);
-    expect(screen.queryByTestId('devbox-panel-agent')).toBeNull();
+    expect(isHidden(panel('agent'))).toBe(false);
+    expect(screen.queryByTestId('devbox-panel-projects')).toBeNull();
+    expect(screen.queryByTestId('devbox-panel-settings')).toBeNull();
+
+    clickTab('projects');
+    expect(isHidden(panel('agent'))).toBe(true);
+    expect(isHidden(panel('projects'))).toBe(false);
+    expect(screen.getByTestId('devbox-prompt')).toBeTruthy();
+
+    clickTab('settings');
+    expect(isHidden(panel('agent'))).toBe(true);
+    expect(isHidden(panel('projects'))).toBe(true);
+    expect(isHidden(panel('settings'))).toBe(false);
+    expect(screen.getByTestId('devbox-settings-health')).toBeTruthy();
 
     clickTab('agent');
-    expect(isHidden(panel('overview'))).toBe(true);
     expect(isHidden(panel('agent'))).toBe(false);
-    expect(screen.getByTestId('devbox-prompt')).toBeTruthy();
-
-    clickTab('overview');
-    expect(isHidden(panel('overview'))).toBe(false);
-    expect(isHidden(panel('agent'))).toBe(true);
-    expect(screen.getByTestId('devbox-prompt')).toBeTruthy();
+    expect(isHidden(panel('settings'))).toBe(true);
+    expect(screen.getByTestId('devbox-settings-health')).toBeTruthy();
   });
 });
 
@@ -813,7 +823,7 @@ describe('Devbox page card normalization', () => {
       poll: devboxPollBundle({ overview: [{ title: 'Bridge', value: 'up' }] }),
     });
     render(<DevboxPage />);
-    await openTab('services');
+    await openSettingsSection('diagnostics');
 
     const bridge = await screen.findByTestId('devbox-service-value-bridge');
     expect(bridge.textContent).toBe('running');
@@ -839,7 +849,7 @@ describe('Devbox page card normalization', () => {
         }),
       });
       render(<DevboxPage />);
-      await openTab('services');
+      await openSettingsSection('diagnostics');
 
       expect(await screen.findByText('Ingress tunnel')).toBeTruthy();
       expect(screen.getByText('stitch-devbox.card.missing')).toBeTruthy();

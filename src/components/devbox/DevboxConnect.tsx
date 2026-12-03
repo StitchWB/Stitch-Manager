@@ -132,9 +132,11 @@ function errorMessage(err: unknown): string {
 export interface DevboxConnectProps {
   connect: UseDevboxConnectResult;
   busy: boolean;
+  showTokens?: boolean;
+  showChecks?: boolean;
 }
 
-export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
+export function DevboxConnect({ connect, busy, showTokens = true, showChecks = true }: DevboxConnectProps) {
   const { copy } = useCopyToClipboard();
   const [location, setLocation] = useState<DevboxAgentLocation>('sandbox');
   const [revealed, setRevealed] = useState<Record<string, boolean>>({});
@@ -316,6 +318,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                 {t('devboxPage.connectSaved')}
               </Badge>
             )}
+            {showChecks && (
             <Button
               size="xs"
               variant="secondary"
@@ -327,6 +330,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
             >
               {t('devboxPage.connectCheck')}
             </Button>
+            )}
             <Button
               size="xs"
               variant="primary"
@@ -923,6 +927,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                     testId="devbox-connect-chat"
                     actions={
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        {showChecks && (
                         <Button
                           size="xs"
                           variant="secondary"
@@ -932,6 +937,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                         >
                           {t('devboxPage.connectCheckTools')}
                         </Button>
+                        )}
                         <Button
                           size="xs"
                           variant="primary"
@@ -1034,75 +1040,77 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
                   </DevboxSection>
                 )}
 
+                {showTokens && (
                 <DevboxSection
-                  title={t('devboxPage.connectTokensTitle')}
-                  testId="devbox-connect-tokens"
-                  actions={
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        data-testid="devbox-connect-tokens-reveal"
-                        onClick={toggleHandoff}
-                      >
-                        {connect.handoffRevealed
-                          ? t('devboxPage.connectTokenHide')
-                          : t('devboxPage.connectTokenReveal')}
-                      </Button>
-                      <ConfirmActionButton
-                        size="xs"
-                        variant="secondary"
-                        disabled={busy}
-                        tooltip={t('devboxPage.connectRotateAll')}
-                        data-testid="devbox-connect-rotate-tokens"
-                        onConfirm={connect.rotateTokens}
-                      >
-                        {t('devboxPage.connectRotateAll')}
-                      </ConfirmActionButton>
-                    </div>
-                  }
-                >
-                  <div className="flex flex-col gap-3">
-                    {connect.tokensStale && (
-                      <Alert variant="warning" message={t('devboxPage.connectTokensStale')} />
-                    )}
-                    {connect.tokenRows.map(row => (
-                      <div
-                        key={row.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3"
-                        data-testid={`devbox-connect-token-${row.id}`}
-                      >
-                        <div className="min-w-0">
-                          <p className="flex items-center gap-1.5 text-xs font-medium text-white">
-                            <KeyRound size={14} className="text-slate-500" aria-hidden />
-                            {t(row.labelKey)}
-                          </p>
-                          <p className="text-2xs text-slate-400">{t(row.descKey)}</p>
-                          <p
-                            className={cn(
-                              'mt-1 truncate font-mono text-2xs',
-                              row.masked ? 'text-slate-500' : 'text-emerald-300',
-                            )}
-                            data-testid={`devbox-connect-token-value-${row.id}`}
-                          >
-                            {row.available ? row.value : '—'}
-                          </p>
-                        </div>
-                        <IconButton
-                          size="sm"
+                    title={t('devboxPage.connectTokensTitle')}
+                    testId="devbox-connect-tokens"
+                    actions={
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <Button
+                          size="xs"
                           variant="ghost"
-                          tooltip={t('devboxPage.connectTokenCopy')}
-                          aria-label={t('devboxPage.connectTokenCopy')}
-                          disabled={!row.available}
-                          data-testid={`devbox-connect-token-copy-${row.id}`}
-                          onClick={() => void copyToken(row.id)}
+                          data-testid="devbox-connect-tokens-reveal"
+                          onClick={toggleHandoff}
                         >
-                          <Copy size={14} />
-                        </IconButton>
+                          {connect.handoffRevealed
+                            ? t('devboxPage.connectTokenHide')
+                            : t('devboxPage.connectTokenReveal')}
+                        </Button>
+                        <ConfirmActionButton
+                          size="xs"
+                          variant="secondary"
+                          disabled={busy}
+                          tooltip={t('devboxPage.connectRotateAll')}
+                          data-testid="devbox-connect-rotate-tokens"
+                          onConfirm={connect.rotateTokens}
+                        >
+                          {t('devboxPage.connectRotateAll')}
+                        </ConfirmActionButton>
                       </div>
-                    ))}
-                  </div>
-                </DevboxSection>
+                    }
+                  >
+                    <div className="flex flex-col gap-3">
+                      {connect.tokensStale && (
+                        <Alert variant="warning" message={t('devboxPage.connectTokensStale')} />
+                      )}
+                      {connect.tokenRows.map(row => (
+                        <div
+                          key={row.id}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3"
+                          data-testid={`devbox-connect-token-${row.id}`}
+                        >
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 text-xs font-medium text-white">
+                              <KeyRound size={14} className="text-slate-500" aria-hidden />
+                              {t(row.labelKey)}
+                            </p>
+                            <p className="text-2xs text-slate-400">{t(row.descKey)}</p>
+                            <p
+                              className={cn(
+                                'mt-1 truncate font-mono text-2xs',
+                                row.masked ? 'text-slate-500' : 'text-emerald-300',
+                              )}
+                              data-testid={`devbox-connect-token-value-${row.id}`}
+                            >
+                              {row.available ? row.value : '—'}
+                            </p>
+                          </div>
+                          <IconButton
+                            size="sm"
+                            variant="ghost"
+                            tooltip={t('devboxPage.connectTokenCopy')}
+                            aria-label={t('devboxPage.connectTokenCopy')}
+                            disabled={!row.available}
+                            data-testid={`devbox-connect-token-copy-${row.id}`}
+                            onClick={() => void copyToken(row.id)}
+                          >
+                            <Copy size={14} />
+                          </IconButton>
+                        </div>
+                      ))}
+                    </div>
+                  </DevboxSection>
+                )}
 
                 <DevboxSection title={t('devboxPage.connectCockpitOpen')} testId="devbox-connect-cockpit">
                   <div className="flex flex-wrap items-center justify-between gap-3">

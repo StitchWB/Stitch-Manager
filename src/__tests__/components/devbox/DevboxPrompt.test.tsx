@@ -42,7 +42,6 @@ import {
 const invokeMock = safeInvoke as jest.Mock;
 let writeText: jest.Mock;
 let onAction: jest.Mock;
-let onOpenTab: jest.Mock;
 
 function promptRoutes(overrides: DevboxRoutes = {}) {
   return devboxRouter(pageRoutes(overrides));
@@ -55,7 +54,6 @@ function renderPrompt(props: Partial<DevboxPromptProps> = {}) {
       overviewCards={overviewFixture.cards}
       actionStatus={idleActionStatus}
       onAction={onAction as (action: Promise<DevboxAccepted>) => void}
-      onOpenTab={onOpenTab}
       {...props}
     />,
   );
@@ -70,7 +68,6 @@ beforeEach(() => {
   localStorage.clear();
   invokeMock.mockImplementation(promptRoutes());
   onAction = jest.fn();
-  onOpenTab = jest.fn();
   writeText = jest.fn(async () => undefined);
   Object.defineProperty(navigator, 'clipboard', {
     value: { writeText },
@@ -417,82 +414,24 @@ describe('DevboxPrompt copy flow', () => {
         promptWithClient(revealedAgentPromptFixture),
       );
     });
-    expect(screen.getByTestId('devbox-prompt-manual-copy').textContent).toBe(
+    expect(screen.getByTestId('devbox-prompt-manual-copy').textContent).toContain(
       t('devboxPage.promptManualCopy'),
     );
     expect(screen.queryByTestId('devbox-prompt-preview-locked')).toBeNull();
   });
 });
 
-describe('DevboxPrompt remote mode', () => {
-  it('shows the sandbox editor by default and remote links to Connect', async () => {
-    renderPrompt();
-    await promptReady();
-
-    expect(screen.getByTestId('devbox-prompt-task')).toBeTruthy();
-    expect(screen.queryByTestId('devbox-remote-panel')).toBeNull();
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptModeRemote')));
-    expect(screen.getByTestId('devbox-remote-panel')).toBeTruthy();
-    expect(screen.queryByTestId('devbox-prompt-task')).toBeNull();
-
-    fireEvent.click(screen.getByTestId('devbox-remote-open-connect'));
-    expect(onOpenTab).toHaveBeenCalledWith('connect');
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptModeSandbox')));
-    expect(screen.getByTestId('devbox-prompt-task')).toBeTruthy();
-  });
-
-  it('hides the sandbox prompt tabs while in remote mode', async () => {
-    renderPrompt();
-    await promptReady();
-    fireEvent.click(screen.getByText(t('devboxPage.promptModeRemote')));
-
-    expect(screen.queryByTestId('devbox-prompt-tabs')).toBeNull();
-  });
-});
-
 describe('DevboxPrompt preview and errors', () => {
-  it('keeps the prompt tab hidden by default and switches to it via the tabs only', async () => {
+  it('shows the editor directly without connection-mode or prompt-preview tabs', async () => {
     renderPrompt();
     await promptReady();
 
-    expect(screen.queryByTestId('devbox-prompt-preview')).toBeNull();
-    expect(screen.queryByTestId('devbox-prompt-preview-toggle')).toBeNull();
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptTabPrompt')));
-    expect(screen.getByTestId('devbox-prompt-preview').textContent).toBe(
-      promptWithClient(maskedAgentPromptFixture),
-    );
-    expect(screen.getByTestId('devbox-prompt-preview-locked').textContent).toBe(
-      t('devboxPage.promptPreviewLocked'),
-    );
-    expect(screen.queryByTestId('devbox-prompt-task')).toBeNull();
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptTabEditor')));
+    expect(screen.getByTestId('devbox-prompt-editor')).toBeTruthy();
     expect(screen.getByTestId('devbox-prompt-task')).toBeTruthy();
+    expect(screen.queryByTestId('devbox-prompt-mode')).toBeNull();
+    expect(screen.queryByTestId('devbox-prompt-tabs')).toBeNull();
+    expect(screen.queryByTestId('devbox-remote-panel')).toBeNull();
     expect(screen.queryByTestId('devbox-prompt-preview')).toBeNull();
-  });
-
-  it('eye toggle refetches with the flipped reveal flag', async () => {
-    renderPrompt();
-    await promptReady();
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toEqual([
-      { reveal: false, client: 'universal' },
-    ]);
-
-    fireEvent.click(screen.getByTestId('devbox-prompt-reveal'));
-    await waitFor(() => {
-      expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-        reveal: true,
-        client: 'universal',
-      });
-    });
-
-    fireEvent.click(screen.getByTestId('devbox-prompt-reveal'));
-    await waitFor(() => {
-      expect(devboxCallArgs(invokeMock, 'agent_prompt').filter(a => a.reveal === false)).toHaveLength(2);
-    });
   });
 
   it('shows the stale-plugin hint and hides the body on -32601', async () => {
@@ -584,12 +523,6 @@ describe('DevboxPrompt agent client selector', () => {
       });
     });
 
-    fireEvent.click(screen.getByText(t('devboxPage.promptTabPrompt')));
-    await waitFor(() => {
-      expect(screen.getByTestId('devbox-prompt-preview').textContent).toBe(
-        promptWithClient(maskedAgentPromptFixture, 'opencode'),
-      );
-    });
   });
 
   it('passes the current client in the reveal=true copy fetch', async () => {
@@ -618,7 +551,6 @@ describe('DevboxPrompt copy feedback', () => {
     jest.useFakeTimers();
     renderPrompt();
     await flushMicrotasks();
-    expect(screen.getByTestId('devbox-prompt-tabs')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('devbox-prompt-copy'));
     await flushMicrotasks();
@@ -636,36 +568,18 @@ describe('DevboxPrompt copy feedback', () => {
     );
   });
 
-  it('flashes the same footer CTA on the prompt tab', async () => {
-    jest.useFakeTimers();
-    renderPrompt();
-    await flushMicrotasks();
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptTabPrompt')));
-    fireEvent.click(screen.getByTestId('devbox-prompt-copy'));
-    await flushMicrotasks();
-
-    expect(screen.getByTestId('devbox-prompt-copy').textContent).toBe(
-      t('devboxPage.promptCopied'),
-    );
   });
-});
 
 describe('DevboxPrompt action footer', () => {
-  it('renders one footer with criteria+tokens toolbar and a single copy CTA on both tabs', async () => {
+  it('renders one footer with the criteria control and a single copy CTA', async () => {
     renderPrompt();
     await promptReady();
 
     const footer = screen.getByTestId('devbox-prompt-footer');
     expect(screen.getAllByTestId('devbox-prompt-copy')).toHaveLength(1);
     expect(footer.contains(screen.getByTestId('devbox-prompt-acceptance-toggle'))).toBe(true);
-    expect(footer.contains(screen.getByTestId('devbox-prompt-reveal'))).toBe(true);
+    expect(screen.queryByTestId('devbox-prompt-reveal')).toBeNull();
     expect(screen.queryByTestId('devbox-prompt-preview-toggle')).toBeNull();
-
-    fireEvent.click(screen.getByText(t('devboxPage.promptTabPrompt')));
-    expect(screen.getByTestId('devbox-prompt-footer')).toBe(footer);
-    expect(screen.getAllByTestId('devbox-prompt-copy')).toHaveLength(1);
-    expect(screen.getByTestId('devbox-prompt-preview')).toBeTruthy();
   });
 
   it('places the dim hint caption directly under the copy CTA', async () => {

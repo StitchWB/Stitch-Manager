@@ -63,6 +63,7 @@ export interface DevboxActionCurrent {
   id: string;
   cmd: string;
   startedAt: string | number;
+  payload?: Record<string, unknown> | null;
 }
 
 export interface DevboxRecentAction {

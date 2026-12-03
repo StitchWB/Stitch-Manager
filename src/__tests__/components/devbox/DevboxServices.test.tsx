@@ -226,11 +226,11 @@ describe('DevboxServices capabilities', () => {
     );
   });
 
-  it('links token management to Connect and never edits tokens here', () => {
+  it('links token management to Settings and never edits tokens here', () => {
     const { onOpenTab } = renderServices();
 
     fireEvent.click(screen.getByTestId('devbox-services-open-connect'));
-    expect(onOpenTab).toHaveBeenCalledWith('connect');
+    expect(onOpenTab).toHaveBeenCalledWith('settings');
     expect(screen.queryByTestId('devbox-connect-token-BRIDGE_TOKEN')).toBeNull();
   });
 });

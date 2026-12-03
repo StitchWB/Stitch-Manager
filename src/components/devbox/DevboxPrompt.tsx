@@ -1,22 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ArrowRight,
-  Check,
-  Copy,
-  Eye,
-  EyeOff,
-  Lock,
-  Play,
-  Plus,
-  Power,
-  RefreshCw,
-  X,
-} from 'lucide-react';
+import { Check, Copy, Play, Plus, Power, RefreshCw, X } from 'lucide-react';
 import { Alert } from '@/components/ui/Alert';
-import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { IconButton } from '@/components/ui/IconButton';
-import { SegmentedControl } from '@/components/ui/SegmentedControl';
 import { Select } from '@/components/ui/Select';
 import { Textarea } from '@/components/ui/Textarea';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -39,12 +25,9 @@ import {
   type DevboxVitalCard,
 } from '@/lib/backend/modules/devbox';
 import { DevboxSection } from './DevboxSection';
-import type { DevboxTab } from './useDevboxConnect';
 
 const STALE_COMMAND_RE = /method not found|-32601/i;
-
 const STACK_START_CMD = 'stack_start';
-
 const STALE_ROTATION_CMDS = new Set([
   'issue_tokens',
   'ingress_control',
@@ -52,8 +35,25 @@ const STALE_ROTATION_CMDS = new Set([
   'stack_down',
   'profile_use',
 ]);
-
 const TASK_DRAFT_KEY = 'devbox.taskDraft';
+const COPY_FLASH_MS = 2000;
+const INGRESS_RETRY_MS = 3000;
+const INGRESS_RETRY_LIMIT = 10;
+
+const AGENT_CLIENTS: ReadonlyArray<readonly [string, string]> = [
+  ['claude-code', 'Claude Code'],
+  ['opencode', 'OpenCode'],
+  ['codex', 'Codex'],
+  ['cursor', 'Cursor'],
+  ['vscode', 'VS Code'],
+  ['cline', 'Cline'],
+  ['roo', 'Roo'],
+  ['gemini', 'Gemini'],
+  ['zed', 'Zed'],
+  ['factory', 'Factory'],
+  ['kiro', 'Kiro'],
+  ['windsurf', 'Windsurf'],
+];
 
 function draftKey(profile: string): string {
   return `${TASK_DRAFT_KEY}:${profile || 'none'}`;
@@ -75,26 +75,9 @@ function writeTaskDraft(key: string, value: string): void {
   }
 }
 
-const COPY_FLASH_MS = 2000;
-const INGRESS_RETRY_MS = 3000;
-const INGRESS_RETRY_LIMIT = 10;
-
-type ConnectionMode = 'sandbox' | 'remote';
-
-const AGENT_CLIENTS: ReadonlyArray<readonly [string, string]> = [
-  ['claude-code', 'Claude Code'],
-  ['opencode', 'OpenCode'],
-  ['codex', 'Codex'],
-  ['cursor', 'Cursor'],
-  ['vscode', 'VS Code'],
-  ['cline', 'Cline'],
-  ['roo', 'Roo'],
-  ['gemini', 'Gemini'],
-  ['zed', 'Zed'],
-  ['factory', 'Factory'],
-  ['kiro', 'Kiro'],
-  ['windsurf', 'Windsurf'],
-];
+export function readDevboxTaskDraft(profile: string): string {
+  return readTaskDraft(draftKey(profile));
+}
 
 function finishedMs(value: string | number | null | undefined): number | null {
   if (value === null || value === undefined || value === '') return null;
@@ -136,11 +119,8 @@ export interface DevboxPromptProps {
   gateway?: DevboxOverviewGateway | null;
   actionStatus: DevboxActionStatus | null;
   onAction: (action: Promise<DevboxAccepted>) => void;
-  onOpenTab: (tab: DevboxTab) => void;
   reloadTick?: number;
 }
-
-type PromptTab = 'editor' | 'prompt';
 
 export function DevboxPrompt({
   profiles,
@@ -148,24 +128,19 @@ export function DevboxPrompt({
   gateway = null,
   actionStatus,
   onAction,
-  onOpenTab,
   reloadTick = 0,
 }: DevboxPromptProps) {
   const draftProfileName = profiles?.find(row => row.active)?.name ?? '';
   const taskDraftKey = draftKey(draftProfileName);
   const [data, setData] = useState<DevboxAgentPromptPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [revealed, setRevealed] = useState(false);
-  const [mode, setMode] = useState<ConnectionMode>('sandbox');
-  const [tab, setTab] = useState<PromptTab>('editor');
-  const [manualCopy, setManualCopy] = useState(false);
+  const [manualCopy, setManualCopy] = useState<string | null>(null);
   const [acceptanceOpen, setAcceptanceOpen] = useState(false);
   const [task, setTask] = useState(() => readTaskDraft(taskDraftKey));
   const [acceptance, setAcceptance] = useState('');
   const [client, setClient] = useState('universal');
   const [copied, setCopied] = useState<{ at: number; fingerprint: string } | null>(null);
   const [copyFlash, setCopyFlash] = useState(false);
-  const revealedRef = useRef(false);
   const taskRef = useRef(task);
   const acceptanceRef = useRef('');
   const clientRef = useRef('universal');
@@ -178,20 +153,18 @@ export function DevboxPrompt({
     setTask(stored);
   }, [taskDraftKey]);
 
-  const load = useCallback((reveal: boolean) => {
+  const load = useCallback(() => {
     const seq = ++loadSeqRef.current;
     devboxAgentPrompt({
       task: taskRef.current,
       acceptance: acceptanceRef.current,
-      reveal,
+      reveal: false,
       client: clientRef.current,
     })
       .then(result => {
         if (seq !== loadSeqRef.current) return;
         setData(result);
         setError(null);
-        setRevealed(reveal);
-        revealedRef.current = reveal;
       })
       .catch((err: unknown) => {
         if (seq !== loadSeqRef.current) return;
@@ -200,11 +173,11 @@ export function DevboxPrompt({
   }, []);
 
   useEffect(() => {
-    load(false);
+    load();
   }, [load]);
 
   useEffect(() => {
-    if (reloadTick > 0) load(revealedRef.current);
+    if (reloadTick > 0) load();
   }, [reloadTick, load]);
 
   useEffect(
@@ -222,13 +195,13 @@ export function DevboxPrompt({
   useEffect(() => {
     if (cardSignatureRef.current === cardSignature) return;
     cardSignatureRef.current = cardSignature;
-    load(revealedRef.current);
+    load();
   }, [cardSignature, load]);
 
   const wasBusyRef = useRef(false);
   const busy = actionStatus?.busy === true;
   useEffect(() => {
-    if (wasBusyRef.current && !busy) load(revealedRef.current);
+    if (wasBusyRef.current && !busy) load();
     wasBusyRef.current = busy;
   }, [busy, load]);
 
@@ -241,7 +214,7 @@ export function DevboxPrompt({
     }
     if (ingressRetryRef.current >= INGRESS_RETRY_LIMIT) return;
     ingressRetryRef.current += 1;
-    const timer = window.setTimeout(() => load(revealedRef.current), INGRESS_RETRY_MS);
+    const timer = window.setTimeout(load, INGRESS_RETRY_MS);
     return () => window.clearTimeout(timer);
   }, [ingressUrlPending, data, load]);
 
@@ -313,16 +286,13 @@ export function DevboxPrompt({
     try {
       await navigator.clipboard.writeText(payload.prompt);
       setCopied({ at: Date.now(), fingerprint: payload.prompt });
-      setManualCopy(false);
+      setManualCopy(null);
       flashCopied();
       appToast.success(t('pluginUi.copied'));
     } catch {
       appToast.error(t('pluginUi.actionFailed'));
       setData(payload);
-      setRevealed(true);
-      revealedRef.current = true;
-      setTab('prompt');
-      setManualCopy(true);
+      setManualCopy(payload.prompt);
     }
   };
 
@@ -391,13 +361,13 @@ export function DevboxPrompt({
                 {t('devboxPage.promptChipStackStart')}
               </Button>
             )}
-              {ready.bridge && !ready.ingress && (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  leftIcon={<Play size={12} />}
-                  data-testid="devbox-prompt-alert-ingress-up"
-onClick={() =>
+            {ready.bridge && !ready.ingress && (
+              <Button
+                size="xs"
+                variant="outline"
+                leftIcon={<Play size={12} />}
+                data-testid="devbox-prompt-alert-ingress-up"
+                onClick={() =>
                   void askConfirm({
                     title: t('devboxPage.controlIngressOn'),
                     message: t('devboxPage.tipIngress'),
@@ -408,10 +378,10 @@ onClick={() =>
                     if (confirmed) onAction(devboxIngressControl('up'));
                   })
                 }
-                >
-                  {t('devboxPage.promptChipIngressUp')}
-                </Button>
-              )}
+              >
+                {t('devboxPage.promptChipIngressUp')}
+              </Button>
+            )}
           </>
         }
       />
@@ -464,7 +434,7 @@ onClick={() =>
     <DevboxSection
       title={t('devboxPage.sectionPrompt')}
       error={errorText}
-      onRetry={() => load(revealedRef.current)}
+      onRetry={load}
       testId="devbox-prompt"
       className="flex min-h-full flex-col"
       bodyClassName="flex min-h-0 flex-1 flex-col"
@@ -475,189 +445,98 @@ onClick={() =>
           aria-label={t('common.refresh')}
           tooltip={t('devboxPage.tipRefreshPrompt')}
           data-testid="devbox-prompt-refresh"
-          onClick={() => load(revealedRef.current)}
+          onClick={load}
         >
           <RefreshCw size={14} />
         </IconButton>
       }
     >
       {data !== null && error === null && (
-        <div className="flex min-h-0 flex-1 flex-col gap-3">
-          <div
-            className="flex shrink-0 flex-wrap items-center gap-2"
-            data-testid="devbox-prompt-mode"
-          >
-            <span className="text-2xs uppercase tracking-wider text-slate-400">
-              {t('devboxPage.promptModeLabel')}
+        <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="devbox-prompt-editor">
+          <Select
+            label={t('devboxPage.promptClientLabel')}
+            options={clientOptions}
+            value={client}
+            containerClassName="shrink-0"
+            data-testid="devbox-prompt-client"
+            onValueChange={value => {
+              clientRef.current = value;
+              setClient(value);
+              load();
+            }}
+          />
+
+          <Textarea
+            value={task}
+            placeholder={t('devboxPage.promptTaskPlaceholder')}
+            data-testid="devbox-prompt-task"
+            containerClassName="min-h-0"
+            shellClassName="flex flex-col"
+            className="min-h-[200px] max-h-[420px] resize-y overflow-y-auto placeholder:text-slate-400"
+            onChange={e => {
+              taskRef.current = e.target.value;
+              setTask(e.target.value);
+              writeTaskDraft(taskDraftKey, e.target.value);
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                e.preventDefault();
+                if (!copyDisabled) void copy();
+              }
+            }}
+          />
+
+          {task.trim() !== '' && (
+            <span className="text-2xs text-slate-500" data-testid="devbox-prompt-draft-saved">
+              {t('devboxPage.promptDraftSaved')}
             </span>
-            <SegmentedControl
-              size="sm"
-              value={mode}
-              onChange={value => setMode(value === 'remote' ? 'remote' : 'sandbox')}
-              options={[
-                { value: 'sandbox', label: t('devboxPage.promptModeSandbox') },
-                { value: 'remote', label: t('devboxPage.promptModeRemote') },
-              ]}
-            />
-          </div>
+          )}
 
-          {mode === 'remote' ? (
-            <div className="flex flex-col gap-3" data-testid="devbox-remote-panel">
-              <Alert
-                variant="info"
-                message={t('devboxPage.promptRemoteMoved')}
-                className="shrink-0"
-              />
-              <Button
-                size="sm"
-                variant="secondary"
-                leftIcon={<ArrowRight size={14} />}
-                className="self-start"
-                data-testid="devbox-remote-open-connect"
-                onClick={() => onOpenTab('connect')}
-              >
-                {t('devboxPage.servicesOpenConnect')}
-              </Button>
-              {copyDisabled ? blockingAlert : null}
-            </div>
-          ) : (
-            <div className="flex min-h-0 flex-1 flex-col gap-3">
-              <div
-                className="flex shrink-0 flex-wrap items-center gap-2"
-                data-testid="devbox-prompt-tabs"
-              >
-                <span className="text-2xs uppercase tracking-wider text-slate-400">
-                  {t('devboxPage.promptTabLabel')}
-                </span>
-                <SegmentedControl
-                  size="sm"
-                  value={tab}
-                  onChange={value => setTab(value === 'prompt' ? 'prompt' : 'editor')}
-                  options={[
-                    { value: 'editor', label: t('devboxPage.promptTabEditor') },
-                    { value: 'prompt', label: t('devboxPage.promptTabPrompt') },
-                  ]}
-                />
+          {acceptanceOpen && (
+            <div
+              className="shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]"
+              data-testid="devbox-prompt-acceptance-panel"
+            >
+              <div className="border-b border-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-slate-300">
+                {t('devboxPage.promptCriteriaHeader')}
               </div>
-              {tab === 'editor' ? (
-                <div className="flex min-h-0 flex-1 flex-col gap-3">
-                  <Select
-                    label={t('devboxPage.promptClientLabel')}
-                    options={clientOptions}
-                    value={client}
-                    containerClassName="shrink-0"
-                    data-testid="devbox-prompt-client"
-                    onValueChange={value => {
-                      clientRef.current = value;
-                      setClient(value);
-                      load(false);
-                    }}
-                  />
-
-                  <Textarea
-                    value={task}
-                    placeholder={t('devboxPage.promptTaskPlaceholder')}
-                    data-testid="devbox-prompt-task"
-                    containerClassName="min-h-0"
-                    shellClassName="flex flex-col"
-                    className="min-h-[200px] max-h-[420px] resize-y overflow-y-auto placeholder:text-slate-400"
-                    onChange={e => {
-                      taskRef.current = e.target.value;
-                      setTask(e.target.value);
-                      writeTaskDraft(taskDraftKey, e.target.value);
-                    }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                        e.preventDefault();
-                        if (!copyDisabled) void copy();
-                      }
-                    }}
-                  />
-
-                  {task.trim() !== '' && (
-                    <span
-                      className="text-2xs text-slate-500"
-                      data-testid="devbox-prompt-draft-saved"
-                    >
-                      {t('devboxPage.promptDraftSaved')}
-                    </span>
-                  )}
-
-                  {acceptanceOpen && (
-                    <div
-                      className="shrink-0 overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]"
-                      data-testid="devbox-prompt-acceptance-panel"
-                    >
-                      <div className="border-b border-white/[0.06] px-2.5 py-1.5 text-xs font-medium text-slate-300">
-                        {t('devboxPage.promptCriteriaHeader')}
-                      </div>
-                      <Textarea
-                        rows={3}
-                        className="min-h-0 text-xs placeholder:text-slate-400"
-                        shellClassName="rounded-none border-0 bg-transparent"
-                        value={acceptance}
-                        placeholder={t('devboxPage.promptAcceptancePlaceholder')}
-                        data-testid="devbox-prompt-acceptance"
-                        onChange={e => {
-                          acceptanceRef.current = e.target.value;
-                          setAcceptance(e.target.value);
-                        }}
-                      />
-                    </div>
-                  )}
-
-                  {copyDisabled
-                    ? blockingAlert
-                    : ready.runner === 'down'
-                      ? alertPlate(
-                          'devbox-prompt-runner-warning',
-                          t('devboxPage.promptRunnerDownHint'),
-                        )
-                      : null}
-
-                  {gatewayDown
-                    ? alertPlate(
-                        'devbox-prompt-gateway-warning',
-                        t('devboxPage.gatewayWarnChip'),
-                      )
-                    : null}
-                </div>
-              ) : (
-                <div className="flex min-h-0 flex-1 flex-col gap-2">
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {data.masked && (
-                      <Badge
-                        variant="info"
-                        size="sm"
-                        className="normal-case tracking-normal"
-                        data-testid="devbox-prompt-preview-locked"
-                      >
-                        <Lock size={12} aria-hidden />
-                        {t('devboxPage.promptPreviewLocked')}
-                      </Badge>
-                    )}
-                    {manualCopy && (
-                      <span className="text-xs text-red-300" data-testid="devbox-prompt-manual-copy">
-                        {t('devboxPage.promptManualCopy')}
-                      </span>
-                    )}
-                  </div>
-                  <pre
-                    data-testid="devbox-prompt-preview"
-                    className="min-h-0 flex-1 overflow-auto rounded-lg border border-white/10 bg-black/40 p-3 font-mono text-xs text-slate-300 whitespace-pre-wrap break-words"
-                  >
-                    {data.prompt}
-                  </pre>
-                </div>
-              )}
+              <Textarea
+                rows={3}
+                className="min-h-0 text-xs placeholder:text-slate-400"
+                shellClassName="rounded-none border-0 bg-transparent"
+                value={acceptance}
+                placeholder={t('devboxPage.promptAcceptancePlaceholder')}
+                data-testid="devbox-prompt-acceptance"
+                onChange={e => {
+                  acceptanceRef.current = e.target.value;
+                  setAcceptance(e.target.value);
+                }}
+              />
             </div>
           )}
 
-          {mode === 'sandbox' && stale && (
-            <span
-              className="text-xs text-amber-300 shrink-0"
-              data-testid="devbox-prompt-stale"
-            >
+          {copyDisabled
+            ? blockingAlert
+            : ready.runner === 'down'
+              ? alertPlate('devbox-prompt-runner-warning', t('devboxPage.promptRunnerDownHint'))
+              : null}
+
+          {gatewayDown ? alertPlate('devbox-prompt-gateway-warning', t('devboxPage.gatewayWarnChip')) : null}
+
+          {manualCopy !== null && (
+            <div className="flex min-h-0 flex-col gap-2" data-testid="devbox-prompt-manual-copy">
+              <span className="text-xs text-red-300">{t('devboxPage.promptManualCopy')}</span>
+              <pre
+                data-testid="devbox-prompt-preview"
+                className="max-h-72 overflow-auto rounded-lg border border-white/10 bg-black/40 p-3 font-mono text-xs text-slate-300 whitespace-pre-wrap break-words"
+              >
+                {manualCopy}
+              </pre>
+            </div>
+          )}
+
+          {stale && (
+            <span className="text-xs text-amber-300 shrink-0" data-testid="devbox-prompt-stale">
               {t('devboxPage.promptStale')}
             </span>
           )}
@@ -666,57 +545,40 @@ onClick={() =>
             className="flex min-w-0 flex-wrap items-start justify-between gap-3"
             data-testid="devbox-prompt-footer"
           >
-            {mode === 'sandbox' ? (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    size="xs"
-                    variant={acceptanceOpen ? 'secondary' : 'ghost'}
-                    leftIcon={acceptanceOpen ? <X size={12} /> : <Plus size={12} />}
-                    data-testid="devbox-prompt-acceptance-toggle"
-                    onClick={() => setAcceptanceOpen(v => !v)}
-                  >
-                    {acceptanceOpen
-                      ? t('devboxPage.promptCriteriaClose')
-                      : t('devboxPage.promptCriteria')}
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    leftIcon={revealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                    data-testid="devbox-prompt-reveal"
-                    onClick={() => load(!revealed)}
-                  >
-{revealed ? t('devboxPage.promptHideTokens') : t('devboxPage.promptRevealTokens')}
-                  </Button>
-                </div>
-                <div className="flex min-w-0 flex-col items-end gap-1">
-                  <span
-                    className="max-w-[min(320px,100%)] text-right text-xs text-slate-300"
-                    data-testid="devbox-prompt-step2"
-                  >
-                    {t('devboxPage.promptStep2')}
-                  </span>
-                  {copyDisabled ? (
-                    <Tooltip
-                      content={t('devboxPage.promptBlockedTip', {
-                        fix: blockingLabels.join(' · '),
-                      })}
-                    >
-                      {copyButton}
-                    </Tooltip>
-                  ) : (
-                    copyButton
-                  )}
-                  <span
-                    className="max-w-[min(320px,100%)] text-right text-2xs text-slate-500"
-                    data-testid="devbox-prompt-hint"
-                  >
-                    {clientHint}
-                  </span>
-                </div>
-              </>
-            ) : null}
+            <Button
+              size="xs"
+              variant={acceptanceOpen ? 'secondary' : 'ghost'}
+              leftIcon={acceptanceOpen ? <X size={12} /> : <Plus size={12} />}
+              data-testid="devbox-prompt-acceptance-toggle"
+              onClick={() => setAcceptanceOpen(value => !value)}
+            >
+              {acceptanceOpen ? t('devboxPage.promptCriteriaClose') : t('devboxPage.promptCriteria')}
+            </Button>
+            <div className="flex min-w-0 flex-col items-end gap-1">
+              <span
+                className="max-w-[min(320px,100%)] text-right text-xs text-slate-300"
+                data-testid="devbox-prompt-step2"
+              >
+                {t('devboxPage.promptStep2')}
+              </span>
+              {copyDisabled ? (
+                <Tooltip
+                  content={t('devboxPage.promptBlockedTip', {
+                    fix: blockingLabels.join(' · '),
+                  })}
+                >
+                  {copyButton}
+                </Tooltip>
+              ) : (
+                copyButton
+              )}
+              <span
+                className="max-w-[min(320px,100%)] text-right text-2xs text-slate-500"
+                data-testid="devbox-prompt-hint"
+              >
+                {clientHint}
+              </span>
+            </div>
           </div>
         </div>
       )}

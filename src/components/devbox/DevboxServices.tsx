@@ -148,6 +148,7 @@ export interface DevboxServicesProps {
   onOpenTab: (tab: DevboxTab) => void;
   onConfigureMcp: () => void;
   onChanged: () => void;
+  embedded?: boolean;
 }
 
 export function DevboxServices({
@@ -160,6 +161,7 @@ export function DevboxServices({
   onOpenTab,
   onConfigureMcp,
   onChanged,
+  embedded = false,
 }: DevboxServicesProps) {
   const { activeProfile, profileModel } = connect;
   const [gatewayRows, setGatewayRows] = useState<GatewayRowState[]>(lockedGatewayRows);
@@ -443,93 +445,99 @@ export function DevboxServices({
 
   return (
     <div className="flex flex-col gap-4" data-testid="devbox-services-view">
+      {!embedded && (
+        <>
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-semibold text-white">{t('devboxPage.servicesFocusTitle')}</h3>
-          <p className="text-2xs text-slate-400">{t('devboxPage.servicesFocusCaption')}</p>
+          <div className="min-w-0">
+            <h3 className="text-sm font-semibold text-white">{t('devboxPage.servicesFocusTitle')}</h3>
+            <p className="text-2xs text-slate-400">{t('devboxPage.servicesFocusCaption')}</p>
+          </div>
+          <Button
+            size="xs"
+            variant="secondary"
+            disabled={connect.checking}
+            leftIcon={<RefreshCw size={12} className={cn(connect.checking && 'animate-spin')} />}
+            data-testid="devbox-services-check-all"
+            onClick={connect.runCheck}
+          >
+            {connect.checking ? t('devboxPage.overviewChecking') : t('devboxPage.servicesFocusCheckAll')}
+          </Button>
         </div>
-        <Button
-          size="xs"
-          variant="secondary"
-          disabled={connect.checking}
-          leftIcon={<RefreshCw size={12} className={cn(connect.checking && 'animate-spin')} />}
-          data-testid="devbox-services-check-all"
-          onClick={connect.runCheck}
-        >
-          {connect.checking ? t('devboxPage.overviewChecking') : t('devboxPage.servicesFocusCheckAll')}
-        </Button>
-      </div>
-
-      <div className="grid grid-cols-1 gap-2" data-testid="devbox-services-focus">
-        {focusRow({
-          id: 'bridge',
-          icon: Bolt,
-          title: t('devboxPage.overviewFocusBridgeTitle'),
-          purpose: t('devboxPage.overviewFocusBridgePurpose'),
-          state: connect.bridgeState,
-          meta: [
-            { value: t('devboxPage.agentToolsSummary') },
-            { value: t('devboxPage.connectTokenBridge'), mono: true },
-            {
-              value:
+  
+        <div className="grid grid-cols-1 gap-2" data-testid="devbox-services-focus">
+          {focusRow({
+            id: 'bridge',
+            icon: Bolt,
+            title: t('devboxPage.overviewFocusBridgeTitle'),
+            purpose: t('devboxPage.overviewFocusBridgePurpose'),
+            state: connect.bridgeState,
+            meta: [
+              { value: t('devboxPage.agentToolsSummary') },
+              { value: t('devboxPage.connectTokenBridge'), mono: true },
+              {
+                value:
+                  connect.bridgeState === 'healthy'
+                    ? t('devboxPage.overviewFocusReady')
+                    : t('devboxPage.overviewFocusStopped'),
+              },
+            ],
+            action: {
+              label:
                 connect.bridgeState === 'healthy'
-                  ? t('devboxPage.overviewFocusReady')
-                  : t('devboxPage.overviewFocusStopped'),
+                  ? t('devboxPage.overviewActionRestart')
+                  : t('devboxPage.overviewActionStart'),
+              disabled: busy || activeProfile === '',
+              testId: 'devbox-services-focus-bridge-action',
+              onClick: connect.startStack,
             },
-          ],
-          action: {
-            label:
-              connect.bridgeState === 'healthy'
-                ? t('devboxPage.overviewActionRestart')
-                : t('devboxPage.overviewActionStart'),
-            disabled: busy || activeProfile === '',
-            testId: 'devbox-services-focus-bridge-action',
-            onClick: connect.startStack,
-          },
-        })}
-        {focusRow({
-          id: 'path',
-          icon: Globe2,
-          title: t('devboxPage.overviewFocusPathTitle'),
-          purpose: t('devboxPage.overviewFocusPathPurpose'),
-          state: pathState,
-          meta: [
-            {
-              value: connect.resolvedUrl === '' ? t('devboxPage.overviewEndpointMissing') : connect.resolvedUrl,
-              mono: true,
+          })}
+          {focusRow({
+            id: 'path',
+            icon: Globe2,
+            title: t('devboxPage.overviewFocusPathTitle'),
+            purpose: t('devboxPage.overviewFocusPathPurpose'),
+            state: pathState,
+            meta: [
+              {
+                value: connect.resolvedUrl === '' ? t('devboxPage.overviewEndpointMissing') : connect.resolvedUrl,
+                mono: true,
+              },
+              {
+                value: connect.probeStale
+                  ? t('devboxPage.overviewProbeStale')
+                  : connect.fallbackActive
+                    ? t('devboxPage.overviewModeFallback', { mode: devboxIngressModeLabel(connect.effectiveMode) })
+                    : devboxIngressModeLabel(connect.effectiveMode),
+              },
+            ],
+            action: {
+              label: connect.checking ? t('devboxPage.overviewChecking') : t('devboxPage.overviewActionCheck'),
+              disabled: connect.checking,
+              testId: 'devbox-services-focus-path-action',
+              onClick: connect.runCheck,
             },
-            {
-              value: connect.probeStale
-                ? t('devboxPage.overviewProbeStale')
-                : connect.fallbackActive
-                  ? t('devboxPage.overviewModeFallback', { mode: devboxIngressModeLabel(connect.effectiveMode) })
-                  : devboxIngressModeLabel(connect.effectiveMode),
+          })}
+          {focusRow({
+            id: 'session',
+            icon: Activity,
+            title: t('devboxPage.overviewFocusSessionTitle'),
+            purpose: t('devboxPage.overviewFocusSessionPurpose'),
+            state: sessionState,
+            meta: [
+              { value: t('devboxPage.overviewApprovalsCount', { count: pendingPermissions }) },
+              { value: sessionStale ? t('devboxPage.overviewSessionStale') : t('devboxPage.overviewFocusOnline') },
+            ],
+            action: {
+              label: t('devboxPage.overviewActionQueue'),
+              testId: 'devbox-services-focus-session-action',
+              onClick: () => onOpenTab('agent'),
             },
-          ],
-          action: {
-            label: connect.checking ? t('devboxPage.overviewChecking') : t('devboxPage.overviewActionCheck'),
-            disabled: connect.checking,
-            testId: 'devbox-services-focus-path-action',
-            onClick: connect.runCheck,
-          },
-        })}
-        {focusRow({
-          id: 'session',
-          icon: Activity,
-          title: t('devboxPage.overviewFocusSessionTitle'),
-          purpose: t('devboxPage.overviewFocusSessionPurpose'),
-          state: sessionState,
-          meta: [
-            { value: t('devboxPage.overviewApprovalsCount', { count: pendingPermissions }) },
-            { value: sessionStale ? t('devboxPage.overviewSessionStale') : t('devboxPage.overviewFocusOnline') },
-          ],
-          action: {
-            label: t('devboxPage.overviewActionQueue'),
-            testId: 'devbox-services-focus-session-action',
-            onClick: () => onOpenTab('agent'),
-          },
-        })}
-      </div>
+          })}
+        </div>
+  
+  
+        </>
+      )}
 
       <CollapsibleSection
         title={t('devboxPage.servicesCapabilitiesTitle')}
@@ -834,17 +842,20 @@ export function DevboxServices({
             </div>
 
             <div className="flex flex-col gap-2">
+              {!embedded && (
               <button
-                type="button"
-                className="flex items-center gap-2 self-start text-2xs text-indigo-300 transition-colors hover:text-indigo-200"
-                data-testid="devbox-services-tokens-link"
-                onClick={() => onOpenTab('connect')}
-              >
-                <span data-testid="devbox-services-open-connect">
-                  {t('devboxPage.servicesOpenConnect')}
-                </span>
-                <span aria-hidden>→</span>
-              </button>
+                  type="button"
+                  className="flex items-center gap-2 self-start text-2xs text-indigo-300 transition-colors hover:text-indigo-200"
+                  data-testid="devbox-services-tokens-link"
+                  onClick={() => onOpenTab('settings')}
+                >
+                  <span data-testid="devbox-services-open-connect">
+                    {t('devboxPage.servicesOpenConnect')}
+                  </span>
+                  <span aria-hidden>→</span>
+                </button>
+              )}
+
               <Alert variant="info" title={t('devboxPage.servicesDiagnostics')} message={t('devboxPage.connectBootstrapCheckText')} />
               <Button
                 size="xs"
