@@ -45,6 +45,11 @@ _IGNORED_DIRS = frozenset(
     }
 )
 _IGNORED_SUFFIXES = frozenset({".db"})
+# Reload is only meaningful when executable code changes.  Runtime state a
+# plugin writes into its own tree (`.env`, compose overrides, tokens, logs)
+# must not trigger a reload: the reload force-kills the plugin process and
+# any in-flight command (like a stack start) dies with it.
+_WATCHED_SUFFIXES = frozenset({".py", ".pyw", ".js", ".mjs", ".cjs", ".ts", ".sh", ".ps1"})
 
 
 def _is_ignored(root: Path, path: Path) -> bool:
@@ -66,9 +71,15 @@ def scan_targets(base_dir: Path | None = None) -> dict[str, Path]:
 
 
 def latest_mtime(root: Path) -> float:
-    """Newest mtime under ``root``, ignoring vendored/cache/db/VCS paths."""
+    """Newest mtime of source files under ``root``.
+
+    Only executable-code suffixes count (see ``_WATCHED_SUFFIXES``);
+    vendored/cache/db/VCS paths are ignored.
+    """
     latest = 0.0
     for path in root.rglob("*"):
+        if path.suffix not in _WATCHED_SUFFIXES:
+            continue
         if _is_ignored(root, path):
             continue
         try:
