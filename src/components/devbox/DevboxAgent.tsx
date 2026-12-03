@@ -20,7 +20,7 @@ import { IconButton } from '@/components/ui/IconButton';
 import { KeyValueList, type KeyValueRow } from '@/components/ui/KeyValueList';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { t } from '@/lib/i18n';
-import { cn, formatTime } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import {
   devboxJobCancel,
   devboxTime,
@@ -38,36 +38,12 @@ import { DevboxPrompt } from './DevboxPrompt';
 import { DevboxSection } from './DevboxSection';
 import { devboxEventText, devboxEventTone, type DevboxEventTone } from './eventLine';
 import { devboxModeLabel } from './labels';
-import {
-  cardVitalState,
-  findVitalCard,
-  vitalStateLabelKey,
-  type VitalState,
-} from './state';
 import type { DevboxTab, UseDevboxConnectResult } from './useDevboxConnect';
 
 const BANNER_KEY = 'devbox.securityBannerDismissed';
 const RECENT_LIMIT = 6;
 const JOBS_LIMIT = 10;
 
-const TOOL_INVENTORY: ReadonlyArray<readonly [string, 'native' | 'control']> = [
-  ['read', 'native'],
-  ['write', 'native'],
-  ['edit', 'native'],
-  ['apply_patch', 'native'],
-  ['glob', 'native'],
-  ['grep', 'native'],
-  ['bash', 'native'],
-  ['todowrite', 'native'],
-  ['lsp', 'native'],
-  ['webfetch', 'native'],
-  ['opencode_native_info', 'control'],
-  ['opencode_job_list', 'control'],
-  ['opencode_job_result', 'control'],
-  ['opencode_job_cancel', 'control'],
-  ['opencode_permissions_pending', 'control'],
-  ['opencode_permission_reply', 'control'],
-];
 
 const JOB_STATUS_KEY: Record<string, string> = {
   running: 'devboxPage.eventStatusRunning',
@@ -119,14 +95,6 @@ const SESSION_LABEL_KEY: Record<SessionStatus, string> = {
   idle: 'devboxPage.agentSessionStatusIdle',
 };
 
-const STATE_TONE: Record<VitalState, 'success' | 'warning' | 'danger' | 'muted'> = {
-  healthy: 'success',
-  degraded: 'warning',
-  down: 'danger',
-  unknown: 'muted',
-  pending: 'muted',
-  disabled: 'muted',
-};
 
 function startedSeconds(value: string | number): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
@@ -205,7 +173,6 @@ export function DevboxAgent({
   }, [hasRunningJob]);
 
   const recentEvents = useMemo(() => events.slice(-RECENT_LIMIT).reverse(), [events]);
-  const runnerState = cardVitalState(findVitalCard(overviewCards, 'runner'), 'runner');
   const sessionStale = connect.handoffStale || connect.connectionStale;
 
   const sessionStatus: SessionStatus = permissionRows.length > 0
@@ -216,29 +183,11 @@ export function DevboxAgent({
         ? 'online'
         : 'idle';
 
-  const probeValue = connect.probe === null
-    ? t('devboxPage.overviewProbeNone')
-    : connect.probeStale
-      ? t('devboxPage.overviewProbeStale')
-      : t('devboxPage.overviewProbeFresh', { at: formatTime(connect.probe.checkedAt) });
-
   const sessionRows: KeyValueRow[] = [
     {
       id: 'mode',
       label: t('devboxPage.agentSessionMode'),
       value: connect.profileMode === '' ? '—' : devboxModeLabel(connect.profileMode),
-    },
-    {
-      id: 'bridge',
-      label: t('devboxPage.agentSessionBridge'),
-      value: t(vitalStateLabelKey(connect.bridgeState)),
-      tone: STATE_TONE[connect.bridgeState],
-    },
-    {
-      id: 'runner',
-      label: t('devboxPage.agentSessionRunner'),
-      value: t(vitalStateLabelKey(runnerState)),
-      tone: STATE_TONE[runnerState],
     },
     {
       id: 'latency',
@@ -247,12 +196,6 @@ export function DevboxAgent({
         connect.latency === null
           ? '—'
           : t('devboxPage.overviewLatencyValue', { ms: connect.latency }),
-    },
-    {
-      id: 'probe',
-      label: t('devboxPage.agentSessionProbe'),
-      value: probeValue,
-      tone: connect.probe === null || connect.probeStale ? 'muted' : 'success',
     },
   ];
 
@@ -294,49 +237,6 @@ export function DevboxAgent({
             <p className="mb-2 text-2xs text-slate-400">{t('devboxPage.agentSessionCaption')}</p>
             <KeyValueList rows={sessionRows} density="compact" />
           </GlassCard>
-
-          <DevboxSection
-            title={t('devboxPage.agentToolsTitle')}
-            caption={t('devboxPage.agentToolsCaption')}
-            testId="devbox-agent-tools"
-          >
-            <div className="flex flex-col gap-2">
-              <span
-                className="text-2xs font-medium uppercase tracking-wider text-slate-400"
-                data-testid="devbox-agent-tools-summary"
-              >
-                {t('devboxPage.agentToolsSummary')}
-              </span>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {(['native', 'control'] as const).map(group => (
-                  <div key={group} className="flex flex-col gap-1.5">
-                    <span className="text-2xs font-medium uppercase tracking-wider text-slate-500">
-                      {group === 'native'
-                        ? t('devboxPage.agentToolsNative')
-                        : t('devboxPage.agentToolsControl')}
-                    </span>
-                    <div className="flex flex-wrap gap-1">
-                      {TOOL_INVENTORY.filter(([, g]) => g === group).map(([name]) => (
-                        <span
-                          key={name}
-                          className={cn(
-                            'rounded border px-1.5 py-0.5 font-mono text-2xs',
-                            group === 'native'
-                              ? 'border-indigo-400/20 bg-indigo-500/[0.06] text-indigo-200'
-                              : 'border-white/10 bg-white/[0.02] text-slate-300',
-                          )}
-                          data-testid={`devbox-agent-tool-${name}`}
-                          title={name}
-                        >
-                          {name}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </DevboxSection>
 
           <DevboxPrompt
             profiles={profiles}

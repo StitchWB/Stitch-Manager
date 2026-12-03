@@ -115,13 +115,8 @@ describe('DevboxAgent session', () => {
     const session = screen.getByTestId('devbox-agent-session');
     expect(session.textContent).toContain('midsai');
     expect(session.textContent).toContain(devboxModeLabel('standard'));
-    expect(session.textContent).toContain(t('devboxPage.stateHealthy'));
     expect(session.textContent).toContain('https://devbox-abcd1234.loca.lt');
-    expect(session.textContent).toContain(t('devboxPage.stateDown'));
     expect(session.textContent).toContain(t('devboxPage.overviewLatencyValue', { ms: 42 }));
-    expect(session.textContent).toContain(
-      t('devboxPage.overviewProbeFresh', { at: formatTime(NOW_MS) }),
-    );
     expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
       t('devboxPage.agentSessionStatusAttention'),
     );
@@ -149,32 +144,6 @@ describe('DevboxAgent session', () => {
 
     expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
       t('devboxPage.agentSessionStatusOnline'),
-    );
-  });
-});
-
-describe('DevboxAgent tool inventory', () => {
-  it('renders the read-only 10 native + 6 control protocol inventory', () => {
-    renderAgent();
-
-    const agent = screen.getByTestId('devbox-agent');
-    const toolRows = Array.from(
-      agent.querySelectorAll('[data-testid^="devbox-agent-tool-"]'),
-    );
-
-    expect(screen.getByTestId('devbox-agent-tools-summary').textContent).toBe(
-      t('devboxPage.agentToolsSummary'),
-    );
-    expect(toolRows).toHaveLength(16);
-    for (const row of toolRows) {
-      expect(row.querySelector('button')).toBeNull();
-      expect(row.querySelector('input')).toBeNull();
-    }
-    expect(agent.textContent).toContain(t('devboxPage.agentToolsNative'));
-    expect(agent.textContent).toContain(t('devboxPage.agentToolsControl'));
-    expect(screen.getByTestId('devbox-agent-tool-bash').textContent).toBe('bash');
-    expect(screen.getByTestId('devbox-agent-tool-opencode_permission_reply').textContent).toBe(
-      'opencode_permission_reply',
     );
   });
 });

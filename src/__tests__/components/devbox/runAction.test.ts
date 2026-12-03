@@ -31,7 +31,7 @@ describe('runDevboxAction rejection surfacing', () => {
 
     const ok = await runDevboxAction(rejected, onAccepted, onStale);
 
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
     expect(toast.error).toHaveBeenCalledWith(
       'watchdog cannot run while the devbox stack is down',
     );
@@ -50,7 +50,7 @@ describe('runDevboxAction rejection surfacing', () => {
 
     const ok = await runDevboxAction(stale, onAccepted, onStale);
 
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
     expect(toast.info).toHaveBeenCalledWith(
       'Permission request is no longer pending: the agent withdrew it or the job ended',
     );
@@ -76,8 +76,8 @@ describe('runDevboxAction rejection surfacing', () => {
 
     const ok = await runDevboxAction(accepted, onAccepted);
 
-    expect(ok).toBe(true);
-    expect(toast.info).toHaveBeenCalledWith('Command queued');
+    expect(ok).toBe('act-1');
+    expect(toast.info).toHaveBeenCalledWith('Working on it…');
     expect(onAccepted).toHaveBeenCalledTimes(1);
   });
 
@@ -86,7 +86,7 @@ describe('runDevboxAction rejection surfacing', () => {
 
     const ok = await runDevboxAction(failed);
 
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
     expect(toast.error).toHaveBeenCalledWith('plugin not running');
   });
 });

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { humanizeDevboxError } from './humanError';
 import { toast } from 'sonner';
 import { Copy, Eye, EyeOff, HelpCircle, KeyRound, RefreshCw, Save, Settings, ShieldCheck, Terminal } from 'lucide-react';
 import { Alert, type AlertVariant } from '@/components/ui/Alert';
@@ -291,7 +292,7 @@ export function DevboxConnect({ connect, busy }: DevboxConnectProps) {
     return (
       <Alert
         variant="danger"
-        message={t('devboxPage.connectToolsFail', { error: connect.probeResult.error ?? '' })}
+        message={t('devboxPage.connectToolsFail', { error: humanizeDevboxError(connect.probeResult.error ?? '') })}
       />
     );
   };

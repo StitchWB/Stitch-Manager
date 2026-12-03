@@ -45,6 +45,8 @@ import {devboxActionFinished,
 import { STATE_DOT, stackVitalState, type VitalState } from './state';
 import { useDevboxPoll } from './useDevboxPoll';
 import { runDevboxAction } from './runAction';
+import { actionFeedbackCopy, extractActionFailureLine } from './actionFeedback';
+import { humanizeDevboxError } from './humanError';
 import { DEVBOX_REFRESH_MS } from './constants';
 import { DevboxAgent } from './DevboxAgent';
 import { DevboxConnect } from './DevboxConnect';
@@ -161,45 +163,77 @@ export function DevboxPage() {
   const gateway = useMemo(() => devboxNormalizeGateway(poll.data?.overview), [poll.data]);
   const status = poll.data?.action_status ?? null;
 
-  const lastDoctorId = useRef<string | null | undefined>(undefined);
+  // «Ничто не умирает молча»: единый watcher над action_status.recent[] —
+  // терминальный результат КАЖДОЙ мутации становится тостом с человеческой
+  // формулировкой и, при наличии, последней осмысленной строкой вывода.
+  const seenActionIds = useRef<Set<string> | null>(null);
   useEffect(() => {
-    const rows = status?.recent ?? [];
-    const done = [...rows].reverse().find(r => r.cmd === 'run_doctor' && devboxActionFinished(r));
-    if (!done) return;
-    if (lastDoctorId.current === undefined) {
-      lastDoctorId.current = done.id;
+    if (status === null || status === undefined) return;
+    const rows = status.recent ?? [];
+    const terminal = rows.filter(r => devboxActionFinished(r));
+    if (seenActionIds.current === null) {
+      // первый реальный снапшот — история до открытия страницы, не новости;
+      // всё, что появится ПОСЛЕ, — терминальные результаты при нас
+      seenActionIds.current = new Set(terminal.map(r => r.id));
       return;
     }
-    if (lastDoctorId.current === done.id) return;
-    lastDoctorId.current = done.id;
-    if (done.exit === 0) toast.success(t('devboxPage.toastDoctorDone'));
-    else toast.warning(t('devboxPage.toastDoctorFailed'));
+    const seen = seenActionIds.current;
+    for (const row of [...terminal].reverse()) {
+      if (seen.has(row.id)) continue;
+      seen.add(row.id);
+      const payload = (row.payload ?? null) as Record<string, unknown> | null;
+      const reasonLine = extractActionFailureLine(payload);
+      const failed = row.exit !== 0 && row.exit !== null && row.exit !== undefined;
+      if (row.cmd === 'run_doctor') {
+        if (!failed) toast.success(t('devboxPage.toastDoctorDone'));
+        else toast.warning(t('devboxPage.toastDoctorFailed'));
+        continue;
+      }
+      if (row.cmd === 'cockpit_open' && !failed) {
+        const url = typeof payload?.url === 'string' ? payload.url : null;
+        toast.success(
+          t('devboxPage.toastCockpitDone'),
+          url
+            ? {
+                action: {
+                  label: t('devboxPage.toastCockpitOpen'),
+                  onClick: () => window.open(url, '_blank', 'noopener,noreferrer'),
+                },
+              }
+            : undefined,
+        );
+        continue;
+      }
+      const copy = actionFeedbackCopy(row.cmd);
+      if (copy === null) continue;
+      if (!failed) {
+        toast.success(t(copy.okKey));
+      } else {
+        toast.error(reasonLine !== null ? `${t(copy.failKey)}: ${reasonLine}` : t(copy.failKey));
+      }
+    }
   }, [status]);
 
-  const lastCockpitId = useRef<string | null | undefined>(undefined);
+  // watchdog зависших команд: busy дольше ~3 минут без терминальной строки —
+  // предупреждаем и указываем, куда смотреть
+  const stuckWatch = useRef<{ id: string; since: number; warned: boolean } | null>(null);
   useEffect(() => {
-    const rows = status?.recent ?? [];
-    const done = [...rows].reverse().find(r => r.cmd === 'cockpit_open' && devboxActionFinished(r));
-    if (!done) return;
-    if (lastCockpitId.current === undefined) {
-      lastCockpitId.current = done.id;
+    const current = status?.current ?? null;
+    if (status?.busy !== true || current === null) {
+      stuckWatch.current = null;
       return;
     }
-    if (lastCockpitId.current === done.id) return;
-    lastCockpitId.current = done.id;
-    const payload = (done.payload ?? null) as Record<string, unknown> | null;
-    const url = typeof payload?.url === 'string' ? payload.url : null;
-    toast.success(
-      t('devboxPage.toastCockpitDone'),
-      url
-        ? {
-            action: {
-              label: t('devboxPage.toastCockpitOpen'),
-              onClick: () => window.open(url, '_blank', 'noopener,noreferrer'),
-            },
-          }
-        : undefined,
-    );
+    if (stuckWatch.current === null || stuckWatch.current.id !== current.id) {
+      stuckWatch.current = { id: current.id, since: Date.now(), warned: false };
+      return;
+    }
+    if (stuckWatch.current.warned) return;
+    if (Date.now() - stuckWatch.current.since > 180_000) {
+      stuckWatch.current.warned = true;
+      toast.warning(t('devboxPage.actionStuckSlow'), {
+        description: t('devboxPage.actionStuckHint'),
+      });
+    }
   }, [status]);
 
   const jobs = useMemo(() => devboxObservedRows<DevboxJobRow>(poll.data?.jobs), [poll.data]);
@@ -503,6 +537,29 @@ export function DevboxPage() {
         ))}
       </div>
       <div className="flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto p-4">
+        {poll.error !== null && (
+          <div
+            className="flex shrink-0 items-center gap-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2"
+            data-testid="devbox-poll-error-banner"
+          >
+            <ShieldAlert size={14} className="shrink-0 text-amber-300" aria-hidden />
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs font-medium text-amber-100">
+                {t('devboxPage.pollErrorBanner')}
+              </span>
+              <span className="text-2xs text-slate-400">{humanizeDevboxError(poll.error, { plugin: true })}</span>
+            </div>
+            <Button
+              size="xs"
+              variant="secondary"
+              className="ml-auto shrink-0"
+              data-testid="devbox-poll-error-retry"
+              onClick={reloadPoll}
+            >
+              {t('devboxPage.refresh')}
+            </Button>
+          </div>
+        )}
         {activeProfile === '' && (
           <div
             className="flex shrink-0 items-center gap-3 rounded-lg border border-indigo-500/25 bg-indigo-500/[0.06] px-3 py-2"
