@@ -684,7 +684,7 @@ function App() {
       </Layout>
       <Toaster
         position="bottom-right"
-        expand={false}
+        expand={true}
         closeButton
         gap={10}
         offset={24}
