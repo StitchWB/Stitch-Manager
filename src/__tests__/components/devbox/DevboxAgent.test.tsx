@@ -24,8 +24,7 @@ import {
   type DevboxPermissionRow,
 } from '@/lib/backend/modules/devbox';
 import { DevboxAgent, type DevboxAgentProps } from '@/components/devbox/DevboxAgent';
-import { devboxModeLabel } from '@/components/devbox/labels';
-import { DEVBOX_TOTAL_TOOLS, type UseDevboxConnectResult } from '@/components/devbox/useDevboxConnect';
+import type { UseDevboxConnectResult } from '@/components/devbox/useDevboxConnect';
 import {
   connectionOkFixture,
   devboxCallArgs,
@@ -40,7 +39,6 @@ import {
 } from './devboxTestKit';
 
 const invokeMock = safeInvoke as jest.Mock;
-const BANNER_KEY = 'devbox.securityBannerDismissed';
 const NOW_MS = 1791537000000;
 const STARTED_SEC = 1791536987.76;
 
@@ -80,7 +78,7 @@ function renderAgent(props: Partial<DevboxAgentProps> = {}) {
       events={[]}
       busy={false}
       onAction={onAction as unknown as (action: Promise<DevboxAccepted>) => void}
-      onOpenTab={jest.fn()}
+      pollError={null}
       onPermissionReply={onPermissionReply}
       {...props}
     />,
@@ -104,47 +102,17 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('DevboxAgent session', () => {
-  it('renders live session facts from connect and poll data', () => {
-    renderAgent({
-      jobs: observed([runningJobFixture(STARTED_SEC)]),
-      permissions: observed([pendingPermissionFixture()]),
-      events: [{ ts: STARTED_SEC, kind: 'tool_call', tool: 'bash', status: 'ok' }],
-    });
-
-    const session = screen.getByTestId('devbox-agent-session');
-    expect(session.textContent).toContain('midsai');
-    expect(session.textContent).toContain(devboxModeLabel('standard'));
-    expect(session.textContent).toContain('https://devbox-abcd1234.loca.lt');
-    expect(session.textContent).toContain(t('devboxPage.overviewLatencyValue', { ms: 42 }));
-    expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
-      t('devboxPage.agentSessionStatusAttention'),
-    );
-    expect(screen.getByTestId('devbox-prompt')).toBeTruthy();
-  });
-
-  it('marks the session stale when connection data is stale', () => {
-    renderAgent({ connect: connectFixture({ connectionStale: true }) });
-
-    expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
-      t('devboxPage.agentSessionStatusStale'),
-    );
-  });
-
-  it('marks the session idle when the bridge is not healthy and no job is active', () => {
-    renderAgent({ connect: connectFixture({ bridgeState: 'unknown' }) });
-
-    expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
-      t('devboxPage.agentSessionStatusIdle'),
-    );
-  });
-
-  it('marks the session online when the bridge is healthy', () => {
+describe('DevboxAgent workflow composition', () => {
+  it('renders the hero, task editor, permissions queue and live activity in order', () => {
     renderAgent();
 
-    expect(screen.getByTestId('devbox-agent-session-status').textContent).toBe(
-      t('devboxPage.agentSessionStatusOnline'),
-    );
+    const agent = screen.getByTestId('devbox-agent');
+    expect(agent.firstElementChild?.getAttribute('data-testid')).toBe('devbox-hero');
+    expect(screen.getByTestId('devbox-prompt')).toBeTruthy();
+    expect(screen.getByTestId('devbox-agent-permissions')).toBeTruthy();
+    expect(screen.getByTestId('devbox-agent-activity')).toBeTruthy();
+    expect(screen.queryByTestId('devbox-agent-session')).toBeNull();
+    expect(screen.queryByTestId('devbox-security-banner')).toBeNull();
   });
 });
 
@@ -286,19 +254,5 @@ describe('DevboxAgent recent actions', () => {
     renderAgent();
 
     expect(screen.getByText(t('devboxPage.agentRecentEmpty'))).toBeTruthy();
-  });
-});
-
-describe('DevboxAgent security banner', () => {
-  it('dismiss persists to localStorage and hides the banner on next render', () => {
-    renderAgent();
-    expect(screen.getByTestId('devbox-security-banner')).toBeTruthy();
-
-    fireEvent.click(screen.getByTestId('devbox-security-banner-close'));
-    expect(screen.queryByTestId('devbox-security-banner')).toBeNull();
-    expect(localStorage.getItem(BANNER_KEY)).toBe('1');
-
-    renderAgent();
-    expect(screen.queryAllByTestId('devbox-security-banner')).toHaveLength(0);
   });
 });

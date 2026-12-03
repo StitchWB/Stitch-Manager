@@ -28,7 +28,7 @@ import { cardVitalState, findVitalCard, stackVitalState } from './state';
 import { serializeProfileWrite } from './profileWriteLock';
 import { humanizeDevboxError } from './humanError';
 
-export type DevboxTab = 'overview' | 'connect' | 'agent' | 'services' | 'projects' | 'logs';
+export type DevboxTab = 'agent' | 'projects' | 'settings';
 export type DevboxIngressMode = 'auto' | 'cloudflare' | 'relay' | 'manual';
 export type DevboxAccessMode = 'readonly' | 'standard' | 'full';
 export type DevboxAccessPreset = DevboxAccessMode | 'custom';

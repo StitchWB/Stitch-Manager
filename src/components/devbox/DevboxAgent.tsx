@@ -6,18 +6,13 @@ import {
   CheckCircle2,
   Circle,
   Loader2,
-  ShieldAlert,
   ShieldCheck,
-  X,
   XCircle,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { ConfirmActionButton } from '@/components/ui/ConfirmActionButton';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { GlassCard } from '@/components/ui/GlassCard';
-import { IconButton } from '@/components/ui/IconButton';
-import { KeyValueList, type KeyValueRow } from '@/components/ui/KeyValueList';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { t } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
@@ -34,16 +29,14 @@ import {
   type DevboxProfileRow,
   type DevboxVitalCard,
 } from '@/lib/backend/modules/devbox';
+import { DevboxHero } from './DevboxHero';
 import { DevboxPrompt } from './DevboxPrompt';
 import { DevboxSection } from './DevboxSection';
 import { devboxEventText, devboxEventTone, type DevboxEventTone } from './eventLine';
-import { devboxModeLabel } from './labels';
-import type { DevboxTab, UseDevboxConnectResult } from './useDevboxConnect';
+import type { UseDevboxConnectResult } from './useDevboxConnect';
 
-const BANNER_KEY = 'devbox.securityBannerDismissed';
 const RECENT_LIMIT = 6;
 const JOBS_LIMIT = 10;
-
 
 const JOB_STATUS_KEY: Record<string, string> = {
   running: 'devboxPage.eventStatusRunning',
@@ -79,23 +72,6 @@ const TONE_CLASSES: Record<DevboxEventTone, string> = {
   other: 'text-slate-500',
 };
 
-type SessionStatus = 'online' | 'attention' | 'stale' | 'idle';
-
-const SESSION_BADGE: Record<SessionStatus, 'success' | 'warning' | 'slate'> = {
-  online: 'success',
-  attention: 'warning',
-  stale: 'warning',
-  idle: 'slate',
-};
-
-const SESSION_LABEL_KEY: Record<SessionStatus, string> = {
-  online: 'devboxPage.agentSessionStatusOnline',
-  attention: 'devboxPage.agentSessionStatusAttention',
-  stale: 'devboxPage.agentSessionStatusStale',
-  idle: 'devboxPage.agentSessionStatusIdle',
-};
-
-
 function startedSeconds(value: string | number): number | null {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value === 'string') {
@@ -121,6 +97,16 @@ function jobStatusLabel(status: string): string {
   return key ? t(key) : status;
 }
 
+function jobStatusClass(status: string): string {
+  const normalized = status.toLowerCase();
+  if (normalized === 'running' || normalized === 'in_progress' || normalized === 'started') {
+    return 'text-indigo-300';
+  }
+  if (normalized === 'failed' || normalized === 'error') return 'text-red-300';
+  if (normalized === 'awaiting_permission') return 'text-amber-300';
+  return 'text-slate-400';
+}
+
 export interface DevboxAgentProps {
   connect: UseDevboxConnectResult;
   profiles: DevboxProfileRow[] | null;
@@ -131,8 +117,8 @@ export interface DevboxAgentProps {
   permissions: DevboxObserved<DevboxPermissionRow> | null;
   events: DevboxEventRow[];
   busy: boolean;
+  pollError: string | null;
   onAction: (action: Promise<DevboxAccepted>) => void;
-  onOpenTab: (tab: DevboxTab) => void;
   onPermissionReply: (id: string, decision: 'once' | 'reject') => void;
   reloadTick?: number;
 }
@@ -147,14 +133,11 @@ export function DevboxAgent({
   permissions,
   events,
   busy,
+  pollError,
   onAction,
-  onOpenTab,
   onPermissionReply,
   reloadTick = 0,
 }: DevboxAgentProps) {
-  const [bannerDismissed, setBannerDismissed] = useState(
-    () => localStorage.getItem(BANNER_KEY) === '1',
-  );
   const [now, setNow] = useState(() => Date.now());
 
   const jobRows = useMemo(() => (jobs?.rows ?? []).slice(-JOBS_LIMIT).reverse(), [jobs]);
@@ -173,36 +156,6 @@ export function DevboxAgent({
   }, [hasRunningJob]);
 
   const recentEvents = useMemo(() => events.slice(-RECENT_LIMIT).reverse(), [events]);
-  const sessionStale = connect.handoffStale || connect.connectionStale;
-
-  const sessionStatus: SessionStatus = permissionRows.length > 0
-    ? 'attention'
-    : sessionStale
-      ? 'stale'
-      : activeJob !== null || connect.bridgeState === 'healthy'
-        ? 'online'
-        : 'idle';
-
-  const sessionRows: KeyValueRow[] = [
-    {
-      id: 'mode',
-      label: t('devboxPage.agentSessionMode'),
-      value: connect.profileMode === '' ? '—' : devboxModeLabel(connect.profileMode),
-    },
-    {
-      id: 'latency',
-      label: t('devboxPage.agentSessionLatency'),
-      value:
-        connect.latency === null
-          ? '—'
-          : t('devboxPage.overviewLatencyValue', { ms: connect.latency }),
-    },
-  ];
-
-  const dismissBanner = () => {
-    localStorage.setItem(BANNER_KEY, '1');
-    setBannerDismissed(true);
-  };
 
   const elapsedFor = (row: DevboxJobRow): string | null => {
     const started = startedSeconds(row.startedAt);
@@ -211,138 +164,93 @@ export function DevboxAgent({
 
   return (
     <div className="flex flex-col gap-4" data-testid="devbox-agent">
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-3">
-          <GlassCard className="p-4" data-testid="devbox-agent-session">
-            <div className="mb-3 flex flex-wrap items-start justify-between gap-2" data-testid="devbox-agent-hero">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="min-w-0">
-                  <h3 className="truncate text-sm font-semibold text-white">
-                    {connect.activeProfile === '' ? t('devboxPage.agentSessionTitle') : connect.activeProfile}
-                  </h3>
-                  <p className="truncate font-mono text-2xs text-slate-400">
-                    {connect.resolvedUrl === '' ? t('devboxPage.overviewEndpointMissing') : connect.resolvedUrl}
-                  </p>
-                </div>
-              </div>
-              <Badge
-                variant={SESSION_BADGE[sessionStatus]}
-                withDot
-                withPulse={sessionStatus === 'attention'}
-                data-testid="devbox-agent-session-status"
-              >
-                {t(SESSION_LABEL_KEY[sessionStatus])}
-              </Badge>
-            </div>
-            <p className="mb-2 text-2xs text-slate-400">{t('devboxPage.agentSessionCaption')}</p>
-            <KeyValueList rows={sessionRows} density="compact" />
-          </GlassCard>
+      <DevboxHero
+        connect={connect}
+        cards={overviewCards}
+        actionStatus={actionStatus}
+        jobs={jobs}
+        events={events}
+        busy={busy}
+        pollError={pollError}
+        onAction={onAction}
+      />
 
-          <DevboxPrompt
-            profiles={profiles}
-            overviewCards={overviewCards}
-            gateway={gateway}
-            actionStatus={actionStatus}
-            onAction={onAction}
-            onOpenTab={onOpenTab}
-            reloadTick={reloadTick}
+      <DevboxPrompt
+        profiles={profiles}
+        overviewCards={overviewCards}
+        gateway={gateway}
+        actionStatus={actionStatus}
+        onAction={onAction}
+        reloadTick={reloadTick}
+      />
+
+      <DevboxSection
+        title={t('devboxPage.agentPermissionsTitle')}
+        testId="devbox-agent-permissions"
+        actions={
+          <Badge variant={permissionRows.length > 0 ? 'warning' : 'slate'} size="sm">
+            {permissionRows.length}
+          </Badge>
+        }
+        bodyClassName="flex flex-col gap-2"
+      >
+        {permissions?.bridge === 'down' && (
+          <span className="text-2xs text-slate-400" data-testid="devbox-agent-permissions-degraded">
+            {t('devboxPage.permissionsBridgeDown')}
+          </span>
+        )}
+        {permissionRows.length === 0 ? (
+          <EmptyState
+            compact
+            icon={ShieldCheck}
+            title={t('devboxPage.agentPermissionsEmpty')}
           />
-        </div>
-
-        <div className="flex min-w-0 flex-col gap-4 xl:col-span-2">
-          {!bannerDismissed && (
+        ) : (
+          permissionRows.map(row => (
             <div
-              className="flex shrink-0 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5"
-              data-testid="devbox-security-banner"
+              key={row.id}
+              className="flex flex-col gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-2.5"
+              data-testid={`devbox-agent-permission-${row.id}`}
             >
-              <ShieldAlert size={14} className="shrink-0 text-amber-300" aria-hidden />
-              <span className="flex-1 min-w-0 text-2xs text-slate-300">
-                {t('devboxPage.securityBanner')}
-              </span>
-              <IconButton
-                size="sm"
-                variant="ghost"
-                aria-label={t('common.close')}
-                tooltip={t('common.close')}
-                data-testid="devbox-security-banner-close"
-                onClick={dismissBanner}
-              >
-                <X size={12} />
-              </IconButton>
-            </div>
-          )}
-
-          <DevboxSection
-            title={t('devboxPage.agentPermissionsTitle')}
-            testId="devbox-agent-permissions"
-            actions={
-              <Badge variant={permissionRows.length > 0 ? 'warning' : 'slate'} size="sm">
-                {permissionRows.length}
-              </Badge>
-            }
-            bodyClassName="flex flex-col gap-2"
-          >
-            {permissions?.bridge === 'down' && (
-              <span className="text-2xs text-slate-400" data-testid="devbox-agent-permissions-degraded">
-                {t('devboxPage.permissionsBridgeDown')}
-              </span>
-            )}
-            {permissionRows.length === 0 ? (
-              <EmptyState
-                compact
-                icon={ShieldCheck}
-                title={t('devboxPage.agentPermissionsEmpty')}
-              />
-            ) : (
-              permissionRows.map(row => (
-                <div
-                  key={row.id}
-                  className="flex flex-col gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] p-2.5"
-                  data-testid={`devbox-agent-permission-${row.id}`}
+              <div className="flex items-center justify-between gap-2">
+                <span className="truncate text-xs font-medium text-amber-200">{row.tool}</span>
+                <span className="shrink-0 text-2xs text-slate-400">
+                  {devboxTime(row.startedAt)}
+                </span>
+              </div>
+              <p className="text-2xs text-slate-300 break-words" title={row.summary}>
+                {row.summary}
+              </p>
+              {row.source ? <span className="text-2xs text-slate-500">{row.source}</span> : null}
+              <div className="mt-0.5 flex items-center gap-2">
+                <Tooltip content={t('devboxPage.tipApproveOnce')}>
+                  <Button
+                    size="xs"
+                    variant="primary"
+                    disabled={busy || permissions?.bridge === 'down'}
+                    data-testid={`devbox-permission-approve-${row.id}`}
+                    onClick={() => onPermissionReply(row.id, 'once')}
+                  >
+                    {t('devboxPage.permissionApprove')}
+                  </Button>
+                </Tooltip>
+                <ConfirmActionButton
+                  size="xs"
+                  variant="danger"
+                  disabled={busy || permissions?.bridge === 'down'}
+                  data-testid={`devbox-permission-reject-${row.id}`}
+                  tooltip={t('devboxPage.tipReject')}
+                  onConfirm={() => onPermissionReply(row.id, 'reject')}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-xs font-medium text-amber-200">{row.tool}</span>
-                    <span className="shrink-0 text-2xs text-slate-400">
-                      {devboxTime(row.startedAt)}
-                    </span>
-                  </div>
-                  <p className="text-2xs text-slate-300 break-words" title={row.summary}>
-                    {row.summary}
-                  </p>
-                  {row.source ? (
-                    <span className="text-2xs text-slate-500">{row.source}</span>
-                  ) : null}
-                  <div className="mt-0.5 flex items-center gap-2">
-                    <Tooltip content={t('devboxPage.tipApproveOnce')}>
-                      <Button
-                        size="xs"
-                        variant="primary"
-                        disabled={busy || permissions?.bridge === 'down'}
-                        data-testid={`devbox-permission-approve-${row.id}`}
-                        onClick={() => onPermissionReply(row.id, 'once')}
-                      >
-                        {t('devboxPage.permissionApprove')}
-                      </Button>
-                    </Tooltip>
-                    <ConfirmActionButton
-                      size="xs"
-                      variant="danger"
-                      disabled={busy || permissions?.bridge === 'down'}
-                      data-testid={`devbox-permission-reject-${row.id}`}
-                      tooltip={t('devboxPage.tipReject')}
-                      onConfirm={() => onPermissionReply(row.id, 'reject')}
-                    >
-                      {t('devboxPage.reject')}
-                    </ConfirmActionButton>
-                  </div>
-                </div>
-              ))
-            )}
-          </DevboxSection>
-        </div>
-      </div>
+                  {t('devboxPage.reject')}
+                </ConfirmActionButton>
+              </div>
+            </div>
+          ))
+        )}
+      </DevboxSection>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2" data-testid="devbox-agent-activity">
         <DevboxSection
           title={t('devboxPage.agentJobsTitle')}
           testId="devbox-agent-jobs"
@@ -375,21 +283,12 @@ export function DevboxAgent({
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="flex items-center gap-2 text-2xs text-slate-400">
-                      <Badge
-                        size="sm"
-                        variant={
-                          row.status === 'running'
-                            ? 'info'
-                            : row.status === 'failed' || row.status === 'error'
-                              ? 'danger'
-                              : row.status === 'awaiting_permission'
-                                ? 'warning'
-                                : 'slate'
-                        }
+                      <span
+                        className={cn('font-medium', jobStatusClass(row.status))}
                         data-testid={`devbox-agent-job-status-${row.id}`}
                       >
                         {jobStatusLabel(row.status)}
-                      </Badge>
+                      </span>
                       {elapsed !== null && (
                         <span data-testid={`devbox-agent-job-elapsed-${row.id}`}>
                           {t('devboxPage.railElapsed', { elapsed })}
