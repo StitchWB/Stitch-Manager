@@ -33,11 +33,30 @@ if ($Action -eq 'Restart') {
 }
 
 New-Item -ItemType Directory -Path $plan.State -Force | Out-Null
+# Re-run semantics: a held instance lock means a live workspace. Ask it to stop
+# and wait for the lock release instead of failing — plain `dev.ps1` restarts.
+$lockPath = Join-Path $plan.State 'instance.lock'
+$lock = $null
 try {
-    $lock = [IO.File]::Open((Join-Path $plan.State 'instance.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+    $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
 } catch [IO.IOException] {
-    [Console]::Error.WriteLine("Workspace '$Profile' is already running. Stop it first: dev.ps1 -Action Stop -Profile $Profile")
-    exit 1
+    Write-Host "Workspace '$Profile' is already running - stopping it for a restart..." -ForegroundColor Yellow
+    [IO.File]::WriteAllText($stopFile, '')
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 500
+        try {
+            $lock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+            break
+        } catch [IO.IOException] {
+            # previous instance still shutting down
+        }
+    }
+    if (-not $lock) {
+        [Console]::Error.WriteLine("Workspace '$Profile' did not stop within 60s. Investigate or stop it manually: dev.ps1 -Action Stop -Profile $Profile")
+        exit 1
+    }
+    Write-Host "Previous instance stopped, starting fresh." -ForegroundColor Yellow
 }
 $previous = @{}
 try {
