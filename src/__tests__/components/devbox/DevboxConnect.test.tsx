@@ -264,6 +264,55 @@ describe('DevboxConnect ingress configuration', () => {
     );
   });
 
+  it('retries a failed probe automatically until the tunnel warms up', async () => {
+    jest.useFakeTimers();
+    try {
+      const checkMock = jest
+        .fn()
+        .mockImplementationOnce(() => Promise.resolve(connectionFailFixture))
+        .mockImplementation(() => Promise.resolve(connectionOkFixture));
+      mockRoutes({ connection_check: checkMock });
+      render(<ConnectHarness />);
+      await flush();
+      expect(checkMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(45_000);
+      });
+      await flush();
+      expect(checkMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+      // туннель прогрелся, проба зелёная — ретраи останавливаются
+      const settled = checkMock.mock.calls.length;
+      await act(async () => {
+        jest.advanceTimersByTime(45_000 * 3);
+      });
+      await flush();
+      expect(checkMock.mock.calls.length).toBe(settled);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('caps automatic probe retries instead of retrying forever', async () => {
+    jest.useFakeTimers();
+    try {
+      const checkMock = jest.fn(() => Promise.resolve(connectionFailFixture));
+      mockRoutes({ connection_check: checkMock });
+      render(<ConnectHarness />);
+      await flush();
+      expect(checkMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(45_000 * 20);
+      });
+      await flush();
+      expect(checkMock.mock.calls.length).toBeLessThanOrEqual(1 + 8);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('offers restart actions after a successful save', async () => {
     mockRoutes({ env_set: { valid: true, errors: [], restart: ['ingress', 'stack'] } });
     await renderConnect();
