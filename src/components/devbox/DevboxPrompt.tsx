@@ -436,7 +436,7 @@ export function DevboxPrompt({
       error={errorText}
       onRetry={load}
       testId="devbox-prompt"
-      className="flex min-h-full flex-col"
+      className="flex flex-col"
       bodyClassName="flex min-h-0 flex-1 flex-col"
       actions={
         <IconButton
