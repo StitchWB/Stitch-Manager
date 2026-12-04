@@ -78,6 +78,8 @@ interface ConnectionState {
 
 export const DEVBOX_TOTAL_TOOLS = 16;
 const CHECK_TIMEOUT_MS = 90_000;
+const PROBE_RETRY_DELAY_MS = 45_000;
+const PROBE_RETRY_LIMIT = 8;
 
 const TOKEN_DEFS: ReadonlyArray<TokenDefinition> = [
   {
@@ -254,6 +256,7 @@ export function useDevboxConnect({
   entriesRef.current = entries;
   const checkingRef = useRef(false);
   const checkedSignatureRef = useRef<string | null>(null);
+  const probeRetriesRef = useRef({ signature: '', count: 0 });
   const handoffSeqRef = useRef(0);
   const connectionSeqRef = useRef(0);
   const profileSeqRef = useRef(0);
@@ -464,6 +467,27 @@ export function useDevboxConnect({
     if (checkedSignatureRef.current === savedSignature) return;
     void runCheck();
   }, [envLoading, checking, savedSignature, runCheck]);
+
+  // туннель поднимается минутами после старта стека — failed-проба,
+  // снятая в момент холодного туннеля, не должна висеть вечно:
+  // перепроверяем с паузой, пока не придёт ok (с капом попыток;
+  // счётчик сбрасывается успехом или сменой сигнатуры)
+  useEffect(() => {
+    if (checking || probe === null) return;
+    if (probe.result.ok === true) {
+      probeRetriesRef.current = { signature: probe.signature, count: 0 };
+      return;
+    }
+    if (probeRetriesRef.current.signature !== probe.signature) {
+      probeRetriesRef.current = { signature: probe.signature, count: 0 };
+    }
+    if (probeRetriesRef.current.count >= PROBE_RETRY_LIMIT) return;
+    const timer = window.setTimeout(() => {
+      probeRetriesRef.current.count += 1;
+      void runCheck();
+    }, PROBE_RETRY_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [checking, probe, runCheck]);
 
   useEffect(() => {
     if (envLoading) return;
