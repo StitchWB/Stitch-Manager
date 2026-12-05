@@ -135,9 +135,8 @@ describe('DevboxHero state machine', () => {
         promptWithClient(revealedAgentPromptFixture, 'universal'),
       );
     });
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
+    expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
       task: 'Fix the failing test',
-      reveal: true,
       client: 'universal',
     });
   });

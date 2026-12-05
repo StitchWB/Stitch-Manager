@@ -121,9 +121,8 @@ describe('DevboxConnect initial state', () => {
     expect(devboxCallArgs(invokeMock, 'env_get')).toContainEqual({});
     expect(devboxCallArgs(invokeMock, 'profile_get')).toContainEqual({ name: 'midsai' });
     expect(devboxCallArgs(invokeMock, 'connection_check')).toContainEqual({});
-    expect(devboxCallArgs(invokeMock, 'handoff_block')).toContainEqual({ reveal: false });
+    expect(devboxCallArgs(invokeMock, 'handoff_block')).toContainEqual({});
     expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-      reveal: false,
       client: 'universal',
     });
 
@@ -532,7 +531,7 @@ describe('DevboxConnect handoff and chat connection', () => {
     await waitFor(() =>
       expect(screen.getByTestId('devbox-connect-handoff-block').textContent).toContain('bridge-secret-1'),
     );
-    expect(devboxCallArgs(invokeMock, 'handoff_block')).toContainEqual({ reveal: true });
+    expect(devboxCallArgs(invokeMock, 'handoff_reveal')).toContainEqual({});
 
     fireEvent.click(screen.getByTestId('devbox-connect-handoff-copy'));
     await waitFor(() =>
@@ -571,8 +570,7 @@ describe('DevboxConnect handoff and chat connection', () => {
     fireEvent.click(screen.getByTestId('devbox-connect-bootstrap-copy'));
 
     await waitFor(() =>
-      expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-        reveal: true,
+      expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
         client: 'universal',
       }),
     );

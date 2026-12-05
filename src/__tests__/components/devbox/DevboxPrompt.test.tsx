@@ -107,7 +107,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: false, ingress: false, runner: 'up' },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(blocked, blocked) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(blocked) }),
     );
     renderPrompt();
     await promptReady();
@@ -136,7 +136,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: true, ingress: false, runner: 'down' },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(blocked, blocked) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(blocked) }),
     );
     renderPrompt();
     await promptReady();
@@ -153,7 +153,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: false, ingress: false, runner: 'off' as const },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(starting, starting) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(starting) }),
     );
     renderPrompt({
       actionStatus: {
@@ -175,7 +175,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: false, ingress: false, runner: 'off' as const },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(failed, failed) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(failed) }),
     );
     renderPrompt({
       actionStatus: {
@@ -209,7 +209,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: true, ingress: false, runner: 'off' as const },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(ingressDown, ingressDown) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(ingressDown) }),
     );
     renderPrompt();
     await promptReady();
@@ -263,7 +263,7 @@ describe('DevboxPrompt blocking state', () => {
       ready: { profile: true, bridge: true, ingress: false, runner: 'up' },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(blocked, blocked) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(blocked) }),
     );
     renderPrompt();
     await promptReady();
@@ -331,9 +331,8 @@ describe('DevboxPrompt copy flow', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledWith(promptWithClient(revealedAgentPromptFixture));
     });
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
+    expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
       task,
-      reveal: true,
       client: 'universal',
     });
     expect(toast.success).toHaveBeenCalled();
@@ -358,8 +357,7 @@ describe('DevboxPrompt copy flow', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(1);
     });
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-      reveal: true,
+    expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
       client: 'universal',
     });
 
@@ -368,9 +366,8 @@ describe('DevboxPrompt copy flow', () => {
     await waitFor(() => {
       expect(writeText).toHaveBeenCalledTimes(2);
     });
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
+    expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
       acceptance: 'тесты зелёные',
-      reveal: true,
       client: 'universal',
     });
   });
@@ -505,7 +502,7 @@ describe('DevboxPrompt agent client selector', () => {
     await promptReady();
 
     expect(devboxCallArgs(invokeMock, 'agent_prompt')).toEqual([
-      { reveal: false, client: 'universal' },
+      { client: 'universal' },
     ]);
   });
 
@@ -518,7 +515,6 @@ describe('DevboxPrompt agent client selector', () => {
     });
     await waitFor(() => {
       expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-        reveal: false,
         client: 'opencode',
       });
     });
@@ -539,8 +535,7 @@ describe('DevboxPrompt agent client selector', () => {
         promptWithClient(revealedAgentPromptFixture, 'cursor'),
       );
     });
-    expect(devboxCallArgs(invokeMock, 'agent_prompt')).toContainEqual({
-      reveal: true,
+    expect(devboxCallArgs(invokeMock, 'agent_prompt_reveal')).toContainEqual({
       client: 'cursor',
     });
   });
@@ -631,7 +626,7 @@ describe('DevboxPrompt hint and warning lines', () => {
       ready: { profile: true, bridge: false, ingress: false, runner: 'up' },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(blocked, blocked) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(blocked) }),
     );
     renderPrompt();
     await promptReady();
@@ -758,7 +753,7 @@ describe('DevboxPrompt editor layout', () => {
       ready: { profile: true, bridge: false, ingress: false, runner: 'up' },
     };
     invokeMock.mockImplementation(
-      promptRoutes({ agent_prompt: agentPromptRoute(blocked, blocked) }),
+      promptRoutes({ agent_prompt: agentPromptRoute(blocked) }),
     );
     renderPrompt();
     await promptReady();
