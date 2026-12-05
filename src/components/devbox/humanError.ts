@@ -14,8 +14,12 @@ export interface HumanizeOptions {
  * объяснение + следующий шаг. Правило: сырой {error} никогда не является
  * всем текстом сообщения — всегда смысловой префикс.
  */
-export function humanizeDevboxError(raw: string, options?: HumanizeOptions): string {
-  const text = raw.trim();
+export function humanizeDevboxError(
+  raw: string | null | undefined,
+  options?: HumanizeOptions,
+): string {
+  // граница backend→UI приносит undefined вместо null — падать нельзя
+  const text = (raw ?? '').trim();
   if (options?.plugin === true) {
     return t('devboxPage.errPluginDown');
   }
