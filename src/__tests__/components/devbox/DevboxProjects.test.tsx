@@ -16,7 +16,7 @@ jest.mock('@/components/ui/ConfirmDialogHost', () => ({
 import { safeInvoke } from '@/lib/backend/core/invoke';
 import { t } from '@/lib/i18n';
 import type { DevboxAccepted, DevboxEnvEntry } from '@/lib/backend/modules/devbox';
-import { DevboxProjects, type DevboxProjectsProps } from '@/components/devbox/DevboxProjects';
+import { DevboxProjects, formatMcpPermissions, type DevboxProjectsProps } from '@/components/devbox/DevboxProjects';
 import type { UseDevboxConnectResult } from '@/components/devbox/useDevboxConnect';
 import {
   devboxRouter,
@@ -275,5 +275,17 @@ describe('DevboxProjects card actions', () => {
       expect(folderInput.value).toBe('d:/work/example');
     });
     expect((screen.getByTestId('devbox-profile-new-name') as HTMLInputElement).value).toBe('');
+  });
+});
+
+describe('formatMcpPermissions', () => {
+  it('renders compact tool marks instead of the raw opencode repr', () => {
+    expect(formatMcpPermissions('("write","allow","bash","allow","webfetch","ask","edit","deny")')).toBe(
+      'write ✓ · bash ✓ · webfetch ? · edit ✗',
+    );
+  });
+
+  it('falls back to the raw value when there are no pairs', () => {
+    expect(formatMcpPermissions('')).toBe('');
   });
 });

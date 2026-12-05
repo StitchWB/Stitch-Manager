@@ -313,6 +313,32 @@ describe('DevboxConnect ingress configuration', () => {
     }
   });
 
+  it('revalidates a successful probe instead of trusting it for hours', async () => {
+    jest.useFakeTimers();
+    try {
+      const checkMock = jest.fn(() => Promise.resolve(connectionOkFixture));
+      mockRoutes({ connection_check: checkMock });
+      render(<ConnectHarness />);
+      await flush();
+      expect(checkMock).toHaveBeenCalledTimes(1);
+
+      // через 9 минут ревалидации ещё нет, на 10-й — есть
+      await act(async () => {
+        jest.advanceTimersByTime(9 * 60_000);
+      });
+      await flush();
+      expect(checkMock).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        jest.advanceTimersByTime(2 * 60_000);
+      });
+      await flush();
+      expect(checkMock.mock.calls.length).toBeGreaterThanOrEqual(2);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('offers restart actions after a successful save', async () => {
     mockRoutes({ env_set: { valid: true, errors: [], restart: ['ingress', 'stack'] } });
     await renderConnect();
@@ -540,7 +566,7 @@ describe('DevboxConnect handoff and chat connection', () => {
 
     const bootstrap = await screen.findByTestId('devbox-connect-bootstrap');
     expect(bootstrap.textContent).toContain('./mcp check');
-    expect(bootstrap.textContent).toContain('10 native + 6 control');
+    expect(bootstrap.textContent).toContain('the tunnel is still warming up');
 
     fireEvent.click(screen.getByTestId('devbox-connect-bootstrap-copy'));
 

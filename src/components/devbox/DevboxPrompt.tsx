@@ -59,6 +59,14 @@ function draftKey(profile: string): string {
   return `${TASK_DRAFT_KEY}:${profile || 'none'}`;
 }
 
+function clientKey(profile: string): string {
+  return `devbox.client:${profile || 'none'}`;
+}
+
+function acceptanceKey(profile: string): string {
+  return `devbox.acceptance:${profile || 'none'}`;
+}
+
 function readTaskDraft(key: string): string {
   try {
     return localStorage.getItem(key) ?? '';
@@ -77,6 +85,14 @@ function writeTaskDraft(key: string, value: string): void {
 
 export function readDevboxTaskDraft(profile: string): string {
   return readTaskDraft(draftKey(profile));
+}
+
+export function readDevboxClientDraft(profile: string): string {
+  return readTaskDraft(clientKey(profile)) || 'universal';
+}
+
+export function readDevboxAcceptanceDraft(profile: string): string {
+  return readTaskDraft(acceptanceKey(profile));
 }
 
 function finishedMs(value: string | number | null | undefined): number | null {
@@ -137,13 +153,13 @@ export function DevboxPrompt({
   const [manualCopy, setManualCopy] = useState<string | null>(null);
   const [acceptanceOpen, setAcceptanceOpen] = useState(false);
   const [task, setTask] = useState(() => readTaskDraft(taskDraftKey));
-  const [acceptance, setAcceptance] = useState('');
-  const [client, setClient] = useState('universal');
+  const [acceptance, setAcceptance] = useState(() => readTaskDraft(acceptanceKey(draftProfileName)));
+  const [client, setClient] = useState(() => readTaskDraft(clientKey(draftProfileName)) || 'universal');
   const [copied, setCopied] = useState<{ at: number; fingerprint: string } | null>(null);
   const [copyFlash, setCopyFlash] = useState(false);
   const taskRef = useRef(task);
-  const acceptanceRef = useRef('');
-  const clientRef = useRef('universal');
+  const acceptanceRef = useRef(acceptance);
+  const clientRef = useRef(client);
   const flashTimerRef = useRef<number | null>(null);
   const loadSeqRef = useRef(0);
 
@@ -151,7 +167,13 @@ export function DevboxPrompt({
     const stored = readTaskDraft(taskDraftKey);
     taskRef.current = stored;
     setTask(stored);
-  }, [taskDraftKey]);
+    const storedAcceptance = readDevboxAcceptanceDraft(draftProfileName);
+    acceptanceRef.current = storedAcceptance;
+    setAcceptance(storedAcceptance);
+    const storedClient = readDevboxClientDraft(draftProfileName);
+    clientRef.current = storedClient;
+    setClient(storedClient);
+  }, [taskDraftKey, draftProfileName]);
 
   const load = useCallback(() => {
     const seq = ++loadSeqRef.current;
@@ -313,7 +335,7 @@ export function DevboxPrompt({
 
   const copyButton = (
     <Button
-      variant="primary"
+      variant="secondary"
       size="sm"
       disabled={copyDisabled}
       className={cn(
@@ -462,6 +484,7 @@ export function DevboxPrompt({
             onValueChange={value => {
               clientRef.current = value;
               setClient(value);
+              writeTaskDraft(clientKey(draftProfileName), value);
               load();
             }}
           />
@@ -510,6 +533,7 @@ export function DevboxPrompt({
                 onChange={e => {
                   acceptanceRef.current = e.target.value;
                   setAcceptance(e.target.value);
+                  writeTaskDraft(acceptanceKey(draftProfileName), e.target.value);
                 }}
               />
             </div>

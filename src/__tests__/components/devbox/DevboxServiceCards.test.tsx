@@ -212,19 +212,15 @@ describe('DevboxServiceCards inline actions', () => {
     expect(host.querySelector('button')).toBeNull();
   });
 
-  it('host services 0/0 renders neutral gray with no data', () => {
+  it('host services 0/0 collapses into the off-by-configuration line', () => {
     const cards: DevboxVitalCard[] = [
       ...overviewFixture.cards,
       { id: 'host_services', title: 'Host services', value: '0/0', tone: 'ok', updatedAt: null },
     ];
     renderCards({ cards });
 
-    const host = screen.getByTestId('devbox-service-host_services');
-    expect(host.querySelector('.bg-slate-500')).toBeTruthy();
-    expect(screen.getByTestId('devbox-service-value-host_services').className).toContain(
-      'text-slate-400',
-    );
-    expect(screen.getByTestId('devbox-service-value-host_services').textContent).toBe('no services');
+    expect(screen.queryByTestId('devbox-service-host_services')).toBeNull();
+    expect(screen.getByTestId('devbox-services-collapsed').textContent).toContain('Host services');
   });
 
   it('host services 1/2 renders the alive-of-total count', () => {

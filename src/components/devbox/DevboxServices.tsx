@@ -37,6 +37,7 @@ import { devboxIngressModeLabel } from './labels';
 import { vitalStateLabelKey, type VitalState } from './state';
 import type { DevboxTab, UseDevboxConnectResult } from './useDevboxConnect';
 import { serializeProfileWrite } from './profileWriteLock';
+import { humanizeDevboxError } from './humanError';
 
 const LOCKED_GATEWAY_SERVERS = ['stitch-manager', 'lgm', 'ssh', 'playwright'] as const;
 const COCKPIT_PORT = 8793;
@@ -588,7 +589,13 @@ export function DevboxServices({
             ) : (
               <div className="flex flex-col gap-1.5">
                 {gatewayLoading && <p className="text-2xs text-slate-500">{t('devboxPage.connectLoading')}</p>}
-                {gatewayError !== null && <Alert variant="danger" message={gatewayError} />}
+                {gatewayError !== null && (
+                  <Alert
+                    variant="danger"
+                    title={t('devboxPage.servicesGatewayErrorTitle')}
+                    message={humanizeDevboxError(gatewayError)}
+                  />
+                )}
                 {gatewayRows.map(row => (
                   <div
                     key={row.name}

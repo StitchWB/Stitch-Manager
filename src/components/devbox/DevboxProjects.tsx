@@ -58,6 +58,32 @@ function listLength(value: unknown): number {
   return Array.isArray(value) ? value.length : 0;
 }
 
+// OPENCODE_MCP_PERMISSIONS приходит сырым opencode-форматом
+// ("write","allow","bash","allow",…) — пользователю показываем
+// компактные пары tool ✓/?/✗ вместо машинного repr
+const PERMISSION_MARKS: Record<string, string> = { allow: '✓', ask: '?', deny: '✗' };
+
+export function formatMcpPermissions(raw: string): string {
+  const tokens = raw
+    .replace(/[()"]/g, '')
+    .split(',')
+    .map(token => token.trim())
+    .filter(token => token !== '');
+  const parts: string[] = [];
+  for (let index = 0; index + 1 < tokens.length; index += 2) {
+    const mark = PERMISSION_MARKS[tokens[index + 1]] ?? tokens[index + 1];
+    parts.push(`${tokens[index]} ${mark}`);
+  }
+  return parts.length > 0 ? parts.join(' · ') : raw;
+}
+
+const ENV_LABEL_KEYS: Record<string, string> = {
+  INGRESS_MODE: 'devboxPage.projectsEnvIngress',
+  JOB_TIMEOUT_SECONDS: 'devboxPage.projectsEnvTimeout',
+  EGRESS_CONTAINER: 'devboxPage.projectsEnvEgress',
+  OPENCODE_MCP_PERMISSIONS: 'devboxPage.projectsEnvPermissions',
+};
+
 function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
@@ -413,21 +439,30 @@ export function DevboxProjects({
                       <span className="font-mono text-slate-400">TOOLCHAIN</span>
                       <span className="min-w-0 truncate text-slate-200">{toolchain || '—'}</span>
                     </div>
-                    {envRows.map(entry => (
-                      <div
-                        key={entry.key}
-                        className="flex items-center justify-between gap-2 text-2xs"
-                        data-testid={`devbox-project-env-${entry.key}`}
-                      >
-                        <span className="shrink-0 font-mono text-slate-400">{entry.key}</span>
-                        <span
-                          className="min-w-0 truncate text-slate-200"
-                          title={entry.value}
+                    {envRows.map(entry => {
+                      const labelKey = ENV_LABEL_KEYS[entry.key];
+                      const display =
+                        entry.key === 'OPENCODE_MCP_PERMISSIONS' && entry.value !== ''
+                          ? formatMcpPermissions(entry.value)
+                          : entry.value || '—';
+                      return (
+                        <div
+                          key={entry.key}
+                          className="flex items-center justify-between gap-2 text-2xs"
+                          data-testid={`devbox-project-env-${entry.key}`}
                         >
-                          {entry.value || '—'}
-                        </span>
-                      </div>
-                    ))}
+                          <span className="shrink-0 text-slate-400">
+                            {labelKey !== undefined ? t(labelKey) : entry.key}
+                          </span>
+                          <span
+                            className="min-w-0 truncate text-slate-200"
+                            title={entry.value}
+                          >
+                            {display}
+                          </span>
+                        </div>
+                      );
+                    })}
                     <div className="flex items-center justify-between gap-2 text-2xs">
                       <span className="font-mono text-slate-400">PREVIEW_ORIGIN</span>
                       <span className="min-w-0 truncate text-slate-200" title={previewOrigin}>

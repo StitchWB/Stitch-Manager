@@ -7,7 +7,6 @@ import { cn } from '@/lib/utils';
 import {
   devboxIngressControl,
   devboxStackStart,
-  devboxTime,
   devboxWatchdogControl,
   type DevboxAccepted,
   type DevboxOverviewGateway,
@@ -76,10 +75,29 @@ export function DevboxServiceCards({
   busy,
   onAction,
 }: DevboxServiceCardsProps) {
+  // runner без runner-команд и host-services без сервисов — не поломка,
+  // а норма конфигурации: сворачиваем их в одну серую строку вместо
+  // полноценных пилюль, которые читаются как «половина системы лежит»
+  const collapsedNames: string[] = [];
+  const collapsedIds = new Set<string>();
+  for (const service of SERVICES) {
+    if (service.id !== 'runner' && service.id !== 'host_services') continue;
+    const card = findVitalCard(cards, service.id);
+    if (card === null) continue;
+    const state = cardVitalState(card, service.id);
+    const count = service.id === 'host_services' ? parseHostCount(card.value) : null;
+    const byDesign = state === 'disabled' || (count !== null && count.recorded === 0);
+    if (byDesign) {
+      collapsedIds.add(service.id);
+      collapsedNames.push(devboxLabel(card.title));
+    }
+  }
+
   return (
     <DevboxSection title={t('devboxPage.sectionOverview')} testId="devbox-services">
       <div className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]">
         {SERVICES.map(service => {
+          if (collapsedIds.has(service.id)) return null;
           const card =
             service.id === 'gateway'
               ? gatewayVital(gateway, t(service.nameKey))
@@ -89,8 +107,6 @@ export function DevboxServiceCards({
           const name = card ? devboxLabel(card.title) : t(service.nameKey);
           const hint = card?.hint ? devboxLabel(card.hint) : null;
           const tip = hint ? `${t(service.tipKey)} · ${hint}` : t(service.tipKey);
-          const updatedAt = card?.updatedAt;
-
 let valueText: string;
           if (card === null) {
             valueText = '—';
@@ -205,17 +221,17 @@ onClick={() =>
                     </span>
                   ) : null}
                 </span>
-                {updatedAt !== null && updatedAt !== undefined && updatedAt !== '' && (
-                  <span className="shrink-0 text-2xs text-slate-500">
-                    {devboxTime(updatedAt)}
-                  </span>
-                )}
                 {action && <span className="ml-auto shrink-0">{action}</span>}
               </div>
             </Tooltip>
           );
         })}
       </div>
+      {collapsedNames.length > 0 && (
+        <span className="mt-2 text-2xs text-slate-500" data-testid="devbox-services-collapsed">
+          {t('devboxPage.servicesCollapsedByDesign', { list: collapsedNames.join(' · ') })}
+        </span>
+      )}
     </DevboxSection>
   );
 }

@@ -80,6 +80,7 @@ export const DEVBOX_TOTAL_TOOLS = 16;
 const CHECK_TIMEOUT_MS = 90_000;
 const PROBE_RETRY_DELAY_MS = 45_000;
 const PROBE_RETRY_LIMIT = 8;
+const PROBE_REVALIDATE_MS = 10 * 60_000;
 
 const TOKEN_DEFS: ReadonlyArray<TokenDefinition> = [
   {
@@ -468,24 +469,23 @@ export function useDevboxConnect({
     void runCheck();
   }, [envLoading, checking, savedSignature, runCheck]);
 
-  // туннель поднимается минутами после старта стека — failed-проба,
-  // снятая в момент холодного туннеля, не должна висеть вечно:
-  // перепроверяем с паузой, пока не придёт ok (с капом попыток;
-  // счётчик сбрасывается успехом или сменой сигнатуры)
+  // проба устаревает в обе стороны: failed, снятая на холодном туннеле,
+  // врёт «не работает» вечно, а успешная клянётся «работает» спустя часы —
+  // поэтому failed перепроверяем с паузой (с капом попыток), а ok
+  // ревалидируем медленно; счётчик сбрасывается сменой сигнатуры
   useEffect(() => {
     if (checking || probe === null) return;
-    if (probe.result.ok === true) {
-      probeRetriesRef.current = { signature: probe.signature, count: 0 };
-      return;
-    }
     if (probeRetriesRef.current.signature !== probe.signature) {
       probeRetriesRef.current = { signature: probe.signature, count: 0 };
     }
-    if (probeRetriesRef.current.count >= PROBE_RETRY_LIMIT) return;
+    const isOk = probe.result.ok === true;
+    if (isOk) probeRetriesRef.current.count = 0;
+    if (!isOk && probeRetriesRef.current.count >= PROBE_RETRY_LIMIT) return;
+    const delay = isOk ? PROBE_REVALIDATE_MS : PROBE_RETRY_DELAY_MS;
     const timer = window.setTimeout(() => {
-      probeRetriesRef.current.count += 1;
+      if (!isOk) probeRetriesRef.current.count += 1;
       void runCheck();
-    }, PROBE_RETRY_DELAY_MS);
+    }, delay);
     return () => window.clearTimeout(timer);
   }, [checking, probe, runCheck]);
 
