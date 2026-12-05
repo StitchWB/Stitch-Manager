@@ -37,6 +37,7 @@ import type { UseDevboxConnectResult } from './useDevboxConnect';
 
 const RECENT_LIMIT = 6;
 const JOBS_LIMIT = 10;
+const STALE_EVENTS_SECONDS = 30 * 60;
 
 const JOB_STATUS_KEY: Record<string, string> = {
   running: 'devboxPage.eventStatusRunning',
@@ -72,11 +73,16 @@ const TONE_CLASSES: Record<DevboxEventTone, string> = {
   other: 'text-slate-500',
 };
 
-function startedSeconds(value: string | number): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
+function startedSeconds(value: string | number | null | undefined): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return value > 10_000_000_000 ? value / 1000 : value;
+  }
   if (typeof value === 'string') {
     const asNumber = Number(value);
-    if (value.trim() !== '' && Number.isFinite(asNumber)) return asNumber;
+    if (value.trim() !== '' && Number.isFinite(asNumber)) {
+      return asNumber > 10_000_000_000 ? asNumber / 1000 : asNumber;
+    }
     const parsed = Date.parse(value);
     return Number.isNaN(parsed) ? null : parsed / 1000;
   }
@@ -331,7 +337,21 @@ export function DevboxAgent({
           {recentEvents.length === 0 ? (
             <EmptyState compact icon={Activity} title={t('devboxPage.agentRecentEmpty')} />
           ) : (
-            recentEvents.map((row, index) => {
+            <>
+              {(() => {
+                const newestMs = recentEvents
+                  .map(row => startedSeconds(row.ts))
+                  .filter((value): value is number => value !== null)
+                  .sort((a, b) => b - a)[0];
+                const isStale =
+                  newestMs === undefined || Date.now() / 1000 - newestMs > STALE_EVENTS_SECONDS;
+                return isStale ? (
+                  <span className="pb-1 text-2xs text-slate-500" data-testid="devbox-agent-recent-stale">
+                    {t('devboxPage.agentRecentStale')}
+                  </span>
+                ) : null;
+              })()}
+              {recentEvents.map((row, index) => {
               const tone = devboxEventTone(row);
               const Icon = TONE_ICONS[tone];
               return (
@@ -354,7 +374,8 @@ export function DevboxAgent({
                   <span className="truncate">{devboxEventText(row)}</span>
                 </div>
               );
-            })
+              })}
+            </>
           )}
         </DevboxSection>
       </div>

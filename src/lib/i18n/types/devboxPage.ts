@@ -332,6 +332,7 @@ export interface DevboxPageTranslations {
     stateDisabled: string;
     serviceHostCount: string;
     serviceHostNone: string;
+    servicesCollapsedByDesign: string;
     headerMore: string;
     dateToday: string;
     dateYesterday: string;
@@ -742,6 +743,7 @@ export interface DevboxPageTranslations {
     agentJobQueued: string;
     agentRecentTitle: string;
     agentRecentEmpty: string;
+    agentRecentStale: string;
     servicesFocusTitle: string;
     servicesCapabilitiesTitle: string;
     servicesRunnerTitle: string;
@@ -784,6 +786,7 @@ export interface DevboxPageTranslations {
     projectsSummaryPortsValue: string;
     projectsSummaryItems: string;
     projectsEnvTitle: string;
+    projectsEnvIngress: string;
     projectsEnvTimeout: string;
     projectsEnvEgress: string;
     projectsEnvPermissions: string;
@@ -812,6 +815,7 @@ export interface DevboxPageTranslations {
     servicesGatewaySave: string;
     servicesGatewaySaving: string;
     servicesGatewaySaveFailed: string;
+    servicesGatewayErrorTitle: string;
     servicesGatewayProfileMissing: string;
     servicesGatewayAllowPlaceholder: string;
     servicesManifestMissing: string;

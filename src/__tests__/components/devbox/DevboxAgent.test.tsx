@@ -230,6 +230,23 @@ describe('DevboxAgent recent actions', () => {
     expect(cards[5].textContent).toContain('tool1');
   });
 
+  it('marks the feed as history when all events are older than 30 minutes', () => {
+    const staleTs = Math.floor(Date.now() / 1000) - 3600;
+    renderAgent({
+      events: [{ ts: staleTs, kind: 'tool_call', tool: 'bash', status: 'ok' }],
+    });
+    expect(screen.getByTestId('devbox-agent-recent-stale').textContent).toBe(
+      t('devboxPage.agentRecentStale'),
+    );
+  });
+
+  it('does not mark the feed as history when events are fresh', () => {
+    renderAgent({
+      events: [{ ts: Math.floor(Date.now() / 1000) - 60, kind: 'tool_call', tool: 'bash', status: 'ok' }],
+    });
+    expect(screen.queryByTestId('devbox-agent-recent-stale')).toBeNull();
+  });
+
   it('maps event tones without spinning awaiting-permission rows', () => {
     renderAgent({
       events: [

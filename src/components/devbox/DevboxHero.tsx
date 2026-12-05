@@ -15,7 +15,11 @@ import {
   type DevboxObserved,
   type DevboxVitalCard,
 } from '@/lib/backend/modules/devbox';
-import { readDevboxTaskDraft } from './DevboxPrompt';
+import {
+  readDevboxAcceptanceDraft,
+  readDevboxClientDraft,
+  readDevboxTaskDraft,
+} from './DevboxPrompt';
 import { stackVitalState } from './state';
 import type { UseDevboxConnectResult } from './useDevboxConnect';
 
@@ -167,9 +171,9 @@ export function DevboxHero({
     try {
       const payload = await devboxAgentPrompt({
         task: readDevboxTaskDraft(connect.activeProfile),
-        acceptance: '',
+        acceptance: readDevboxAcceptanceDraft(connect.activeProfile),
         reveal: true,
-        client: 'universal',
+        client: readDevboxClientDraft(connect.activeProfile),
       });
       await navigator.clipboard.writeText(payload.prompt);
       setCopied(true);
