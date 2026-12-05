@@ -35,7 +35,16 @@ export function RadioCard({
       )}
       {...buttonProps}
     >
-      <span className="text-xs font-medium text-white">{title}</span>
+      <span className="flex items-start gap-2">
+        <span
+          aria-hidden
+          className={cn(
+            'mt-0.5 h-3 w-3 shrink-0 rounded-full border transition-colors duration-150',
+            selected ? 'border-indigo-300 bg-indigo-400' : 'border-white/30 bg-transparent',
+          )}
+        />
+        <span className="min-w-0 flex-1 text-xs font-medium text-white">{title}</span>
+      </span>
       {description ? <span className="text-2xs text-slate-400">{description}</span> : null}
     </button>
   );

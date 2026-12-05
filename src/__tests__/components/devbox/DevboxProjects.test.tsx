@@ -227,6 +227,13 @@ describe('DevboxProjects card actions', () => {
     });
   });
 
+  it('hides the Use action on the already-active card', () => {
+    renderProjects();
+
+    expect(screen.queryByTestId('devbox-profile-use-midsai')).toBeNull();
+    expect(screen.getByTestId('devbox-profile-use-example-simple')).toBeTruthy();
+  });
+
   it('makes a project active from its card Use action', async () => {
     invokeMock.mockImplementation(devboxRouter(pageRoutes()));
     renderProjects({ overviewCards: overviewFixture.cards });

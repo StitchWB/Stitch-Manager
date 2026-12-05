@@ -63,7 +63,36 @@ function listLength(value: unknown): number {
 // компактные пары tool ✓/?/✗ вместо машинного repr
 const PERMISSION_MARKS: Record<string, string> = { allow: '✓', ask: '?', deny: '✗' };
 
+function markFor(verdict: string): string {
+  return PERMISSION_MARKS[verdict] ?? verdict;
+}
+
+function summarizeToolValue(value: unknown): string {
+  if (typeof value === 'string') return markFor(value);
+  if (value !== null && typeof value === 'object') {
+    // вложенные glob-правила: выигрывает последнее подходящее — показываем
+    // вердикт «*» как базовый; deny-исключения помечаем знаком вопроса
+    const entries = Object.entries(value as Record<string, unknown>);
+    const star = entries.find(([pattern]) => pattern === '*');
+    if (star !== undefined && typeof star[1] === 'string') return markFor(star[1]);
+    const first = entries.find(([, verdict]) => typeof verdict === 'string');
+    if (first !== undefined) return markFor(first[1] as string);
+  }
+  return '?';
+}
+
 export function formatMcpPermissions(raw: string): string {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      const parts = Object.entries(parsed as Record<string, unknown>).map(
+        ([tool, value]) => `${tool} ${summarizeToolValue(value)}`,
+      );
+      if (parts.length > 0) return parts.join(' · ');
+    }
+  } catch {
+    // не JSON — пробуем legacy-формат ниже
+  }
   const tokens = raw
     .replace(/[()"]/g, '')
     .split(',')
@@ -286,7 +315,7 @@ export function DevboxProjects({
         </GlassCard>
       ) : (
         <div
-          className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(220px,1fr))]"
+          className="grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(270px,1fr))]"
           data-testid="devbox-projects-grid"
         >
           {rows.map(row => {
@@ -355,16 +384,18 @@ export function DevboxProjects({
                       ? t('devboxPage.restart')
                       : t('devboxPage.controlStart')}
                   </Button>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={busy || row.active}
-                    data-testid={`devbox-profile-use-${row.name}`}
-                    title={t('devboxPage.tipUse')}
-                    onClick={() => onAction(devboxProfileUse(row.name))}
-                  >
-                    {t('devboxPage.controlUse')}
-                  </Button>
+                  {!row.active && (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={busy}
+                      data-testid={`devbox-profile-use-${row.name}`}
+                      title={t('devboxPage.tipUse')}
+                      onClick={() => onAction(devboxProfileUse(row.name))}
+                    >
+                      {t('devboxPage.controlUse')}
+                    </Button>
+                  )}
                   <IconButton
                     size="sm"
                     aria-label={t('devboxPage.duplicateProfile')}

@@ -741,7 +741,7 @@ export function DevboxConnect({ connect, busy, showTokens = true, showChecks = t
                   caption={t('devboxPage.connectFieldReliabilityHelp')}
                   testId="devbox-connect-reliability"
                 >
-                  <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <div className="grid grid-cols-1 gap-3 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.4fr)_minmax(0,0.8fr)]">
                     <Input
                       label={t('devboxPage.connectTimeoutTitle')}
                       hint={t('devboxPage.connectTimeoutHint', { minutes: connect.timeoutMinutes })}
@@ -823,6 +823,32 @@ export function DevboxConnect({ connect, busy, showTokens = true, showChecks = t
                           copyable={false}
                           maxHeight={160}
                         />
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-3" data-testid="devbox-connect-cockpit">
+                        <p className="min-w-0 text-2xs text-slate-400">{t('devboxPage.connectCockpitHint')}</p>
+                        <Button
+                          size="xs"
+                          variant="secondary"
+                          disabled={busy}
+                          data-testid="devbox-connect-cockpit-open"
+                          onClick={() => {
+                            void connect.openCockpit().then(url => {
+                              if (url === null) {
+                                appToast.error(t('devboxPage.connectCockpitOpen'));
+                                return;
+                              }
+                              window.open(url, '_blank', 'noopener,noreferrer');
+                              toast.success(t('devboxPage.toastCockpitDone'), {
+                                action: {
+                                  label: t('devboxPage.toastCockpitOpen'),
+                                  onClick: () => window.open(url, '_blank', 'noopener,noreferrer'),
+                                },
+                              });
+                            });
+                          }}
+                        >
+                          {t('devboxPage.connectCockpitOpen')}
+                        </Button>
                       </div>
                     </div>
                   </CollapsibleSection>
@@ -1112,34 +1138,6 @@ export function DevboxConnect({ connect, busy, showTokens = true, showChecks = t
                   </DevboxSection>
                 )}
 
-                <DevboxSection title={t('devboxPage.connectCockpitOpen')} testId="devbox-connect-cockpit">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <p className="min-w-0 text-2xs text-slate-400">{t('devboxPage.connectCockpitHint')}</p>
-                    <Button
-                      size="xs"
-                      variant="secondary"
-                      disabled={busy}
-                      data-testid="devbox-connect-cockpit-open"
-                      onClick={() => {
-                        void connect.openCockpit().then(url => {
-                          if (url === null) {
-                            appToast.error(t('devboxPage.connectCockpitOpen'));
-                            return;
-                          }
-                          window.open(url, '_blank', 'noopener,noreferrer');
-                          toast.success(t('devboxPage.toastCockpitDone'), {
-                            action: {
-                              label: t('devboxPage.toastCockpitOpen'),
-                              onClick: () => window.open(url, '_blank', 'noopener,noreferrer'),
-                            },
-                          });
-                        });
-                      }}
-                    >
-                      {t('devboxPage.connectCockpitOpen')}
-                    </Button>
-                  </div>
-                </DevboxSection>
               </div>
             </div>
           </div>

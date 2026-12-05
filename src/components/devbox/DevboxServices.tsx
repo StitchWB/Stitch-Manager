@@ -132,7 +132,13 @@ function ingressBase(url: string): string {
 }
 
 function portLabel(value: number | [number, number]): string {
-  return Array.isArray(value) ? `${value[0]}-${value[1]}` : String(value);
+  // данные профиля бывают reversed (6700-4480) — показываем min-max
+  if (Array.isArray(value)) {
+    const lo = Math.min(value[0], value[1]);
+    const hi = Math.max(value[0], value[1]);
+    return `${lo}-${hi}`;
+  }
+  return String(value);
 }
 
 function coversCockpit(start: number, end: number): boolean {
