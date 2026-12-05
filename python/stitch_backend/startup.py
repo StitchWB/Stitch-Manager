@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import TYPE_CHECKING
+from typing import Any, TYPE_CHECKING
 
 if TYPE_CHECKING:
     from stitch_backend.config import Settings
@@ -573,20 +573,33 @@ async def restore_compression_config() -> None:
 
 
 async def start_gateway_workers() -> None:
-    try:
-        from stitch_backend.domains.ai_gateway.discovery_worker import DiscoveryWorker
-        from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
-        await DiscoveryWorker.start(interval_seconds=3600)
-        await ProbeWorker.start(interval_seconds=300)
-        from stitch_backend.domains.ai_gateway.velly_bridge import VellyBridgeWorker
+    # Each worker starts behind its own guard: a single failure must not take
+    # the whole gateway supervision down — silent total death is how the
+    # catalog went stale unnoticed in the first place.
+    async def _start_one(name: str, starter: Any) -> bool:
+        try:
+            await starter()
+            return True
+        except Exception as _exc:
+            logger.warning("AI Gateway worker %s failed to start: %s", name, _exc)
+            return False
 
-        await VellyBridgeWorker.start()
-        from stitch_backend.domains.ai_gateway.plugin_bridge import PluginBridgeWorker
+    from stitch_backend.domains.ai_gateway.discovery_worker import DiscoveryWorker
+    from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
+    from stitch_backend.domains.ai_gateway.velly_bridge import VellyBridgeWorker
+    from stitch_backend.domains.ai_gateway.plugin_bridge import PluginBridgeWorker
 
-        await PluginBridgeWorker.start()
-        logger.info("AI Gateway workers started (discovery=3600s, probe=300s, velly=10s, plugin-bridge=10s)")
-    except Exception as _exc:
-        logger.warning("AI Gateway workers init skipped: %s", _exc)
+    started = []
+    for name, starter in (
+        ("discovery", lambda: DiscoveryWorker.start(interval_seconds=3600)),
+        ("probe", lambda: ProbeWorker.start(interval_seconds=300)),
+        ("velly-bridge", VellyBridgeWorker.start),
+        ("plugin-bridge", PluginBridgeWorker.start),
+    ):
+        if await _start_one(name, starter):
+            started.append(name)
+    if started:
+        logger.info("AI Gateway workers started: %s", ", ".join(started))
 
 
 async def emit_app_started(settings: Settings) -> None:
