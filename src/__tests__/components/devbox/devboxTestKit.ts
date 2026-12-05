@@ -146,13 +146,21 @@ export function promptWithClient(fixture: DevboxAgentPrompt, client = 'universal
 }
 
 export function agentPromptRoute(
-  revealed: DevboxAgentPrompt = revealedAgentPromptFixture,
   masked: DevboxAgentPrompt = maskedAgentPromptFixture,
 ): DevboxRouteHandler {
   return (p: Record<string, unknown>) => {
-    const base = p.reveal === true ? revealed : masked;
     const client = typeof p.client === 'string' && p.client !== '' ? p.client : 'universal';
-    return { ...base, prompt: promptWithClient(base, client) };
+    return { ...masked, prompt: promptWithClient(masked, client) };
+  };
+}
+
+// reveal — отдельная privileged-команда плагина, не параметр agent_prompt
+export function agentPromptRevealRoute(
+  revealed: DevboxAgentPrompt = revealedAgentPromptFixture,
+): DevboxRouteHandler {
+  return (p: Record<string, unknown>) => {
+    const client = typeof p.client === 'string' && p.client !== '' ? p.client : 'universal';
+    return { ...revealed, prompt: promptWithClient(revealed, client) };
   };
 }
 
@@ -199,6 +207,7 @@ export function pageRoutes(overrides: DevboxRoutes = {}): DevboxRoutes {
     profiles_list: profilesFixture,
     logs: { sources: [] },
     agent_prompt: agentPromptRoute(),
+    agent_prompt_reveal: agentPromptRevealRoute(),
     ...overrides,
   };
 }
@@ -408,9 +417,10 @@ export function connectRoutes(overrides: DevboxRoutes = {}): DevboxRoutes {
     env_get: { entries: connectEnvEntries },
     env_set: { valid: true, errors: [], restart: [] },
     connection_check: connectionOkFixture,
-    handoff_block: (p: Record<string, unknown>) =>
-      p.reveal === true ? revealedHandoffFixture : maskedHandoffFixture,
-    agent_prompt: agentPromptRoute(revealedConnectPromptFixture, maskedConnectPromptFixture),
+    handoff_block: maskedHandoffFixture,
+    handoff_reveal: revealedHandoffFixture,
+    agent_prompt: agentPromptRoute(maskedConnectPromptFixture),
+    agent_prompt_reveal: agentPromptRevealRoute(revealedConnectPromptFixture),
     profile_get: { json: connectProfileJson, valid: true, errors: [] },
     profile_put: { valid: true, errors: [] },
     watchdog_control: { accepted: true, actionId: 'act-watchdog' },

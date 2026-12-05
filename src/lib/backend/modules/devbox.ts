@@ -432,10 +432,13 @@ export function devboxAgentPrompt(params: {
   reveal: boolean;
   client: string;
 }): Promise<DevboxAgentPrompt> {
-  const args: Record<string, unknown> = { reveal: params.reveal, client: params.client };
+  // reveal это отдельная privileged-команда на стороне плагина, а не параметр:
+  // agent_prompt/handoff_block сознательно игнорируют любые флаги раскрытия
+  const args: Record<string, unknown> = { client: params.client };
   if (params.task !== '') args.task = params.task;
   if (params.acceptance !== '') args.acceptance = params.acceptance;
-  return safeInvoke<DevboxAgentPrompt>(`${NS}.agent_prompt`, args, NO_CACHE);
+  const command = params.reveal ? `${NS}.agent_prompt_reveal` : `${NS}.agent_prompt`;
+  return safeInvoke<DevboxAgentPrompt>(command, args, NO_CACHE);
 }
 
 export interface DevboxHandoffBlock {
@@ -444,7 +447,8 @@ export interface DevboxHandoffBlock {
 }
 
 export function devboxHandoffBlock(reveal = false): Promise<DevboxHandoffBlock> {
-  return safeInvoke<DevboxHandoffBlock>(`${NS}.handoff_block`, { reveal }, NO_CACHE);
+  const command = reveal ? `${NS}.handoff_reveal` : `${NS}.handoff_block`;
+  return safeInvoke<DevboxHandoffBlock>(command, {}, NO_CACHE);
 }
 
 export interface DevboxObserved<T> {
