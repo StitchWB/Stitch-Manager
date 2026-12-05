@@ -58,6 +58,8 @@ interface GatewayRowState {
   locked: boolean;
   valid: boolean;
   error: string | null;
+  denied: boolean;
+  trust: boolean;
 }
 
 interface RunnerRow {
@@ -73,8 +75,10 @@ function lockedGatewayRows(names: Iterable<string> = LOCKED_GATEWAY_SERVERS): Ga
     mode: 'readonly',
     allow: '',
     locked: true,
-    valid: true,
-    error: null,
+    valid: false,
+    error: t('devboxPage.servicesGatewayNotConfigured'),
+    denied: true,
+    trust: false,
   }));
 }
 
@@ -202,21 +206,21 @@ export function DevboxServices({
       for (const candidate of payload.candidates) {
         if (candidate.denied === true) lockedNames.add(candidate.name);
       }
-      const current = new Map<string, { mode: 'readonly' | 'full'; allow: string }>();
+      const current = new Map<string, { mode: 'readonly' | 'full'; allow: string; trust?: boolean }>();
       for (const item of exposed) {
         if (item === null || typeof item !== 'object') continue;
         const row = item as Record<string, unknown>;
-        if (typeof row.name !== 'string' || row.name === '' || lockedNames.has(row.name)) continue;
+        if (typeof row.name !== 'string' || row.name === '') continue;
         current.set(row.name, {
           mode: row.mode === 'full' ? 'full' : 'readonly',
           allow: Array.isArray(row.tool_allow)
             ? row.tool_allow.filter((tool): tool is string => typeof tool === 'string').join(', ')
             : '',
+          trust: row.trust === true,
         });
       }
       const rows: GatewayRowState[] = [];
       for (const candidate of payload.candidates) {
-        if (lockedNames.has(candidate.name)) continue;
         const selected = current.get(candidate.name);
         rows.push({
           name: candidate.name,
@@ -226,13 +230,17 @@ export function DevboxServices({
           locked: false,
           valid: candidate.valid !== false,
           error: candidate.error ?? null,
+          denied: candidate.denied === true || lockedNames.has(candidate.name),
+          trust: selected?.trust === true,
         });
       }
       for (const [name, selected] of current) {
         if (rows.some(row => row.name === name)) continue;
-        rows.push({ name, enabled: true, mode: selected.mode, allow: selected.allow, locked: false, valid: true, error: null });
+        rows.push({ name, enabled: true, mode: selected.mode, allow: selected.allow, locked: false, valid: true, error: null, denied: false, trust: false });
       }
-      setGatewayRows([...rows, ...lockedGatewayRows(lockedNames)]);
+      const merged = rows.map(row => ({ ...row, locked: row.denied && !row.trust }));
+      const present = new Set(merged.map(row => row.name));
+      setGatewayRows([...merged, ...lockedGatewayRows([...lockedNames].filter(name => !present.has(name)))]);
       if (typeof payload.error === 'string' && payload.error !== '') setGatewayError(payload.error);
     } catch (err) {
       setGatewayRows(lockedGatewayRows());
@@ -323,6 +331,7 @@ export function DevboxServices({
               .split(',')
               .map(tool => tool.trim())
               .filter(Boolean),
+            ...(row.denied && row.trust ? { trust: true } : {}),
           }));
       });
       if (error === null) {
@@ -343,6 +352,14 @@ export function DevboxServices({
 
   const updateGateway = (name: string, patch: Partial<GatewayRowState>) => {
     setGatewayRows(prev => prev.map(row => (row.name === name && !row.locked ? { ...row, ...patch } : row)));
+  };
+
+  // осознанный opt-in: пользователь явно подтверждает экспорт denied-сервера —
+  // дальше строка живёт как обычная, а в профиль пишется trust: true
+  const unlockGateway = (name: string) => {
+    setGatewayRows(prev =>
+      prev.map(row => (row.name === name ? { ...row, locked: false, trust: true } : row)),
+    );
   };
 
   const savePorts = async (nextAllowed: number[], nextRanges: Array<[number, number]>) => {
@@ -639,6 +656,27 @@ export function DevboxServices({
                     {row.locked && (
                       <Badge size="sm" variant="danger" data-testid={`devbox-services-gateway-${row.name}-locked`}>
                         {t('devboxPage.servicesGatewayHardDeny')}
+                      </Badge>
+                    )}
+                    {row.locked && row.valid && (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        data-testid={`devbox-services-gateway-${row.name}-unlock`}
+                        title={t('devboxPage.servicesGatewayUnlockHint')}
+                        onClick={() => unlockGateway(row.name)}
+                      >
+                        {t('devboxPage.servicesGatewayUnlock')}
+                      </Button>
+                    )}
+                    {row.denied && row.trust && !row.locked && (
+                      <Badge
+                        size="sm"
+                        variant="warning"
+                        className="normal-case"
+                        data-testid={`devbox-services-gateway-${row.name}-trusted`}
+                      >
+                        {t('devboxPage.servicesGatewayTrusted')}
                       </Badge>
                     )}
                     {!row.valid && (

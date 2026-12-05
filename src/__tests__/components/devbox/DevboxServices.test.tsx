@@ -213,6 +213,47 @@ describe('DevboxServices capabilities', () => {
     }
   });
 
+  it('unlocks a denied server consciously and saves it with trust', async () => {
+    renderServices();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('devbox-services-gateway-stitch-manager-unlock')).toBeTruthy();
+    });
+    // серверы, отсутствующие в конфиге opencode, разблокировать нельзя — нечего экспортировать
+    expect(screen.queryByTestId('devbox-services-gateway-lgm-unlock')).toBeNull();
+    expect(screen.getByTestId('devbox-services-gateway-lgm').textContent).toContain(
+      t('devboxPage.servicesGatewayNotConfigured'),
+    );
+
+    fireEvent.click(screen.getByTestId('devbox-services-gateway-stitch-manager-unlock'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('devbox-services-gateway-stitch-manager-trusted')).toBeTruthy();
+    });
+    const toggle = screen
+      .getByTestId('devbox-services-gateway-stitch-manager-toggle')
+      .querySelector('input') as HTMLInputElement;
+    expect(toggle.disabled).toBe(false);
+
+    fireEvent.click(toggle);
+    fireEvent.change(screen.getByTestId('devbox-services-gateway-stitch-manager-allow'), {
+      target: { value: 'status' },
+    });
+    fireEvent.click(screen.getByTestId('devbox-services-gateway-save'));
+
+    await waitFor(() => {
+      expect(devboxCallArgs(invokeMock, 'profile_put')).toHaveLength(1);
+    });
+    const payload = JSON.parse(String(devboxCallArgs(invokeMock, 'profile_put')[0].json)) as {
+      exposed_mcps: Array<{ name: string; trust?: boolean }>;
+    };
+    const trusted = payload.exposed_mcps.find(row => row.name === 'stitch-manager');
+    expect(trusted?.trust).toBe(true);
+    // недоверенные серверы trust не получают
+    const plain = payload.exposed_mcps.find(row => row.name === 'context7');
+    expect(plain?.trust).toBeUndefined();
+  });
+
   it('loads candidates and saves the allowlisted gateway policy', async () => {
     renderServices();
 

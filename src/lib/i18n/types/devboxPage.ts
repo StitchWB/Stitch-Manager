@@ -813,6 +813,10 @@ export interface DevboxPageTranslations {
     servicesGatewayCaption: string;
     servicesGatewayHardDeny: string;
     servicesGatewayInvalid: string;
+    servicesGatewayUnlock: string;
+    servicesGatewayUnlockHint: string;
+    servicesGatewayTrusted: string;
+    servicesGatewayNotConfigured: string;
     servicesGatewayRestartHint: string;
     servicesGatewaySave: string;
     servicesGatewaySaving: string;
