@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from stitch_backend.config import Settings
@@ -585,9 +585,9 @@ async def start_gateway_workers() -> None:
             return False
 
     from stitch_backend.domains.ai_gateway.discovery_worker import DiscoveryWorker
+    from stitch_backend.domains.ai_gateway.plugin_bridge import PluginBridgeWorker
     from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
     from stitch_backend.domains.ai_gateway.velly_bridge import VellyBridgeWorker
-    from stitch_backend.domains.ai_gateway.plugin_bridge import PluginBridgeWorker
 
     started = []
     for name, starter in (
