@@ -88,6 +88,14 @@ QUOTA_PROBE_INTERVAL_SECONDS = 600
 _QUOTA_PROBE_CONCURRENCY = 4
 _QUOTA_ADAPTER_TYPE = "openai_compatible"
 
+# Hard budget per pass, same rationale as DiscoveryWorker: the write pool is
+# size-1, so a stuck acquisition otherwise hangs the worker silently forever
+# (this was the live failure mode — a warmup pass stuck 25+ minutes with zero
+# writes and zero logs).  A pass probing dozens of credentials at bounded
+# concurrency legitimately takes minutes, so the budget sits far above any
+# healthy pass yet far below the "looks dead" horizon.
+PASS_TIMEOUT_SECONDS = 15 * 60
+
 # ── Exact-model role-target probes (spec §6C) ───────────────────────────────
 # Recovery of quarantined/demoted role targets is probe-driven ONLY: there is
 # no TTL resurrection.  Probes are rare, exact, budgeted and backed off — the
@@ -299,6 +307,7 @@ class ProbeWorker:
     _interval_seconds: int = 300
     _nudge_event: asyncio.Event | None = None
     _last_pass_monotonic: float = 0.0
+    _last_pass_outcome: str = "never"
     # Out-of-band passes are bounded: a routing miss may hint the loop, but a
     # stream of misses must not turn into a probe storm.
     _NUDGE_MIN_INTERVAL_SECONDS = 60.0
@@ -355,6 +364,7 @@ class ProbeWorker:
         return {
             "running": cls._task is not None and not cls._task.done(),
             "intervalSeconds": cls._interval_seconds,
+            "lastPassOutcome": cls._last_pass_outcome,
         }
 
     # ── Loop ─────────────────────────────────────────────────────────────────
@@ -374,21 +384,39 @@ class ProbeWorker:
                     logger.info("ProbeWorker: out-of-band pass requested")
                 except TimeoutError:
                     pass
-                await cls._probe_all()
+                async with asyncio.timeout(PASS_TIMEOUT_SECONDS):
+                    await cls._probe_all()
                 cls._last_pass_monotonic = time.monotonic()
+                cls._last_pass_outcome = "ok"
             except asyncio.CancelledError:
                 raise
-            except Exception:
+            except TimeoutError:
+                cls._last_pass_outcome = "timeout"
+                logger.warning(
+                    "ProbeWorker pass exceeded %ds budget — abandoning pass, will retry",
+                    PASS_TIMEOUT_SECONDS,
+                )
+            except Exception as _exc:
+                cls._last_pass_outcome = f"error: {type(_exc).__name__}"
                 logger.exception("ProbeWorker loop error — will retry")
 
     @classmethod
     async def _warmup(cls) -> None:
         """Immediate probe pass on startup so the first client request has fresh metrics."""
         try:
-            await cls._probe_all(include_active=True)
+            async with asyncio.timeout(PASS_TIMEOUT_SECONDS):
+                await cls._probe_all(include_active=True)
+            cls._last_pass_outcome = "ok"
         except asyncio.CancelledError:
             raise
-        except Exception:
+        except TimeoutError:
+            cls._last_pass_outcome = "timeout"
+            logger.warning(
+                "ProbeWorker warmup exceeded %ds budget — abandoned",
+                PASS_TIMEOUT_SECONDS,
+            )
+        except Exception as _exc:
+            cls._last_pass_outcome = f"error: {type(_exc).__name__}"
             logger.exception("ProbeWorker warmup error")
 
     # ── Core probe logic ─────────────────────────────────────────────────────
