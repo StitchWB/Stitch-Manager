@@ -206,11 +206,30 @@ export function DevboxSettings({
       </SettingsDisclosure>
 
       <SettingsDisclosure
+        title={t('devboxPage.settingsSectionServices')}
+        icon={<Plug size={16} className="text-indigo-300" />}
+        testId="devbox-settings-services"
+      >
+        <DevboxServices
+          connect={connect}
+          cards={cards}
+          gateway={gateway}
+          busy={busy}
+          pendingPermissions={pendingPermissions}
+          onAction={onAction}
+          onOpenTab={onOpenTab}
+          onConfigureMcp={onConfigureMcp}
+          onChanged={onChanged}
+          embedded
+        />
+      </SettingsDisclosure>
+
+      <SettingsDisclosure
         title={t('devboxPage.settingsSectionDiagnostics')}
         icon={<Stethoscope size={16} className="text-emerald-300" />}
         testId="devbox-settings-diagnostics"
       >
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] p-3">
           <span className="text-2xs text-slate-400">{t('devboxPage.settingsDoctorHint')}</span>
           <Button
             size="xs"
@@ -226,18 +245,6 @@ export function DevboxSettings({
             {t('devboxPage.controlDoctor')}
           </Button>
         </div>
-        <DevboxServices
-          connect={connect}
-          cards={cards}
-          gateway={gateway}
-          busy={busy}
-          pendingPermissions={pendingPermissions}
-          onAction={onAction}
-          onOpenTab={onOpenTab}
-          onConfigureMcp={onConfigureMcp}
-          onChanged={onChanged}
-          embedded
-        />
       </SettingsDisclosure>
 
       <SettingsDisclosure

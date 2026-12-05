@@ -402,6 +402,7 @@ export interface DevboxPageTranslations {
     settingsCheck: string;
     settingsSectionConnection: string;
     settingsSectionTokens: string;
+    settingsSectionServices: string;
     settingsSectionDiagnostics: string;
     settingsSectionLogs: string;
     settingsDoctorHint: string;

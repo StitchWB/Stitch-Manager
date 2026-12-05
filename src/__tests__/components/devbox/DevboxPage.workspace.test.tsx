@@ -168,7 +168,7 @@ describe('Devbox page poll contract', () => {
     expect(screen.getByTestId('devbox-agent-job-j1').textContent).toContain('bash');
     expect(screen.getByText('rm -rf build/')).toBeTruthy();
 
-    await openSettingsSection('diagnostics');
+    await openSettingsSection('services');
     expect(screen.getByTestId('devbox-service-value-ingress').textContent).toBe('running');
 
     fireEvent.click(screen.getByTestId('devbox-settings-logs-toggle'));
@@ -648,12 +648,12 @@ describe('Devbox page header control bar', () => {
     expect(screen.queryByTestId('devbox-profile-new-name')).toBeNull();
   });
 
-  it('settings diagnostics contains capabilities and infrastructure without duplicate focus checks', async () => {
+  it('settings services contains capabilities and infrastructure without duplicate focus checks', async () => {
     render(<DevboxPage />);
-    await openSettingsSection('diagnostics');
+    await openSettingsSection('services');
 
     const settingsPanel = await screen.findByTestId('devbox-panel-settings');
-    const diagnostics = screen.getByTestId('devbox-settings-diagnostics');
+    const diagnostics = screen.getByTestId('devbox-settings-services');
     const gateway = screen.getByTestId('devbox-services-gateway');
     const manifest = screen.getByTestId('devbox-services-manifest');
     const infraCards = screen.getByTestId('devbox-services');
@@ -734,7 +734,7 @@ describe('Devbox page header control bar', () => {
       },
     });
     render(<DevboxPage />);
-    await openSettingsSection('diagnostics');
+    await openSettingsSection('services');
 
     expect(await screen.findByTestId('devbox-services-gateway-context7')).toBeTruthy();
     expect(devboxCallArgs(invokeMock, 'mcp_candidates')).toEqual([{ name: 'midsai' }]);
@@ -823,7 +823,7 @@ describe('Devbox page card normalization', () => {
       poll: devboxPollBundle({ overview: [{ title: 'Bridge', value: 'up' }] }),
     });
     render(<DevboxPage />);
-    await openSettingsSection('diagnostics');
+    await openSettingsSection('services');
 
     const bridge = await screen.findByTestId('devbox-service-value-bridge');
     expect(bridge.textContent).toBe('running');
@@ -849,7 +849,7 @@ describe('Devbox page card normalization', () => {
         }),
       });
       render(<DevboxPage />);
-      await openSettingsSection('diagnostics');
+      await openSettingsSection('services');
 
       expect(await screen.findByText('Ingress tunnel')).toBeTruthy();
       expect(screen.getByText('stitch-devbox.card.missing')).toBeTruthy();

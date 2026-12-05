@@ -103,7 +103,7 @@ describe('DevboxSettings structure', () => {
     fireEvent.click(screen.getByTestId('devbox-settings-tokens-toggle'));
     expect(screen.getByTestId('settings-tokens-stub')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('devbox-settings-diagnostics-toggle'));
+    fireEvent.click(screen.getByTestId('devbox-settings-services-toggle'));
     expect(screen.getByTestId('settings-services-stub').getAttribute('data-embedded')).toBe('true');
 
     fireEvent.click(screen.getByTestId('devbox-settings-logs-toggle'));
