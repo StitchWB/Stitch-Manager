@@ -61,6 +61,47 @@ async def test_discovery_ok_pass_records_ok(monkeypatch, reset_worker):
     await DiscoveryWorker.stop()
 
 
+async def test_discovery_first_pass_is_immediate(monkeypatch, reset_worker):
+    # sleep-first meant every backend restart blinded the catalog for a full
+    # interval (3600s); the first pass must run at startup instead.
+    ran = asyncio.Event()
+
+    async def noop():
+        ran.set()
+
+    monkeypatch.setattr(DiscoveryWorker, "_discover_all", noop)
+    monkeypatch.setattr(DiscoveryWorker, "_maybe_prune_stale", noop)
+    await DiscoveryWorker.start(interval_seconds=3600)
+    assert await asyncio.wait_for(ran.wait(), timeout=2.0)
+    await DiscoveryWorker.stop()
+
+
+async def test_probe_pass_timeout_is_recorded_not_fatal(monkeypatch):
+    from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
+
+    monkeypatch.setattr(ProbeWorker, "_task", None)
+    monkeypatch.setattr(ProbeWorker, "_last_pass_outcome", "never")
+
+    async def hang(*args, **kwargs):
+        await asyncio.sleep(3600)
+
+    monkeypatch.setattr(ProbeWorker, "_probe_all", hang)
+    monkeypatch.setattr(
+        "stitch_backend.domains.ai_gateway.probe_worker.PASS_TIMEOUT_SECONDS", 0.05
+    )
+    await ProbeWorker.start(interval_seconds=0.01)
+    for _ in range(100):
+        await asyncio.sleep(0.02)
+        if ProbeWorker._last_pass_outcome == "timeout":
+            break
+    assert ProbeWorker._last_pass_outcome == "timeout"
+    assert ProbeWorker._task.done() is False
+    assert ProbeWorker.status()["lastPassOutcome"] == "timeout"
+    await ProbeWorker.stop()
+    monkeypatch.setattr(ProbeWorker, "_task", None)
+    monkeypatch.setattr(ProbeWorker, "_last_pass_outcome", "never")
+
+
 async def test_start_gateway_workers_isolates_failures(monkeypatch):
     started: list[str] = []
 

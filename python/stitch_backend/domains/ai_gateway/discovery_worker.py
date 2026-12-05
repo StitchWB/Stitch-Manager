@@ -278,9 +278,17 @@ class DiscoveryWorker:
 
     @classmethod
     async def _loop(cls) -> None:
+        # Immediate first pass on startup: with a sleep-first loop every
+        # backend restart (and every dev reload) pushed the first discovery a
+        # full hour out, leaving the catalog blind for the entire window —
+        # ProbeWorker already treats warmup as a given for the same reason.
+        first = True
         while True:
             try:
-                await asyncio.sleep(cls._interval_seconds)
+                if first:
+                    first = False
+                else:
+                    await asyncio.sleep(cls._interval_seconds)
                 # Hard budget per pass: the write pool is size-1, so a stuck
                 # acquisition otherwise kills the worker silently forever.
                 async with asyncio.timeout(PASS_TIMEOUT_SECONDS):
