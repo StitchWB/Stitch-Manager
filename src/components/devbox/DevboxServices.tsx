@@ -221,7 +221,7 @@ export function DevboxServices({
         rows.push({ name, enabled: true, mode: selected.mode, allow: selected.allow, locked: false });
       }
       setGatewayRows([...rows, ...lockedGatewayRows(lockedNames)]);
-      if (payload.error !== null) setGatewayError(payload.error);
+      if (typeof payload.error === 'string' && payload.error !== '') setGatewayError(payload.error);
     } catch (err) {
       setGatewayRows(lockedGatewayRows());
       setGatewayError(err instanceof Error ? err.message : String(err));
