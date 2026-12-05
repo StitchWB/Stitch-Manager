@@ -121,3 +121,4 @@ class AiGatewayRoutingStatusResponse(BaseModel):
     gateway: GatewayRuntimeStatusResponse
     roles: list[RoleRoutingStatusResponse]
     generated_at: datetime = Field(alias="generatedAt")
+    workers: dict[str, Any] = Field(default_factory=dict)

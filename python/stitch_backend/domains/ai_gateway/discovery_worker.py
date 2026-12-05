@@ -96,6 +96,11 @@ NEGATIVE_RECONCILE_DEFER_MIN_CATALOG = 4
 # One pass writes one shared ``last_seen_at``; only round-trip jitter needs
 # absorbing, so distinct passes never merge into the previous-pass count.
 NEGATIVE_RECONCILE_PASS_TOLERANCE = timedelta(seconds=2)
+# One pass over a dozen endpoints with verification can legitimately take
+# minutes; an hour is the interval, so the budget sits well under it yet far
+# above any healthy pass.  Exceeding it means the pass is stuck (size-1 write
+# pool acquisition is the known offender), not slow.
+PASS_TIMEOUT_SECONDS = 15 * 60
 
 REFORMBOSS_BASE_URL = "https://api.reformboss.com/v1"
 
@@ -234,6 +239,7 @@ class DiscoveryWorker:
     _task: asyncio.Task[None] | None = None
     _interval_seconds: int = 3600
     _last_prune_at: float = 0.0
+    _last_pass_outcome: str = "never"
 
     # ── Lifecycle ────────────────────────────────────────────────────────────
 
@@ -265,6 +271,7 @@ class DiscoveryWorker:
         return {
             "running": cls._task is not None and not cls._task.done(),
             "intervalSeconds": cls._interval_seconds,
+            "lastPassOutcome": cls._last_pass_outcome,
         }
 
     # ── Loop ─────────────────────────────────────────────────────────────────
@@ -274,11 +281,22 @@ class DiscoveryWorker:
         while True:
             try:
                 await asyncio.sleep(cls._interval_seconds)
-                await cls._discover_all()
-                await cls._maybe_prune_stale()
+                # Hard budget per pass: the write pool is size-1, so a stuck
+                # acquisition otherwise kills the worker silently forever.
+                async with asyncio.timeout(PASS_TIMEOUT_SECONDS):
+                    await cls._discover_all()
+                    await cls._maybe_prune_stale()
+                cls._last_pass_outcome = "ok"
             except asyncio.CancelledError:
                 raise
+            except TimeoutError:
+                cls._last_pass_outcome = "timeout"
+                logger.warning(
+                    "DiscoveryWorker pass exceeded %ds budget — abandoning pass, will retry",
+                    PASS_TIMEOUT_SECONDS,
+                )
             except Exception as _exc:
+                cls._last_pass_outcome = f"error: {type(_exc).__name__}"
                 logger.warning("DiscoveryWorker loop error — will retry: %s", _exc)
 
     @classmethod

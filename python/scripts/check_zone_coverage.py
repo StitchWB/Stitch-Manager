@@ -100,6 +100,7 @@ ZONE_FILES = frozenset(
         "python/tests/test_security_guard.py",
         "python/tests/test_worker_session_cancellation.py",
         "python/tests/test_discovery_persist_ordering.py",
+        "python/tests/test_gateway_worker_resilience.py",
         "scripts/dev-lib.ps1",
         "installer.nsi",
         "package.json",
