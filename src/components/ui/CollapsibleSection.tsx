@@ -75,12 +75,14 @@ export function CollapsibleSection({
       </button>
       <div
         className={cn(
-          'overflow-hidden transition-all duration-300 ease-in-out',
-          isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0',
+          'grid transition-all duration-300 ease-in-out',
+          isExpanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
           contentClassName
         )}
       >
-        <div className={cn('p-4 pt-0', className)}>{children}</div>
+        <div className="overflow-hidden">
+          <div className={cn('p-4 pt-0', className)}>{children}</div>
+        </div>
       </div>
     </GlassCard>
   );

@@ -580,7 +580,7 @@ export function DevboxServices({
         title={t('devboxPage.servicesCapabilitiesTitle')}
         description={t('devboxPage.servicesCapabilitiesCaption')}
         icon={<Layers size={16} className="text-indigo-300" />}
-        defaultExpanded={false}
+        defaultExpanded={true}
       >
         <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
           <div className="rounded-lg border border-white/10 bg-white/[0.02] p-3" data-testid="devbox-services-runner">

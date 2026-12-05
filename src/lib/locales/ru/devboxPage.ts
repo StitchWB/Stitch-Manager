@@ -418,6 +418,7 @@ export const devboxPage: DevboxPageTranslations = {
     settingsCheck: "Проверить",
     settingsSectionConnection: "Подключение",
     settingsSectionTokens: "Токены доступа",
+    settingsSectionServices: "Сервисы и шлюз MCP",
     settingsSectionDiagnostics: "Диагностика",
     settingsSectionLogs: "Логи",
     settingsDoctorHint: "Если что-то не работает, запусти автоматическую проверку — отчёт появится в разделе «Логи» ниже.",
