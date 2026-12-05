@@ -56,6 +56,8 @@ interface GatewayRowState {
   mode: 'readonly' | 'full';
   allow: string;
   locked: boolean;
+  valid: boolean;
+  error: string | null;
 }
 
 interface RunnerRow {
@@ -71,6 +73,8 @@ function lockedGatewayRows(names: Iterable<string> = LOCKED_GATEWAY_SERVERS): Ga
     mode: 'readonly',
     allow: '',
     locked: true,
+    valid: true,
+    error: null,
   }));
 }
 
@@ -220,11 +224,13 @@ export function DevboxServices({
           mode: selected?.mode ?? 'readonly',
           allow: selected?.allow ?? '',
           locked: false,
+          valid: candidate.valid !== false,
+          error: candidate.error ?? null,
         });
       }
       for (const [name, selected] of current) {
         if (rows.some(row => row.name === name)) continue;
-        rows.push({ name, enabled: true, mode: selected.mode, allow: selected.allow, locked: false });
+        rows.push({ name, enabled: true, mode: selected.mode, allow: selected.allow, locked: false, valid: true, error: null });
       }
       setGatewayRows([...rows, ...lockedGatewayRows(lockedNames)]);
       if (typeof payload.error === 'string' && payload.error !== '') setGatewayError(payload.error);
@@ -319,8 +325,15 @@ export function DevboxServices({
               .filter(Boolean),
           }));
       });
-      if (error === null) toast.success(t('devboxPage.editorSaved'));
-      else setGatewayError(error);
+      if (error === null) {
+        toast.success(t('devboxPage.editorSaved'));
+        if (gatewayRows.some(row => row.enabled && !row.locked)) {
+          toast.info(t('devboxPage.servicesGatewayRestartHint'));
+        }
+      } else {
+        setGatewayError(error);
+        toast.error(error);
+      }
     } catch (err) {
       setGatewayError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -618,7 +631,7 @@ export function DevboxServices({
                         label=""
                         ariaLabel={row.name}
                         checked={row.enabled}
-                        disabled={row.locked || gatewaySaving}
+                        disabled={row.locked || !row.valid || gatewaySaving}
                         onChange={next => updateGateway(row.name, { enabled: next })}
                       />
                     </span>
@@ -627,6 +640,25 @@ export function DevboxServices({
                       <Badge size="sm" variant="danger" data-testid={`devbox-services-gateway-${row.name}-locked`}>
                         {t('devboxPage.servicesGatewayHardDeny')}
                       </Badge>
+                    )}
+                    {!row.valid && (
+                      <Badge
+                        size="sm"
+                        variant="warning"
+                        className="normal-case"
+                        title={row.error ?? ''}
+                        data-testid={`devbox-services-gateway-${row.name}-invalid`}
+                      >
+                        {t('devboxPage.servicesGatewayInvalid')}
+                      </Badge>
+                    )}
+                    {!row.valid && row.error !== null && row.error !== '' && (
+                      <span
+                        className="w-full text-2xs text-amber-300/90"
+                        data-testid={`devbox-services-gateway-${row.name}-error`}
+                      >
+                        {row.error}
+                      </span>
                     )}
                     <Select
                       containerClassName="w-28"

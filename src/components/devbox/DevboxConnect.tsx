@@ -722,13 +722,13 @@ export function DevboxConnect({ connect, busy, showTokens = true, showChecks = t
                     )}
                     {connect.accessPermissions !== null && (
                       <div className="flex flex-wrap gap-2" data-testid="devbox-connect-access-permissions">
-                        <Badge size="sm" variant="outline">
+                        <Badge size="sm" variant="outline" className="normal-case tracking-normal">
                           {t('devboxPage.connectPermEdit')}: {permissionLabel(connect.accessPermissions.edit)}
                         </Badge>
-                        <Badge size="sm" variant="outline">
+                        <Badge size="sm" variant="outline" className="normal-case tracking-normal">
                           {t('devboxPage.connectPermWrite')}: {permissionLabel(connect.accessPermissions.write)}
                         </Badge>
-                        <Badge size="sm" variant="outline">
+                        <Badge size="sm" variant="outline" className="normal-case tracking-normal">
                           {t('devboxPage.connectPermBash')}: {permissionLabel(connect.accessPermissions.bash)}
                         </Badge>
                       </div>

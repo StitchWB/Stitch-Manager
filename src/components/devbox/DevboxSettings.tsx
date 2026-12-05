@@ -118,6 +118,7 @@ export function DevboxSettings({
   onChanged,
   onRetryPoll,
 }: DevboxSettingsProps) {
+  const [logsAutoOpen, setLogsAutoOpen] = useState(false);
   const checkedAt = connect.probe?.checkedAt ?? null;
   const probeError =
     connect.probeResult !== null && typeof connect.probeResult.error === 'string'
@@ -217,7 +218,10 @@ export function DevboxSettings({
             disabled={busy}
             leftIcon={<Stethoscope size={12} />}
             data-testid="devbox-settings-doctor"
-            onClick={() => onAction(devboxRunDoctor())}
+            onClick={() => {
+              setLogsAutoOpen(true);
+              onAction(devboxRunDoctor());
+            }}
           >
             {t('devboxPage.controlDoctor')}
           </Button>
@@ -240,6 +244,7 @@ export function DevboxSettings({
         title={t('devboxPage.settingsSectionLogs')}
         icon={<FileText size={16} className="text-slate-300" />}
         testId="devbox-settings-logs"
+        defaultExpanded={logsAutoOpen}
       >
         <DevboxLogs events={events} recent={recent} error={pollError} onRetry={onRetryPoll} />
       </SettingsDisclosure>

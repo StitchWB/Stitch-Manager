@@ -812,6 +812,8 @@ export interface DevboxPageTranslations {
     servicesRunnerCaption: string;
     servicesGatewayCaption: string;
     servicesGatewayHardDeny: string;
+    servicesGatewayInvalid: string;
+    servicesGatewayRestartHint: string;
     servicesGatewaySave: string;
     servicesGatewaySaving: string;
     servicesGatewaySaveFailed: string;

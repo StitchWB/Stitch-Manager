@@ -166,6 +166,33 @@ describe('DevboxServices capabilities', () => {
     );
   });
 
+  it('shows invalid candidates with their error and disables the toggle', async () => {
+    const brokenCandidates = {
+      ...candidatesPayload,
+      candidates: [
+        ...candidatesPayload.candidates,
+        {
+          name: 'brokenone',
+          type: '',
+          enabled: true,
+          source: 'opencode.json',
+          valid: false,
+          error: "mcp server 'brokenone': 'type' must be \"local\"",
+        },
+      ],
+    };
+    invokeMock.mockImplementation(devboxRouter({
+      mcp_candidates: brokenCandidates,
+      profile_get: { json: JSON.stringify(profileModel) },
+    }));
+    renderServices();
+
+    await waitFor(() => expect(screen.getByTestId('devbox-services-gateway-brokenone-invalid')).toBeTruthy());
+    expect(screen.getByTestId('devbox-services-gateway-brokenone-error').textContent).toContain('type');
+    const toggle = screen.getByTestId('devbox-services-gateway-brokenone-toggle').querySelector('input') as HTMLInputElement;
+    expect(toggle.disabled).toBe(true);
+  });
+
   it('keeps default-deny gateway rows visible but locked', () => {
     renderServices();
 
