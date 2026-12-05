@@ -379,9 +379,14 @@ async def run_in_session(
     """
     factory = get_session_factory()
     last_error: Exception | None = None
-    start = _time.monotonic()
 
     for attempt in range(max_retries):
+        # Per-attempt timing: measuring from before the retry loop inflated
+        # "slow write" with backoff sleeps, conflating lock contention with
+        # actual write time.  The remaining figure still includes pool
+        # acquisition — with pool_size=1 that IS write-side contention and
+        # belongs in the signal.
+        attempt_start = _time.monotonic()
         session = factory()
         try:
             try:
@@ -389,7 +394,7 @@ async def run_in_session(
                 await commit_session_shielded(session)
 
                 # Monitoring: log slow operations (throttled to once per 60s)
-                elapsed = _time.monotonic() - start
+                elapsed = _time.monotonic() - attempt_start
                 if elapsed > 1.0:
                     global _last_slow_write_log
                     now_mono = _time.monotonic()

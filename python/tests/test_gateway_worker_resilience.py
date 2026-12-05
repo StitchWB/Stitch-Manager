@@ -77,10 +77,15 @@ async def test_discovery_first_pass_is_immediate(monkeypatch, reset_worker):
 
 
 async def test_probe_pass_timeout_is_recorded_not_fatal(monkeypatch):
+    from stitch_backend.domains.ai_gateway import probe_worker as pw_mod
     from stitch_backend.domains.ai_gateway.probe_worker import ProbeWorker
 
     monkeypatch.setattr(ProbeWorker, "_task", None)
     monkeypatch.setattr(ProbeWorker, "_last_pass_outcome", "never")
+    # ProbeWorker.start() rewrites the module-global cold-start anchor that
+    # gates probe-burst budgeting in other tests — pin it so teardown restores
+    # the pre-test value regardless of what start() wrote in between.
+    monkeypatch.setattr(pw_mod, "_PROBE_WORKER_STARTED_AT", pw_mod._PROBE_WORKER_STARTED_AT)
 
     async def hang(*args, **kwargs):
         await asyncio.sleep(3600)
