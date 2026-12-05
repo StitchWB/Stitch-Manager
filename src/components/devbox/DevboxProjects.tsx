@@ -368,22 +368,29 @@ export function DevboxProjects({
                   <Badge size="sm" variant="slate">
                     {devboxModeLabel(row.mode)}
                   </Badge>
-                  <Button
-                    size="xs"
-                    variant="outline"
-                    disabled={busy}
-                    data-testid={`devbox-profile-start-${row.name}`}
-                    title={
-                      row.active && stackRunning
-                        ? t('devboxPage.tipRestart')
-                        : t('devboxPage.tipStart')
-                    }
-                    onClick={() => onAction(devboxStackStart(row.name, false))}
-                  >
-                    {row.active && stackRunning
-                      ? t('devboxPage.restart')
-                      : t('devboxPage.controlStart')}
-                  </Button>
+                  {row.active && stackRunning ? (
+                    <ConfirmActionButton
+                      size="xs"
+                      variant="outline"
+                      disabled={busy}
+                      data-testid={`devbox-profile-start-${row.name}`}
+                      tooltip={t('devboxPage.tipRestart')}
+                      onConfirm={() => onAction(devboxStackStart(row.name, false))}
+                    >
+                      {t('devboxPage.restart')}
+                    </ConfirmActionButton>
+                  ) : (
+                    <Button
+                      size="xs"
+                      variant="outline"
+                      disabled={busy}
+                      data-testid={`devbox-profile-start-${row.name}`}
+                      title={t('devboxPage.tipStart')}
+                      onClick={() => onAction(devboxStackStart(row.name, false))}
+                    >
+                      {t('devboxPage.controlStart')}
+                    </Button>
+                  )}
                   {!row.active && (
                     <Button
                       size="xs"

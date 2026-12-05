@@ -218,8 +218,12 @@ describe('DevboxProjects card actions', () => {
     invokeMock.mockImplementation(devboxRouter(pageRoutes()));
     renderProjects({ overviewCards: overviewFixture.cards });
 
-    fireEvent.click(screen.getByTestId('devbox-profile-start-midsai'));
+    const restart = screen.getByTestId('devbox-profile-start-midsai');
 
+    fireEvent.click(restart);
+    expect(devboxCallArgs(invokeMock, 'stack_start')).toEqual([]);
+
+    fireEvent.click(restart);
     await waitFor(() => {
       expect(devboxCallArgs(invokeMock, 'stack_start')).toEqual([
         { name: 'midsai', preview: false },

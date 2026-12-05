@@ -702,7 +702,16 @@ export function useDevboxConnect({
   }, [ensureHandoffRevealed]);
 
   const startStack = useCallback(() => {
-    if (activeProfile !== '') onAction(devboxStackStart(activeProfile, false));
+    if (activeProfile === '') return;
+    void askConfirm({
+      title: t('devboxPage.restart'),
+      message: t('devboxPage.tipRestart'),
+      confirmText: t('common.confirm'),
+      cancelText: t('common.cancel'),
+      variant: 'warning',
+    }).then(confirmed => {
+      if (confirmed) onAction(devboxStackStart(activeProfile, false));
+    });
   }, [activeProfile, onAction]);
   const stopStack = useCallback(() => {
     onAction(devboxStackDown());
