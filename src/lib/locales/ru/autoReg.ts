@@ -297,6 +297,17 @@ export const autoReg: AutoRegTranslations = {
       strategyLabel: "Стратегия",
       strategyTooltip: "Стратегия пополнения {label}: держать минимум {minActive} активных аккаунтов (сейчас {current})"
     },
+    providerSelector: {
+      searchPlaceholder: "Поиск провайдеров…",
+      noResults: "Нет провайдеров по запросу",
+      categories: {
+        ai: "AI",
+        ide: "IDE",
+        git: "Git",
+        cloud: "Облака",
+        other: "Прочее"
+      }
+    },
     proxy: "Прокси",
     ready: "Готово",
     readyToStart: "Готов к запуску",

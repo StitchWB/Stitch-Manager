@@ -297,6 +297,17 @@ export const autoReg: AutoRegTranslations = {
       strategyLabel: "Strategy",
       strategyTooltip: "Replenishment strategy for {label}: keep at least {minActive} active accounts (current: {current})"
     },
+    providerSelector: {
+      searchPlaceholder: "Search providers…",
+      noResults: "No providers match your search",
+      categories: {
+        ai: "AI",
+        ide: "IDEs",
+        git: "Git",
+        cloud: "Cloud",
+        other: "Other"
+      }
+    },
     proxy: "Proxy",
     ready: "Ready",
     readyToStart: "Ready",

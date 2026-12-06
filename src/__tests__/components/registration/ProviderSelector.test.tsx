@@ -74,6 +74,45 @@ describe('ProviderSelector', () => {
     expect(screen.getByText('OpenAI')).toBeTruthy();
   });
 
+  it('filters providers by search query', async () => {
+    const user = userEvent.setup();
+    const providers = [
+      mkProvider('kiro_v2', 'Kiro v2'),
+      mkProvider('aws', 'AWS'),
+      mkProvider('openai', 'OpenAI'),
+    ];
+    render(
+      <ProviderSelector
+        activeProvider="kiro_v2"
+        onProviderChange={jest.fn()}
+        providers={providers}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { expanded: false }));
+    await user.type(screen.getByPlaceholderText(/search providers/i), 'open');
+
+    expect(screen.getByText('OpenAI')).toBeTruthy();
+    expect(screen.queryByText('AWS')).toBeNull();
+  });
+
+  it('shows a no-results message when the query matches nothing', async () => {
+    const user = userEvent.setup();
+    const providers = [mkProvider('aws', 'AWS')];
+    render(
+      <ProviderSelector
+        activeProvider="aws"
+        onProviderChange={jest.fn()}
+        providers={providers}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { expanded: false }));
+    await user.type(screen.getByPlaceholderText(/search providers/i), 'zzz');
+
+    expect(screen.getByText(/no providers match/i)).toBeTruthy();
+  });
+
   it('calls onProviderChange when a provider is selected', async () => {
     const user = userEvent.setup();
     const onProviderChange = jest.fn();

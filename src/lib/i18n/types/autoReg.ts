@@ -295,6 +295,17 @@ export interface AutoRegTranslations {
       strategyLabel: string;
       strategyTooltip: string;
     }
+    providerSelector: {
+      searchPlaceholder: string;
+      noResults: string;
+      categories: {
+        ai: string;
+        ide: string;
+        git: string;
+        cloud: string;
+        other: string;
+      };
+    }
     proxy: string;
     ready: string;
     readyToStart: string;
