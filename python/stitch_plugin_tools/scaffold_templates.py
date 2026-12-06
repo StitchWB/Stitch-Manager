@@ -27,6 +27,7 @@ by ``stitch_plugin_tools dev-install`` / ``vendor``.
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import Any
 
 from . import service, storage
@@ -45,12 +46,13 @@ except ImportError:
 # ── State received in plugin.init handshake ───────────────────────────────
 
 
+@dataclass
 class _Ctx:
     """Mutable container for plugin.init handshake state."""
 
     db_path: str = ""
     data_dir: str = ""
-    supported: list[str] = []
+    supported: list[str] = field(default_factory=list)
 
 
 ctx = _Ctx()
@@ -254,6 +256,7 @@ def _drive(lines: list[str]) -> dict[int, dict]:
     """Feed JSON-RPC request lines, return responses keyed by id."""
     proc = subprocess.run(
         [sys.executable, "-m", MODULE],
+        check=False,
         input="\\n".join(lines) + "\\n",
         capture_output=True,
         text=True,
