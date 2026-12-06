@@ -90,6 +90,9 @@ from stitch_plugin_tools.upgrade_regions import (
     _VENDOR_INIT_TEXT as _VENDOR_INIT_TEXT,
 )
 from stitch_plugin_tools.upgrade_regions import (
+    CREATABLE_REGIONS as CREATABLE_REGIONS,
+)
+from stitch_plugin_tools.upgrade_regions import (
     REGION_REGISTRY as REGION_REGISTRY,
 )
 from stitch_plugin_tools.upgrade_regions import (
@@ -317,6 +320,17 @@ def upgrade_package(package_dir: Path, *, apply: bool = False) -> UpgradeReport:
             ))
             continue
         if not path.is_file():
+            if region_name in CREATABLE_REGIONS:
+                new_text, note = rewrite("")
+                if new_text is not None:
+                    originals.setdefault(rel, "")
+                    updated[rel] = new_text  # type: ignore[assignment]
+                    results.append(
+                        RegionResult(
+                            region=region_name, file=rel, changed=True, note=note
+                        )
+                    )
+                    continue
             results.append(
                 RegionResult(
                     region=region_name, file=rel, changed=False, note="file not found"

@@ -277,4 +277,8 @@ def scaffold_service_plugin(
         encoding="utf-8",
     )
 
+    from stitch_plugin_tools.agents_md import render_full_file
+
+    (out_dir / "AGENTS.md").write_text(render_full_file(), encoding="utf-8")
+
     return out_dir

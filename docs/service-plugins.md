@@ -166,7 +166,7 @@ the host.
 
 | Method | Direction | Params | Result | Description |
 |--------|-----------|--------|--------|-------------|
-| `plugin.init` | host→plugin | `{engine_api, plugin_id, db_path, data_dir, supported}` | `{plugin_id, db_path, data_dir, capabilities}` | Handshake. Called once at startup. `engine_api` is the host's engine API level (currently `2`). The plugin stores `db_path` for SQLite access. `supported` / `capabilities` — see [Handshake fields](#handshake-fields). |
+| `plugin.init` | host→plugin | `{engine_api, plugin_id, db_path, data_dir, supported}` (+ `host_env` for `host_driver` plugins) | `{plugin_id, db_path, data_dir, capabilities}` | Handshake. Called once at startup. `engine_api` is the host's engine API level (currently `2`). The plugin stores `db_path` for SQLite access. `supported` / `capabilities` — see [Handshake fields](#handshake-fields). |
 | `plugin.call` | host→plugin | `{name: <str>, params: <dict>}` | any | Dispatch a command. `name` matches a `contributions.commands[].name`. Unknown name → JSON-RPC error `-32601`. |
 | `plugin.ping` | host→plugin | `{}` | `"pong"` | Health check. Host uses this for liveness. |
 | `plugin.shutdown` | host→plugin | `{}` | `null` | Graceful shutdown. Plugin should clean up and exit. |
@@ -238,8 +238,10 @@ it only gates powers the host brokers or injects.
 - **Real user TEMP/TMP.** A `host_driver` plugin's child process sees
   the real user `TEMP`/`TMP` (from the host environment, falling back
   to the OS temp root) instead of the per-sidecar scoped temp dir.
-  `USERPROFILE`/`HOME` scoping is **unchanged for every plugin** —
-  host_driver never exposes the user profile.
+  `USERPROFILE`/`HOME` process-environment scoping is **unchanged for
+  every plugin** — the child env never carries the real profile; the
+  real home location is instead exposed deliberately and narrowly via
+  the `host_env` handshake field below.
 - **Normal caps.** The community/sandbox 5s call-timeout cap (and the
   256MB memory cap where it applies) is not applied to a host_driver
   host: it keeps the default 30s timeout and unlimited memory.
@@ -250,6 +252,18 @@ it only gates powers the host brokers or injects.
 - **Handshake.** The host advertises `host_driver` in the
   `plugin.init` `supported` list, so a plugin can detect host support
   at runtime.
+- **`host_env` in `plugin.init`.** A granted `host_driver` plugin
+  receives an additional top-level `host_env` field in the
+  `plugin.init` params: `{home, temp, path}` — the real user home
+  directory, the real user temp directory and the real user `PATH`.
+  These are locations, not secrets: the sandbox correctly reduces the
+  child `PATH` and scopes `HOME`/`TEMP`, but a host_driver plugin
+  orchestrates host tooling (`git`, `npm`, `docker`, …) and needs the
+  real locations to look them up. The intended use is resolving tool
+  binaries by searching `host_env.path` entries — **not** replacing or
+  mutating the process environment. Plain plugins never receive the
+  field; code must treat it as optional (`init_params.get("host_env")`)
+  because older hosts do not send it.
 
 **Migration note for plugins:** plugins that need the real user temp
 directory (e.g. tools that spawn IDEs or CLIs writing to `%TEMP%`)
@@ -976,8 +990,12 @@ importable (the hub repo's `.venv`).
 
 When the scaffold conventions change, migrate an existing package with
 `upgrade` — it rewrites only the canonical regions (vendored server,
-`_generated_by` marker, generated manifest fields) and never touches
-your handlers, storage schema, or contributions:
+`_generated_by` marker, generated manifest fields, the marked
+`stitch-canonical` section of `AGENTS.md`) and never touches
+your handlers, storage schema, contributions, or `AGENTS.md` content
+outside the markers. A missing `AGENTS.md` is created; a hand-written
+one without markers keeps every byte — the canonical section is
+appended after the existing content:
 
 ```bash
 # 1. Preview — writes <package>/upgrade.diff, changes nothing:
@@ -1466,7 +1484,7 @@ test.
 |---------|-------------|
 | `new <out_dir> --id <id> [--name …] [--author …] [--version …]` | Scaffold a kind=service plugin package. |
 | `wrap <repo_dir> --id <id> [--runtime …] [--out …]` | Wrap an existing local directory as a kind=service plugin package. |
-| `upgrade <package_dir> [--apply]` | Migrate an authored plugin to the current scaffold conventions. Previews to `<package>/upgrade.diff`; `--apply` writes. Only canonical regions are rewritten (vendored `_vendor/rpc_server.py`, `_generated_by` marker, generated manifest fields) — author code is never clobbered. Legacy (unmarked) packages get a manual-migration checklist. Handles v2→v3 generation migration (inline fallback → try-import + vendored server). |
+| `upgrade <package_dir> [--apply]` | Migrate an authored plugin to the current scaffold conventions. Previews to `<package>/upgrade.diff`; `--apply` writes. Only canonical regions are rewritten (vendored `_vendor/rpc_server.py`, `_generated_by` marker, generated manifest fields, the marked section of `AGENTS.md`) — author code is never clobbered. A missing `AGENTS.md` is created. Legacy (unmarked) packages get a manual-migration checklist. Handles v2→v3 generation migration (inline fallback → try-import + vendored server). |
 | `sync-template [--out <dir>] [--license <file>]` | Regenerate the repo-root `template/` directory (published as the GitHub template repo [StitchWB/stitch-plugin-template](https://github.com/StitchWB/stitch-plugin-template)) from the scaffold internals: scaffolded `stitch-plugin-template` package + vendored server + CI workflow, `.gitignore`, LICENSE, template-grade README, a raw-stdin starter test, `env.example`, and `requirements-dev.txt`. |
 | `keygen --out <dir>` | Generate an ed25519 keypair. |
 | `sign <package_dir> --key <private.key>` | Sign a plugin package. |
