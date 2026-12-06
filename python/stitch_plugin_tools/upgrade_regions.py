@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from autoreg.plugin.manifest import MANIFEST_FILENAME
+from stitch_plugin_tools.agents_md import refresh_agents_md
 from stitch_plugin_tools.scaffold import (
     CANONICAL_ENGINE,
     MARKER_PREFIX,
@@ -148,7 +149,12 @@ REGION_REGISTRY: list[RegionSpec] = [
     ("marker", "{module}/service.py", _update_marker),
     ("marker", "{module}/storage.py", _update_marker),
     ("manifest", MANIFEST_FILENAME, _canonicalize_manifest),
+    ("agents-md", "AGENTS.md", refresh_agents_md),
 ]
+
+#: Regions whose rewrite produces content for an empty input, meaning the
+#: upgrade pipeline may create the file when it is missing.
+CREATABLE_REGIONS = frozenset({"agents-md"})
 
 # Author-owned regions the upgrade NEVER touches (summary output).
 SKIPPED_AUTHOR_REGIONS = (
@@ -156,6 +162,7 @@ SKIPPED_AUTHOR_REGIONS = (
     "service.py domain logic",
     "storage.py schema and helpers",
     "plugin.json contributions/ui/i18n/commands/signature",
+    "AGENTS.md content outside the stitch-canonical markers",
     "README.md and any extra files",
 )
 

@@ -315,6 +315,18 @@ A Stitch service plugin (`{plugin_id}`).
 > `pip install -e python/` from the repo root first, or run all
 > `python -m stitch_plugin_tools` commands from the `python/` dir.
 
+Inner loop — no host needed:
+
+```bash
+# iterate: sandbox doctor + a REPL that reloads on source change
+python -m stitch_plugin_tools dev .
+
+# gates: lint, manifest, tests, contract — keep green before committing
+python -m stitch_plugin_tools check .
+```
+
+Host-level loop:
+
 ```bash
 # 1. Generate a signing keypair (one-time):
 python -m stitch_plugin_tools keygen --out keys/
