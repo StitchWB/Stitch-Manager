@@ -47,3 +47,27 @@ def test_template_skill_is_public_safe(tmp_path: Path) -> None:
     assert "manifest-lint" in skill
     assert "check ." in skill
     assert "stitch_plugin_tools verify" not in skill  # superseded by check
+
+
+def test_scaffold_is_clean_under_stock_ruff(tmp_path):
+    """Fresh scaffold must pass `ruff check` with default rules — the template
+    repo CI lints exactly that way, and every repo created from the template
+    starts with that CI."""
+    import shutil
+    import subprocess
+
+    from stitch_plugin_tools.scaffold import scaffold_service_plugin
+
+    out = tmp_path / "demo"
+    scaffold_service_plugin(out, plugin_id="demo")
+    ruff = shutil.which("ruff")
+    if ruff is None:
+        pytest.skip("ruff not on PATH")
+    proc = subprocess.run(
+        [ruff, "check", ".", "--extend-exclude", "_vendor", "--isolated"],
+        cwd=str(out),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr

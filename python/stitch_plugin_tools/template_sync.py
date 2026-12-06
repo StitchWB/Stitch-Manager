@@ -372,6 +372,7 @@ def _drive(lines: list[str]) -> dict[int, dict]:
     """Feed JSON-RPC request lines, return responses keyed by id."""
     proc = subprocess.run(
         [sys.executable, "-m", MODULE],
+        check=False,
         input="\\n".join(lines) + "\\n",
         capture_output=True,
         text=True,
