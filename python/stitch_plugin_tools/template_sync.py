@@ -30,6 +30,7 @@ import shutil
 from typing import TYPE_CHECKING, Any
 
 from autoreg.plugin.manifest import MANIFEST_FILENAME
+from stitch_plugin_tools.agents_md import canonical_section
 from stitch_plugin_tools.scaffold import scaffold_service_plugin
 
 if TYPE_CHECKING:
@@ -136,26 +137,27 @@ pytest-timeout
 ruff
 """
 
-_AGENTS_MD = """\
-# AGENTS.md — Stitch Plugin Template
+_AGENTS_MD = (
+    """# AGENTS.md — Stitch Plugin Template
+
+Template-lane facts (repo-specific; the canonical plugin-development
+guidance is in the marked section below):
 
 - Lane: **service plugin** (`kind=service`), public repo `StitchWB/stitch-<id>`,
   hub mount `plugins-src/stitch-<id>`. Class/channel is assigned by
   `python -m stitch_plugin_tools classify` — never hand-picked. Provider/autoreg
-  plugins are a closed family living in the private hub — not this template.
-- Dev loop (needs a python with `stitch_plugin_tools` importable, e.g. the hub venv):
-  - `python -m stitch_plugin_tools verify` — runs every gate for this plugin kind
-    (ruff, manifest-lint, pytest, classify) and prints the verdict.
-  - `python -m stitch_plugin_tools publish --dry-run` — prints channel, submodule
-    path, the farm workflow to dispatch and a pre-flight gate checklist. Never
-    publishes.
-- После verify — commit/push в этот репо. Публикация — CI-ферма StitchWB/stitch-ci,
-  manual dispatch:
-  `gh workflow run publish-service-plugins.yml --repo StitchWB/stitch-ci -f version=<semver>`.
-- Full rules: AGENTS.md + docs/PUBLICATION-POLICY.md of the private hub
-  (Stitch-Account-Manager; this machine: `D:\\Sources\\AI\\AI-abusers\\IDE-Account-Manager`).
-  Protocol: `docs/service-plugins.md` in StitchWB/Stitch-Manager.
+  plugins are a closed family authored inside the private Stitch hub — if the
+  task is account farming or autoreg, this template is the wrong lane.
+- `python -m stitch_plugin_tools publish --dry-run` prints the channel, the
+  pre-flight gate checklist and the farm workflow — it never publishes.
+- Official publishing runs only on the CI farm: manual dispatch of
+  `publish-service-plugins.yml` in StitchWB/stitch-ci with a pinned
+  `-f version=<semver from plugin.json>` (the CalVer default creates a NEW
+  version instead of upserting).
+
 """
+    + canonical_section()
+)
 
 _FALLBACK_LICENSE = """\
 MIT License
@@ -449,28 +451,34 @@ description: Authoring Stitch Manager SERVICE plugins (public repos stitch-*, pl
 
 # Stitch Service Plugin (template)
 
-This template seeds PUBLIC service plugins. Protocol depth lives in
-`docs/service-plugins.md` of StitchWB/Stitch-Manager (RPC §2, declarative UI §4,
-i18n §5, storage §6, entitlements §7, dev loop §8) - link it, never restate the
-manifest schema here: `manifest-lint` is the schema authority.
+This template seeds PUBLIC service plugins. Ownership boundaries:
+
+- Protocol depth lives in `docs/service-plugins.md` of StitchWB/Stitch-Manager
+  (RPC, declarative UI, i18n, storage, entitlements) - link it, never restate
+  the schema here: `manifest-lint` is the schema authority.
+- The dev loop, sandbox contract (reduced PATH, scoped TEMP/HOME,
+  stdout-is-the-wire, `data_dir` for state, `host_env` for host_driver) and the
+  traps table live in this repo's AGENTS.md canonical block - read it first.
+  Do not restate it here; do not edit it either (`upgrade` regenerates it).
 
 ## Cycle
 
 1. Scaffold (this repo is itself scaffold output; for a fresh plugin elsewhere):
-   `$env:PYTHONIOENCODING='utf-8'` first on Windows (cp1251 crashes on CLI emoji),
-   then `python -m stitch_plugin_tools new <dir> --id stitch-<id> --kind service`.
+   `python -m stitch_plugin_tools new <dir> --id stitch-<id> --kind service`.
 2. Implement: `__main__.py` handlers stay thin, `service.py` owns logic,
    `storage.py` owns the plugin sqlite (`contributions.storage` + `_migrate_db`).
    Secrets at rest: Fernet `crypto.py` pattern (reference: stitch-relaycheck).
    Never hand-edit `_vendor/rpc_server.py` - `dev-install`/`vendor` regenerate it.
-3. Gates, in this order, red blocks green:
-   - `python -m stitch_plugin_tools test <dir>` (or pytest) - green
-   - `ruff check` + `ruff format` - clean
-   - `python -m stitch_plugin_tools manifest-lint <dir>/plugin.json` - clean:
-     every i18n key resolves in BOTH ru and en, every command referenced by a
-     UI node is declared, `paramsFrom` targets exist, no dead keys
-   - `dev-install` + smoke under `STITCH_DEV_MODE=1`
-4. Publish: official publishing runs ONLY via the StitchWB/stitch-ci farm
+3. Inner loop: `python -m stitch_plugin_tools dev .` - sandbox doctor plus a
+   REPL that reloads the plugin on source change. `run . <cmd> --params '<json>'`
+   for a one-shot call exactly as the host spawns it.
+4. Gates, in this order, red blocks green:
+   - `python -m stitch_plugin_tools check .` - every gate (ruff, manifest-lint,
+     fast-tier pytest, contract, drift); green before committing
+   - `python -m stitch_plugin_tools check . --tier full` - before publishing;
+     the shape the farm runs
+   - `dev-install` + smoke under `STITCH_DEV_MODE=1` for host-level verification
+5. Publish: official publishing runs ONLY via the StitchWB/stitch-ci farm
    workflow "Publish service plugins" with a pinned `-f version=<semver from
    manifest>` (the CalVer default creates a NEW version instead of upserting).
    Locally `publish` is `--dry-run` only. Community submission: signed package
@@ -480,7 +488,7 @@ manifest schema here: `manifest-lint` is the schema authority.
 
 | Symptom | Fix |
 |---|---|
-| `UnicodeEncodeError` cp1251 on CLI help | set `PYTHONIOENCODING=utf-8` before any stitch_plugin_tools call |
+| `UnicodeEncodeError` cp1251 on CLI output | ancient tooling - update stitch_plugin_tools; the CLI reconfigures its own streams now |
 | manifest-lint: i18n key missing | flat keys never resolve - nest bundles: `{"my": {"key": ...}}` |
 | manifest-lint: dead key | wire the key into a node/tab label or drop it |
 | unsigned package refused from cache | dev loop uses plugins-local + `STITCH_DEV_MODE=1`; cache needs ed25519 signature |

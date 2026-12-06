@@ -155,6 +155,7 @@ PUBLIC_ONLY_FILES = {
     "python/tests/plugin_tools/test_gate_contract.py": "public-only regression test",
     "python/tests/plugin_tools/test_doctor.py": "public-only regression test",
     "python/tests/plugin_tools/test_agents_md.py": "public-only regression test",
+    "python/tests/plugin_tools/test_template_sync.py": "public-only regression test",
     "python/tests/test_build_plugin_sdk.py": "public-only regression test for the SDK wheel build",
     "python/tests/test_adapter_garbage_catalog.py": "public-only regression test",
     "python/tests/test_api_middleware.py": "public-only regression test",
