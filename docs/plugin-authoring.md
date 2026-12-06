@@ -563,8 +563,38 @@ directory — the tooling handles it.
 The CLI covers the loop without booting the full app. Full reference:
 [docs/service-plugins.md §8](service-plugins.md).
 
-**Внешний разработчик — начните отсюда.** Тулинг не публикуется отдельным
-пакетом: нужен чекаут репозитория, `stitch_plugin_tools` импортируется из
+### Первый плагин за 10 минут
+
+```powershell
+python -m venv .venv-plugin
+.\.venv-plugin\Scripts\Activate.ps1
+pip install <stitch_plugin_sdk-*.whl>        # см. §8.1 — wheel или чекаут
+stitch-plugin new --id my-plugin my-plugin   # scaffold: manifest, service, tests
+stitch-plugin dev my-plugin                  # doctor песочницы + REPL с перезагрузкой
+stitch-plugin check my-plugin                # быстрые гейты (unit-уровень тестов)
+stitch-plugin check my-plugin --tier full    # как перед публикацией
+```
+
+- `dev` сначала печатает `doctor`: какой PATH, TEMP и HOME плагин увидит под
+  хостом и какие host-инструменты (`git`, `npm`, …) он вызывает по голому
+  имени, хотя урезанный PATH песочницы их не найдёт. Затем открывает REPL,
+  который пересобирает процесс плагина при изменении исходников.
+- `check` по умолчанию гоняет быстрый уровень: `tests/unit`, а если такого
+  каталога нет — тесты без маркеров `integration`/`e2e`/`slow` (бюджет 300 с).
+  `--tier full` — весь набор кроме `tests/e2e` (1800 с); его же использует
+  publish dry-run.
+- `ruff` берёт конфиг плагина (`ruff.toml` / `[tool.ruff]` в
+  `pyproject.toml`), если он есть, плюс неотключаемый минимум корректности
+  (`E9,F63,F7,F82`). Без своего конфига — канонические правила. CI плагина
+  должен вызывать тот же `stitch-plugin check`, а не свой ruff/pytest.
+- Под хостом HOME/USERPROFILE подменён на каталог песочницы, а `run`/`dev`
+  оставляют настоящий. Состояние храните в `data_dir` из `plugin.init`.
+  Плагин класса `host_driver` дополнительно получает в `plugin.init` поле
+  `host_env` = `{home, temp, path}` с реальными значениями; host-инструменты
+  ищите по нему (`shutil.which(name, path=host_env["path"])`).
+
+**Внешний разработчик без wheel.** Если wheel из §8.1 нет под рукой, тулинг
+запускается из чекаута репозитория: `stitch_plugin_tools` импортируется из
 дерева `python/`. Минимальный набор (проверено
 `python/tests/test_plugin_tools_slim_imports.py`):
 
@@ -599,10 +629,8 @@ python -m stitch_plugin_tools run <pkg> <cmd> --json
   survive a reload persists resumable state under its `data_dir`.
 - **Prerequisites.** `check` and `run` need only `ruff` (and `pytest` when
   the package has `tests/`); `httpx` and `cryptography` are imported lazily
-  and are needed only by the publish / install paths. The tooling itself is
-  not published as a standalone package — run it from a Python environment
-  where `stitch_plugin_tools` is importable (the hub repo's `.venv`). See
-  §8.1 for the verified minimal install.
+  and are needed only by the publish / install paths. Install the
+  `stitch-plugin-sdk` wheel (§8.1) or run from the hub checkout's `.venv`.
 
 ### 8.1 Минимальная установка для внешнего разработчика
 
@@ -630,9 +658,13 @@ python -m stitch_plugin_tools run <pkg> <cmd> --json
   `cryptography`; полный бэкенд (`dev-backend`, `invoke`) требует весь
   тяжёлый стек.
 
-**SDK-wheel (planned).** Отдельный wheel `stitch-plugin-sdk` пока не
-публикуется: тайминг-гейт — первая сторонняя запись в каталоге. До этого
-внешний путь — рецепт выше. Учтите: `check --json` теперь отдаёт флаг
+**SDK-wheel.** `python scripts/build_plugin_sdk.py` (из каталога `python/`)
+собирает `dist/stitch_plugin_sdk-<version>-py3-none-any.whl`: тулинг плюс
+лёгкий рантайм `autoreg.plugin`, консольная команда `stitch-plugin`,
+зависимости — только `ruff`, `pytest`, `pytest-timeout` (`[publish]` добавляет
+`cryptography` и `httpx`). Чекаут репозитория для разработки плагина не нужен.
+В PyPI wheel пока не публикуется: тайминг-гейт — первая сторонняя запись в
+каталоге; до этого wheel раздаётся файлом. Учтите: `check --json` теперь отдаёт флаг
 верхнего уровня `publishable`; вне хаба он `false`, потому что гейт
 `classify` пропускается, — зелёный `check` не является вердиктом о
 публикации.
