@@ -131,6 +131,13 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="emit the gate document as JSON on stdout",
     )
+    p_check.add_argument(
+        "--tier",
+        choices=("fast", "full"),
+        default="fast",
+        help="test scope: fast = unit tier for the inner loop (default), "
+        "full = whole suite except tests/e2e, as publication runs it",
+    )
     p_check.set_defaults(func=_cmd_check)
 
     p_verify_sig = sub.add_parser(

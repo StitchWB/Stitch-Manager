@@ -44,6 +44,8 @@ hardcoded.  ``dev-install`` needs no server: it copies the package into
 
 from __future__ import annotations
 
+import sys
+
 from stitch_plugin_tools.cli_commands_server import (
     ENV_ADMIN_KEY as ENV_ADMIN_KEY,
 )
@@ -53,7 +55,18 @@ from stitch_plugin_tools.cli_commands_server import (
 from stitch_plugin_tools.cli_parsers import _build_parser as _build_parser
 
 
+def _tolerant_streams() -> None:
+    # ru-Windows: пайп/редирект открывается в cp1251, и эмодзи в справке
+    # (`--icon` по умолчанию 🧩) роняли `new --help` UnicodeEncodeError.
+    # Кодировку не трогаем (потребители ждут локальную), только не падаем.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            reconfigure(errors="replace")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _tolerant_streams()
     parser = _build_parser()
     args = parser.parse_args(argv)
     return args.func(args)

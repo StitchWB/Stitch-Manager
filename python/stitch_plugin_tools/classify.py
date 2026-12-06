@@ -17,8 +17,10 @@ error instead of guessing.
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import sys
+import tokenize
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -140,6 +142,37 @@ def _package_files(root: Path) -> list[Path]:
     return out
 
 
+def _code_text(path: Path, text: str) -> str:
+    """Text the P0 signatures are matched against.
+
+    For Python sources comments and docstrings are dropped: a signature is a
+    claim about shipped capability, and prose like "size-rotated log for the
+    host proxy" is not one. Code, identifiers and string literals stay. A file
+    that does not tokenize is scanned raw, so broken syntax never hides code.
+    """
+    if path.suffix != ".py":
+        return text
+    try:
+        tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+    except (tokenize.TokenError, IndentationError, SyntaxError):
+        return text
+    kept: list[str] = []
+    prev = tokenize.NEWLINE
+    for tok in tokens:
+        if tok.type == tokenize.COMMENT:
+            continue
+        # строка-выражение в начале логической строки = докстринг / голая строка
+        if tok.type == tokenize.STRING and prev in (
+            tokenize.NEWLINE, tokenize.NL, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING
+        ):
+            prev = tok.type
+            continue
+        if tok.type not in (tokenize.NL, tokenize.ENCODING):
+            prev = tok.type
+        kept.append(tok.string)
+    return " ".join(kept)
+
+
 def _content_backstop(verdict: dict, target: Path, scan: Any) -> dict:
     """Override an open-core verdict to prohibited on P0 content signatures."""
     if not target.exists():
@@ -147,7 +180,7 @@ def _content_backstop(verdict: dict, target: Path, scan: Any) -> dict:
     files = [target] if target.is_file() else _package_files(target)
     for f in files:
         try:
-            text = f.read_text(encoding="utf-8", errors="replace")
+            text = _code_text(f, f.read_text(encoding="utf-8", errors="replace"))
         except OSError:
             continue
         for pat in scan.P0_CONTENT_PATTERNS:

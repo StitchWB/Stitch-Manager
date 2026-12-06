@@ -118,7 +118,7 @@ def _read_manifest(package_dir: Path) -> dict[str, Any] | None:
 
 
 def _build_gates(
-    package_dir: Path, target: dict, manifest: dict[str, Any] | None
+    package_dir: Path, target: dict, manifest: dict[str, Any] | None, tier: str = "fast"
 ) -> list[dict[str, Any]]:
     kind = target["kind"]
     if kind == "catalog":
@@ -126,7 +126,7 @@ def _build_gates(
     gates = [ruff_gate(package_dir)]
     if kind in ("service", "engine-pack"):
         gates.append(manifest_lint_gate(package_dir))
-    gates.append(pytest_gate(package_dir, provider=(kind == "provider")))
+    gates.append(pytest_gate(package_dir, provider=(kind == "provider"), tier=tier))
     if kind == "service" and manifest is not None:
         gates.append(contract_gate(package_dir, manifest))
     if manifest is not None:
@@ -189,7 +189,9 @@ def _publication_verdict(
     return False, "classify failed"
 
 
-def _run_check(package_dir: Path, *, json_output: bool, command: str) -> int:
+def _run_check(
+    package_dir: Path, *, json_output: bool, command: str, tier: str = "fast"
+) -> int:
     _utf8_stdio()
     package_dir = package_dir.resolve()
     try:
@@ -198,7 +200,7 @@ def _run_check(package_dir: Path, *, json_output: bool, command: str) -> int:
         return _emit_bad_package(exc, json_output)
 
     manifest = _read_manifest(package_dir)
-    gates = _build_gates(package_dir, target, manifest)
+    gates = _build_gates(package_dir, target, manifest, tier)
     classify_result, verdict, cannot_classify = classify_gate(package_dir)
     gates.append(classify_result)
     gates.append(distribution_gate(manifest, verdict))
@@ -208,6 +210,7 @@ def _run_check(package_dir: Path, *, json_output: bool, command: str) -> int:
     doc = {
         "schema_version": 1,
         "ok": ok,
+        "tier": tier,
         "kind": target["kind"],
         "plugin_id": target["plugin_id"],
         "version": target["version"],
@@ -225,13 +228,14 @@ def _run_check(package_dir: Path, *, json_output: bool, command: str) -> int:
     return 0 if ok else 1
 
 
-def run_check(package_dir: Path, *, json_output: bool) -> int:
+def run_check(package_dir: Path, *, json_output: bool, tier: str = "fast") -> int:
     """Run every gate for the plugin kind; emit the gate document.
 
-    Returns 0 when no blocking gate failed, 1 when one did, 2 for a bad
-    package or a classify that could not run.
+    ``tier`` picks the test scope: ``fast`` for the inner loop, ``full`` for
+    publication. Returns 0 when no blocking gate failed, 1 when one did, 2 for
+    a bad package or a classify that could not run.
     """
-    return _run_check(package_dir, json_output=json_output, command="check")
+    return _run_check(package_dir, json_output=json_output, command="check", tier=tier)
 
 
 def run_verify(package_dir: Path) -> int:
@@ -299,7 +303,7 @@ def publish_dry_run(package_dir: Path) -> int:
     print(f"Submodule path: {submodule}")
     print(f"CI workflow to dispatch: {dispatch}")
     print("Pre-flight checklist:")
-    gates = _build_gates(package_dir, target, manifest)
+    gates = _build_gates(package_dir, target, manifest, "full")
     gates.append(classify_result)
     for gate in gates:
         _print_gate_line(gate)
