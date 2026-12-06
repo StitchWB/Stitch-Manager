@@ -43,7 +43,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from autoreg.plugin.childenv import build_child_env
+from autoreg.plugin.childenv import HOST_ENV, build_child_env, host_env_snapshot
 from autoreg.plugin.manifest import (
     MANIFEST_FILENAME,
     ManifestValidationError,
@@ -380,6 +380,7 @@ def _attach_client(
     db_path: Path,
     migrations: bool,
     writer: _StderrWriter,
+    host_driver: bool = False,
 ) -> _RunRpcPluginClient:
     """Attach a ``_RunRpcPluginClient`` to an already-spawned Popen.
 
@@ -410,6 +411,11 @@ def _attach_client(
         "db_path": str(db_path),
         "supported": ["reverse_rpc", "caller_identity"],
     }
+    if host_driver:
+        # parity with the host: a host_driver plugin sees host_env in dev too,
+        # so the code path that consumes it is exercised before install
+        init_params["supported"].append(HOST_ENV)
+        init_params[HOST_ENV] = host_env_snapshot()
     client = _RunRpcPluginClient(
         stderr_writer=writer,
         default_timeout=_DEFAULT_CALL_TIMEOUT,
@@ -658,6 +664,7 @@ def _open_session(
             db_path=db_path,
             migrations=migrations,
             writer=writer,
+            host_driver=bool(manifest and "host_driver" in (manifest.capabilities or [])),
         )
     except (RpcTimeoutError, RpcProtocolError, RpcCallError) as exc:
         print(f"error: plugin.init failed: {exc}", file=sys.stderr)

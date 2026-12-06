@@ -9,7 +9,9 @@ from autoreg.plugin.rpc import RpcPluginClient
 from stitch_backend.core.spi_builtin_oauth import register_engine_handlers
 from stitch_backend.domains.plugin_runtime import host_resources
 from stitch_backend.domains.plugin_runtime.host_capabilities import (
+    HOST_ENV,
     SUPPORTED_CAPABILITIES,
+    host_env_snapshot,
     make_reverse_rpc_capability_guard,
 )
 from stitch_backend.domains.plugin_runtime.host_secrets import (
@@ -100,6 +102,8 @@ def attach_rpc(
         # Host-side features the plugin may rely on (echoed back in init result).
         "supported": list(SUPPORTED_CAPABILITIES),
     }
+    if host.host_driver:
+        init_params[HOST_ENV] = host_env_snapshot()
     host.rpc = RpcPluginClient(default_timeout=host.default_timeout)
     host.rpc.set_reverse_capability_guard(
         make_reverse_rpc_capability_guard(host.plugin_id, host.granted_capabilities)

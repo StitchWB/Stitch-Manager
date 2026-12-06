@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from autoreg.plugin.childenv import HOST_ENV as HOST_ENV
+from autoreg.plugin.childenv import host_env_snapshot as host_env_snapshot
 from autoreg.plugin.manifest import (
     CAP_NETWORK_OUTBOUND,
     CAP_PLUGIN_INVOKE,
@@ -19,10 +21,11 @@ logger = logging.getLogger(__name__)
 
 SUPPORTED_CAPABILITIES: list[str] = [
     "reverse_rpc", "caller_identity", "structured_logging", "plugin_rpc",
-    "host_driver",
+    "host_driver", "host_env",
 ]
 
 HOST_DRIVER = "host_driver"
+
 
 # Exact reverse-RPC method -> manifest host-power requirement.  This is the
 # actual host-mediated surface today; browser control and mail access are not
