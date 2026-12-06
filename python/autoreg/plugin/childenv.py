@@ -76,3 +76,23 @@ def build_child_env(
             env["HOME"] = home
     env.update(extra)
     return env
+
+
+HOST_ENV = "host_env"
+
+
+def host_env_snapshot() -> dict[str, str]:
+    """Real user locations for a host_driver plugin, sent in ``plugin.init``.
+
+    The sandbox scopes HOME/USERPROFILE and cuts PATH for every child. A
+    host_driver plugin orchestrates host tooling (git, npm, docker) and keeps
+    machine state under the real home, so without these values it ends up
+    reverse-engineering them from the registry. These are locations, not
+    secrets; the plugin uses them for its own lookups and never needs the
+    scoped values replaced wholesale.
+    """
+    return {
+        "home": str(Path.home()),
+        "temp": tempfile.gettempdir(),
+        "path": os.environ.get("PATH", ""),
+    }
