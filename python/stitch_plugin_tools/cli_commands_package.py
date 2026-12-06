@@ -131,7 +131,9 @@ def _cmd_check(args: argparse.Namespace) -> int:
     """
     from stitch_plugin_tools.gates import run_check
 
-    return run_check(Path(args.package_dir), json_output=bool(args.json))
+    return run_check(
+        Path(args.package_dir), json_output=bool(args.json), tier=getattr(args, "tier", "fast")
+    )
 
 
 def _cmd_verify_signature(args: argparse.Namespace) -> int:
