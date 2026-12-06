@@ -1470,12 +1470,14 @@ test.
 | `sync-template [--out <dir>] [--license <file>]` | Regenerate the repo-root `template/` directory (published as the GitHub template repo [StitchWB/stitch-plugin-template](https://github.com/StitchWB/stitch-plugin-template)) from the scaffold internals: scaffolded `stitch-plugin-template` package + vendored server + CI workflow, `.gitignore`, LICENSE, template-grade README, a raw-stdin starter test, `env.example`, and `requirements-dev.txt`. |
 | `keygen --out <dir>` | Generate an ed25519 keypair. |
 | `sign <package_dir> --key <private.key>` | Sign a plugin package. |
-| `check [package_dir] [--json]` | Run every dev gate for the plugin kind; emit the gate document (`--json`). Exit `0`/`1`/`2`. |
+| `check [package_dir] [--json] [--tier fast\|full]` | Run every dev gate for the plugin kind; emit the gate document (`--json`). `--tier fast` (default) runs `tests/unit` or unmarked tests, `full` everything but `tests/e2e`. A package's own ruff config is honoured plus a correctness floor. Exit `0`/`1`/`2`. |
 | `verify [package_dir]` | Thin alias for `check` (human-readable output, no `--json`). |
 | `verify-signature <package_dir> [--pubkey <public.key>]` | Verify a package signature. |
 | `publish <package_dir> [--server-url …] [--key …]` | Sign + zip + POST to server. |
 | `publish-all [--only <id>] [--dry-run]` | Publish every official package (services + engine-pack + providers). `--dry-run` packs + validates only. |
 | `dev-install <package_dir>` | Copy package to `plugins-local/`. Refreshes `_vendor/rpc_server.py` from canonical on each install. |
+| `dev [package_dir] [--keep]` | Inner loop in one command: `doctor`, then the REPL that rebuilds the plugin child on source change. |
+| `doctor [package_dir] [--json]` | Show the PATH/TEMP/HOME the plugin gets under the host sandbox and list host tools it invokes by bare name that the reduced PATH will not resolve. Exit `1` when any are found. |
 | `dev-backend [--port <n>] [--watch] [--data-dir <dir>]` | Run the real backend headless for plugin development (temp-scoped, throwaway DB, no `TOKEN_ENCRYPTION_KEY`). |
 | `invoke <plugin-id>.<cmd> [--params …] [--json] [--url …]` | POST a plugin command to a running dev backend. |
 | `run <package_dir>` | Interactive plugin REPL — spawn, stream child stderr live to the tool's stderr prefixed `[<plugin_id>]`, drive commands from stdin (`<command> [json-params]` -> pretty-printed result), and stub reverse-RPC `engine.oauth.*` requests so plugins that use `server.call_host` fail gracefully instead of hanging. Built-ins: `ping`, `init-info`, `logs`, `help`, `exit`. The author loop: `new` -> edit handlers -> `run` -> `test` -> `dev-install`. |
