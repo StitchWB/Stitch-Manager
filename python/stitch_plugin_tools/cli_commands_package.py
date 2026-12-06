@@ -636,6 +636,29 @@ def _cmd_run(args: argparse.Namespace) -> int:
     )
 
 
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    """Print the host-sandbox view of a plugin and bare-name tool calls it misses."""
+    from stitch_plugin_tools.doctor import run_doctor
+
+    return run_doctor(Path(args.package_dir), json_output=bool(getattr(args, "json", False)))
+
+
+def _cmd_dev(args: argparse.Namespace) -> int:
+    """Inner loop in one command: sandbox doctor, then the watching REPL.
+
+    Doctor findings are printed but never block: the loop is for iterating
+    on exactly those problems.
+    """
+    from stitch_plugin_tools.doctor import run_doctor
+    from stitch_plugin_tools.runtool import run_package
+
+    package_dir = Path(args.package_dir)
+    if run_doctor(package_dir) == 2:
+        return 2
+    print("starting the watching REPL (sources are reloaded on change; Ctrl+C to quit)")
+    return run_package(package_dir, fresh=not args.keep, watch=True, json_output=False)
+
+
 def _cmd_test(args: argparse.Namespace) -> int:
     """Run the plugin's own tests via the venv pytest.
 

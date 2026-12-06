@@ -153,6 +153,8 @@ PUBLIC_ONLY_FILES = {
     "python/tests/plugin_tools/test_classify_code_text.py": "public-only regression test",
     "python/tests/plugin_tools/test_cli_help_encoding.py": "public-only regression test",
     "python/tests/plugin_tools/test_gate_contract.py": "public-only regression test",
+    "python/tests/plugin_tools/test_doctor.py": "public-only regression test",
+    "python/tests/test_build_plugin_sdk.py": "public-only regression test for the SDK wheel build",
     "python/tests/test_adapter_garbage_catalog.py": "public-only regression test",
     "python/tests/test_api_middleware.py": "public-only regression test",
     "python/tests/test_check_vendor_drift.py": "public-only regression test",

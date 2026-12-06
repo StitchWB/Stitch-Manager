@@ -20,8 +20,10 @@ from autoreg.scenario.schema import ENGINE_API, ENGINE_HOST_VERSION
 from stitch_plugin_tools.classify import _cmd_classify, zone_rules_available
 from stitch_plugin_tools.cli_commands_package import (
     _cmd_check,
+    _cmd_dev,
     _cmd_dev_backend,
     _cmd_dev_install,
+    _cmd_doctor,
     _cmd_invoke,
     _cmd_keygen,
     _cmd_manifest_lint,
@@ -502,6 +504,22 @@ def _build_parser() -> argparse.ArgumentParser:
         help="rebuild the plugin child when its sources change (poll mtime)",
     )
     p_run.set_defaults(func=_cmd_run)
+
+    p_doctor = sub.add_parser(
+        "doctor",
+        help="show what the plugin sees in the host sandbox and which host tools it will miss",
+    )
+    p_doctor.add_argument("package_dir", nargs="?", default=".", help="package directory (contains plugin.json)")
+    p_doctor.add_argument("--json", action="store_true", help="emit the report as JSON")
+    p_doctor.set_defaults(func=_cmd_doctor)
+
+    p_dev = sub.add_parser(
+        "dev",
+        help="inner loop: sandbox doctor, then the REPL that reloads on source change",
+    )
+    p_dev.add_argument("package_dir", nargs="?", default=".", help="package directory (contains plugin.json)")
+    p_dev.add_argument("--keep", action="store_true", help="keep the existing run data_dir")
+    p_dev.set_defaults(func=_cmd_dev)
 
     p_test = sub.add_parser(
         "test",
