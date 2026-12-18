@@ -99,7 +99,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('prefills name, base URL and protocol when a preset is selected', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await selectPreset(user, 'OpenAI');
@@ -112,7 +112,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('clears prefilled fields when the custom preset is selected', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await selectPreset(user, 'OpenAI');
@@ -123,7 +123,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('updates the protocol from the pasted URL preset even when unscoped', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await selectPreset(user, 'Google Gemini');
@@ -151,7 +151,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('detects the protocol from a pasted provider URL with a path suffix', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await selectPreset(user, 'OpenAI');
@@ -182,7 +182,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('offers the key test only for OpenAI-compatible protocols', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await selectPreset(user, 'Anthropic / Claude');
@@ -204,7 +204,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('saves a new connection atomically through save_connection', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onAdded = jest.fn();
     const onClose = jest.fn();
     renderDialog({ onClose, onAdded });
@@ -228,7 +228,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('saves without keys when auth is set to none', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onAdded = jest.fn();
     renderDialog({ onAdded });
 
@@ -253,7 +253,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('adds a key whose probe errored on infrastructure failure', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     jest.mocked(bulkTestOpenCodeApi).mockResolvedValue({
       success: true,
       results: [{ key: 'sk-probe-timeout-123', status: 'error' }],
@@ -275,7 +275,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('sends only endpointId and secrets when adding keys to an existing provider', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onAdded = jest.fn();
     renderDialog({ endpoint: createdEndpoint, onAdded });
 
@@ -292,7 +292,7 @@ describe('PasteKeysDialog provider preset picker', () => {
   });
 
   it('keeps the form open with input intact when the save fails', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     mockSaveConnection.mockRejectedValueOnce(new Error('backend down'));
     const onAdded = jest.fn();
     const onClose = jest.fn();
@@ -355,7 +355,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('groups a multi-provider paste by base URL and saves each group atomically', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     const onAdded = jest.fn();
     const onClose = jest.fn();
@@ -389,7 +389,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('reuses an existing endpoint with the same base URL instead of creating a duplicate', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     mockEndpoints.push({ ...createdEndpoint, id: 'ep-existing', name: 'Groq', baseUrl: 'https://api.groq.com/openai/v1' });
     const onClose = jest.fn();
@@ -404,7 +404,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('creates a separate endpoint when the existing one with the same URL uses a different protocol', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     mockEndpoints.push({
       ...createdEndpoint,
@@ -433,7 +433,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('offers the per-group test only for OpenAI-compatible groups', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(
       '🌐 Base URL: https://api.anthropic.com\n\n🔑 Ключ: sk-ant-11111111111111111111\n🌐 Base URL: https://api.groq.com/openai/v1\n\n🔑 Ключ: gsk_111111111111111111111111',
     );
@@ -447,7 +447,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('does not offer the per-group test for a non-exact Anthropic URL', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(
       'https://api.anthropic.com/v1\nsk-ant-11111111111111111111\nhttps://api.groq.com/openai/v1\n\ngsk_111111111111111111111111',
     );
@@ -461,7 +461,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('returns to the manual single-provider form from batch mode', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     renderDialog();
 
@@ -475,7 +475,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('adds only the still-selected groups when a group checkbox is unchecked', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     const onClose = jest.fn();
     const onAdded = jest.fn();
@@ -504,7 +504,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('excludes keys marked invalid by the per-group test from the batch add', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     jest.mocked(bulkTestOpenCodeApi).mockResolvedValue({
       success: true,
@@ -541,7 +541,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('stays open when a group has no address and saves it after the address is filled', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(
       '🌐 Base URL: https://api.groq.com/openai/v1\n\n🔑 Ключ: gsk_111111111111111111111111\nUnknown Vendor WORKING\nsk-999999999999999999999999',
     );
@@ -579,7 +579,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('retries only the failed group after a partial failure without duplicating the saved one', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(MULTI_PROVIDER_PASTE);
     mockSaveConnection
       .mockImplementationOnce(async () => {
@@ -627,7 +627,7 @@ describe('PasteKeysDialog multi-provider batch paste', () => {
   });
 
   it('prefills the single form from a one-provider paste', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(
       '🌐 Base URL: https://api.groq.com/openai/v1\n\n🔑 Ключ: gsk_444444444444444444444444',
     );
@@ -711,7 +711,7 @@ describe('PasteKeysDialog check-report paste', () => {
   });
 
   it('imports a check-report blob as provider groups without captcha services', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(CHECK_REPORT_PASTE);
     const onClose = jest.fn();
     renderDialog({ onClose });
@@ -745,7 +745,7 @@ describe('PasteKeysDialog check-report paste', () => {
   });
 
   it('prefills the DeepSeek preset when a single-provider report is pasted into the textarea', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -762,7 +762,7 @@ describe('PasteKeysDialog check-report paste', () => {
   });
 
   it('keeps a keyless report paste as raw text without key rows', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -784,7 +784,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('shows the ignored captcha labels line in the batch view', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(CHECK_REPORT_PASTE);
     renderDialog();
 
@@ -797,7 +797,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('hides the ignored line after leaving batch mode', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     await navigator.clipboard.writeText(CHECK_REPORT_PASTE);
     renderDialog();
 
@@ -810,7 +810,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('toasts honest counts when the backend reports existing credentials', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     mockSaveConnection.mockResolvedValue(
       saveResult({ credentialsCreated: 1, credentialsExisting: 1 }),
     );
@@ -832,7 +832,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('keeps scoped mode when the pasted URL differs and saves to the scoped provider', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog({
       endpoint: { ...createdEndpoint, id: 'ep-velly', name: 'Velly Messages', baseUrl: 'http://127.0.0.1:38761/messages/v1' },
     });
@@ -857,7 +857,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('switches to a new provider only through the explicit mismatch action', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog({
       endpoint: { ...createdEndpoint, id: 'ep-velly', name: 'Velly Messages', baseUrl: 'http://127.0.0.1:38761/messages/v1' },
     });
@@ -890,7 +890,7 @@ describe('PasteKeysDialog ignored providers and credential dedup', () => {
   });
 
   it('fills the new-connection form when a URL is pasted after the explicit switch', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog({
       endpoint: { ...createdEndpoint, id: 'ep-velly', name: 'Velly Messages', baseUrl: 'http://127.0.0.1:38761/messages/v1' },
     });
@@ -941,7 +941,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('preserves pending keys when the same endpoint is refreshed', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     const onClose = jest.fn();
     const view = renderDialog({ endpoint: createdEndpoint, onClose });
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -955,7 +955,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('blocks more than 200 keys without discarding the input', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
     await selectPreset(user, 'OpenAI');
     const text = Array.from({ length: 201 }, (_, i) => `mr-live-SyntheticLimitKey${i}`).join('\n');
@@ -969,7 +969,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('associates a plain synthetic key with the preceding URL', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -997,7 +997,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('keeps typed name and base URL when only keys are pasted', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     await user.type(screen.getByLabelText('aiHub.providersPage.nameLabel'), 'My Relay');
@@ -1017,7 +1017,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('does not force a new endpoint when only keys are pasted in scoped mode', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog({ endpoint: createdEndpoint });
 
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -1039,7 +1039,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('parses the textarea content through the explicit parse action', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     renderDialog();
 
     const textarea = screen.getByPlaceholderText('aiHub.pasteFirst.emptyHint');
@@ -1062,7 +1062,7 @@ describe('PasteKeysDialog unified key recognition', () => {
   });
 
   it('renders account group input and updates credentials with accountGroup on save', async () => {
-    const user = userEvent.setup();
+    const user = userEvent.setup({ delay: null });
     mockSaveConnection.mockResolvedValueOnce({
       endpoint: createdEndpoint,
       endpointCreated: true,
