@@ -152,43 +152,4 @@ export const useEventListeners = ({ launchContext }: UseEventListenersProps) => 
       unlistenAccountAdded.then(fn => fn());
     };
   }, [launchContext]);
-
-  // Listen for stage tracking events
-  useEffect(() => {
-    const { setCurrentStage, updateStageProgress, completeStage } = useRegistrationStore.getState();
-
-    const unlistenStageChanged = listen<{ stage: string; timestamp: string }>(
-      'stage-changed',
-      event => {
-        setCurrentStage(event.payload.stage);
-      }
-    );
-
-    const unlistenStageProgress = listen<{
-      stage: string;
-      current: number;
-      total: number;
-      message: string;
-    }>('stage-progress', event => {
-      updateStageProgress(
-        event.payload.stage,
-        event.payload.current,
-        event.payload.total,
-        event.payload.message
-      );
-    });
-
-    const unlistenStageComplete = listen<{ stage: string; status: 'success' | 'error' }>(
-      'stage-complete',
-      event => {
-        completeStage(event.payload.stage, event.payload.status);
-      }
-    );
-
-    return () => {
-      unlistenStageChanged.then(fn => fn());
-      unlistenStageProgress.then(fn => fn());
-      unlistenStageComplete.then(fn => fn());
-    };
-  }, []);
 };
