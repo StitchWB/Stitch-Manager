@@ -58,6 +58,83 @@ def test_contradictory_exception_is_a_violation(monkeypatch) -> None:
     assert any("contradictory PUBLIC_ONLY_FILES" in error for error in errors)
 
 
+def test_markdown_link_gate_detects_broken_relative_link(tmp_path: Path) -> None:
+    gate = _load_gate()
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "index.md").write_text(
+        "Intro\n\n[Missing](missing.md)\n", encoding="utf-8"
+    )
+
+    errors = gate.markdown_link_errors(["docs/index.md"], tmp_path)
+
+    assert len(errors) == 1
+    assert "docs/index.md:3" in errors[0]
+    assert "broken relative markdown link" in errors[0]
+    assert "missing.md" in errors[0]
+
+
+def test_markdown_link_gate_accepts_repo_local_targets(tmp_path: Path) -> None:
+    gate = _load_gate()
+    docs = tmp_path / "docs"
+    nested = docs / "nested"
+    nested.mkdir(parents=True)
+    (docs / "index.md").write_text(
+        "\n".join(
+            [
+                "[file](target.md#section)",
+                "[encoded](my%20file.md)",
+                "[directory](nested/)",
+                "[anchor](#local)",
+                "[external](https://example.com/docs)",
+                "![image](../resources/icon.png)",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    (docs / "target.md").write_text("target\n", encoding="utf-8")
+    (docs / "my file.md").write_text("encoded\n", encoding="utf-8")
+    (nested / "inside.md").write_text("inside\n", encoding="utf-8")
+    resources = tmp_path / "resources"
+    resources.mkdir()
+    (resources / "icon.png").write_bytes(b"png")
+    tracked = [
+        "docs/index.md",
+        "docs/target.md",
+        "docs/my file.md",
+        "docs/nested/inside.md",
+        "resources/icon.png",
+    ]
+
+    assert gate.markdown_link_errors(tracked, tmp_path) == []
+
+
+def test_markdown_link_gate_ignores_code_examples(tmp_path: Path) -> None:
+    gate = _load_gate()
+    (tmp_path / "README.md").write_text(
+        "`[inline](missing-inline.md)`\n"
+        "\n"
+        "```md\n"
+        "[fenced](missing-fenced.md)\n"
+        "```\n"
+        "\n"
+        "    [indented](missing-indented.md)\n",
+        encoding="utf-8",
+    )
+
+    assert gate.markdown_link_errors(["README.md"], tmp_path) == []
+
+
+def test_markdown_link_gate_rejects_repository_escape(tmp_path: Path) -> None:
+    gate = _load_gate()
+    (tmp_path / "README.md").write_text("[outside](../outside.md)\n", encoding="utf-8")
+
+    errors = gate.markdown_link_errors(["README.md"], tmp_path)
+
+    assert len(errors) == 1
+    assert "escapes the repository" in errors[0]
+
+
 def test_cli_clean_shape_passes_and_sabotage_shape_fails(tmp_path: Path) -> None:
     """CLI contract in an isolated git repo: clean passes, unclassified fails."""
     gate = _load_gate()
