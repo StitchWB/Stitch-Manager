@@ -41,6 +41,9 @@ jest.mock('@/components/opencode/ModelsSection', () => ({
 jest.mock('@/components/opencode/ApiTesterSection', () => ({
   ApiTesterSection: () => <div data-testid="opencode-tester-section" />,
 }));
+jest.mock('@/components/opencode/GuardSection', () => ({
+  GuardSection: () => <div data-testid="opencode-guard-section" />,
+}));
 
 jest.mock('@/components/layout/Header', () => ({
   __esModule: true,
@@ -173,6 +176,14 @@ describe('OpenCodeConfig URL tab state', () => {
       expect(navigatedSearch).toBe('?tab=agents');
     });
     expect(await screen.findByTestId('opencode-agents-section')).toBeTruthy();
+  });
+
+  it('(g) renders the guard section from ?tab=guard', async () => {
+    renderAt('/ai/opencode-config?tab=guard');
+
+    expect(await screen.findByTestId('opencode-guard-section')).toBeTruthy();
+    expect(screen.queryByTestId('opencode-providers-section')).toBeNull();
+    expect(navigatedSearch).toBe('?tab=guard');
   });
 
   it('(f) renders no connections client-type nav', async () => {

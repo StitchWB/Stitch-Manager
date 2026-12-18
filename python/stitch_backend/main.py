@@ -122,6 +122,7 @@ async def _shutdown_best_effort(flush_tasks: _FlushTasks) -> None:
         ("plugin hosts/sidecars stop", startup.stop_plugin_hosts_and_sidecars),
         ("scheduler worker stop", startup.stop_scheduler_worker),
         ("gateway workers stop", startup.stop_gateway_workers),
+        ("opencode guard stop", startup.stop_opencode_guard),
         ("key-health probe worker stop", _stop_key_health_probe_worker),
         ("proxy-key flush task stop", lambda: workers.stop_task(proxy_key_flush_task)),
         ("group-usage flush task stop", lambda: workers.stop_task(group_usage_flush_task)),
@@ -172,6 +173,7 @@ async def _startup_migrations_and_workers(settings: Settings) -> _FlushTasks:
     await startup.restore_holone_config()
     await startup.restore_compression_config()
     await startup.start_gateway_workers()
+    await startup.start_opencode_guard_if_enabled()
 
     from stitch_backend.domains.key_health.probe_worker import KeyHealthProbeWorker
 

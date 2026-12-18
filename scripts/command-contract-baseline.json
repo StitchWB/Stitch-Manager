@@ -4,11 +4,16 @@
     "check_python_autoreg",
     "clear_registration_jobs",
     "get_next_counter",
+    "get_opencode_guard_config",
+    "get_opencode_guard_status",
     "get_providers",
     "get_referral_donors",
     "get_registration_job",
     "get_registration_jobs",
     "get_registration_status",
+    "opencode_guard_rotate",
+    "opencode_guard_start",
+    "opencode_guard_stop",
     "registration_control",
     "start_bitbucket_autoreg_job",
     "start_fireworks_autoreg_job",
@@ -21,6 +26,7 @@
     "start_trae_autoreg_job",
     "start_v0_app_autoreg_job",
     "start_windsurf_autoreg_job",
-    "stop_registration"
+    "stop_registration",
+    "update_opencode_guard_config"
   ]
 }

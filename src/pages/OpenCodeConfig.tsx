@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Bot, Cable, Package, Save, Server, Settings, Sliders, TestTube } from 'lucide-react';
+import { Bot, Cable, Package, Save, Server, Settings, ShieldCheck, Sliders, TestTube } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { AgentsSection } from '@/components/opencode/AgentsSection';
 import { ApiTesterSection } from '@/components/opencode/ApiTesterSection';
 import { GeneralSection } from '@/components/opencode/GeneralSection';
+import { GuardSection } from '@/components/opencode/GuardSection';
 import { ModelsSection } from '@/components/opencode/ModelsSection';
 import { ProvidersSection } from '@/components/opencode/ProvidersSection';
 import Header from '@/components/layout/Header';
@@ -23,9 +24,9 @@ import {
   type ProviderConfig,
 } from '@/lib/backend/modules/opencodeConfig';
 
-type ConfigTab = 'providers' | 'agents' | 'general' | 'models' | 'tester';
+type ConfigTab = 'providers' | 'agents' | 'general' | 'models' | 'tester' | 'guard';
 
-const CONFIG_TABS: readonly ConfigTab[] = ['providers', 'agents', 'general', 'models', 'tester'];
+const CONFIG_TABS: readonly ConfigTab[] = ['providers', 'agents', 'general', 'models', 'tester', 'guard'];
 const LEGACY_TAB_STORAGE_KEY = 'opencode-config-active-tab';
 
 function normalizeTab(value: string | null): ConfigTab {
@@ -59,6 +60,7 @@ export default function OpenCodeConfig() {
     { value: 'general', label: t('opencode.configPage.tabGeneral'), icon: Sliders },
     { value: 'models', label: t('opencode.configPage.tabModels'), icon: Package },
     { value: 'tester', label: t('opencode.configPage.tabTester'), icon: TestTube },
+    { value: 'guard', label: t('opencode.configPage.tabGuard'), icon: ShieldCheck },
   ];
   const [config, setConfig] = useState<OpenCodeConfig>({});
   const [ohMyConfig, setOhMyConfig] = useState<OhMyOpenAgentConfig>({});
@@ -290,6 +292,7 @@ export default function OpenCodeConfig() {
                   <ApiTesterSection onAddProvider={handleAddProvider} />
                 </div>
               ) : null}
+              {activeTab === 'guard' ? <GuardSection /> : null}
             </div>
         </main>
       )}

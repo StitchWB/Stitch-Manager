@@ -387,6 +387,10 @@ def import_command_modules() -> None:
     import stitch_backend.domains.mcp_bridge.commands  # noqa: F401
     import stitch_backend.domains.oauth.commands  # noqa: F401
     import stitch_backend.domains.opencode_config.commands  # noqa: F401
+    try:
+        import stitch_backend.domains.opencode_guard.commands  # noqa: F401
+    except ImportError:  # open-core: opencode guard is a closed module
+        pass
     import stitch_backend.domains.outlook_mailbox_pool.commands  # noqa: F401
     import stitch_backend.domains.patcher.commands  # noqa: F401
     import stitch_backend.domains.plugin_distribution.commands  # noqa: F401
@@ -606,6 +610,28 @@ async def emit_app_started(settings: Settings) -> None:
     from stitch_backend.core.event_bus import event_bus
     event_bus.set_loop(asyncio.get_event_loop())
     await event_bus.emit("app.started", {"port": settings.port})
+
+
+async def start_opencode_guard_if_enabled() -> None:
+    """Auto-start the OpenCode guard watcher when opencode_guard.enabled=true."""
+    try:
+        from stitch_backend.domains.opencode_guard.service import get_guard_service
+
+        svc = get_guard_service()
+        cfg = await svc._load_config()
+        if cfg.get("enabled"):
+            await svc.start()
+    except Exception as _exc:  # noqa: BLE001
+        logger.warning("OpenCode guard auto-start skipped: %s", _exc)
+
+
+async def stop_opencode_guard() -> None:
+    try:
+        from stitch_backend.domains.opencode_guard.service import get_guard_service
+
+        await get_guard_service().stop()
+    except Exception as _exc:  # noqa: BLE001
+        logger.warning("OpenCode guard stop failed: %s", _exc)
 
 
 async def stop_replenishment_service() -> None:
