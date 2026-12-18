@@ -413,5 +413,4 @@ Full resolution semantics: [docs/service-plugins.md §5](service-plugins.md).
 дают `prohibited`, `kind=provider` даёт `method`/gated, иначе пакет идёт
 как open-core/public. P1 — это путевая зона (`autoreg/providers`,
 `captcha`, engine-pack), к внешнему обёрнутому репозиторию она не
-применяется.
-См. [docs/PUBLICATION-POLICY.md](PUBLICATION-POLICY.md).
+применяется. Спорные случаи считаются closed и не публикуются.
