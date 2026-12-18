@@ -21,13 +21,27 @@ pytestmark = [
 
 
 def _run(*extra: str) -> subprocess.CompletedProcess:
-    return subprocess.run(
-        [NODE, str(GATE), *extra],
-        capture_output=True,
-        text=True,
-        timeout=180,
-        cwd=REPO,
-    )
+    # Redirect to temp files instead of PIPE: on Windows the browser/v8
+    # grandchildren inherit the pipe handles, so communicate() can wait for
+    # EOF forever even after the node process itself has exited.
+    import tempfile
+
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8") as out, (
+        tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+    ) as err:
+        proc = subprocess.run(
+            [NODE, str(GATE), *extra],
+            stdout=out,
+            stderr=err,
+            text=True,
+            timeout=180,
+            cwd=REPO,
+        )
+        out.seek(0)
+        err.seek(0)
+        return subprocess.CompletedProcess(
+            proc.args, proc.returncode, out.read(), err.read()
+        )
 
 
 def _payload(result: subprocess.CompletedProcess) -> dict:
