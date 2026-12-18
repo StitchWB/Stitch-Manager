@@ -19,8 +19,11 @@ Stdlib only.
 from __future__ import annotations
 
 import argparse
+import posixpath
+import re
 import subprocess
 import sys
+import urllib.parse
 from pathlib import Path
 
 # Mirror of hub scripts/export_public_zone.py ZONE_DIRS.  Keep exact: this is
@@ -260,6 +263,87 @@ def git_tracked_files(repo_root: Path) -> list[str]:
     )
 
 
+MARKDOWN_LINK_RE = re.compile(
+    r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)"
+)
+URL_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def markdown_without_code(text: str) -> str:
+    """Return markdown with fenced/indented code examples blanked out.
+
+    Newlines are preserved so a match position still maps to the original line
+    number.  The gate checks real documentation links, not illustrative link
+    syntax inside examples.
+    """
+    output: list[str] = []
+    fence_marker: str | None = None
+    for line in text.splitlines(keepends=True):
+        stripped = line.lstrip()
+        marker = stripped[:3]
+        if marker in {"```", "~~~"} and (fence_marker is None or marker == fence_marker):
+            fence_marker = None if fence_marker else marker
+            output.append("\n" if line.endswith("\n") else "")
+            continue
+        if fence_marker is not None or line.startswith(("    ", "\t")):
+            output.append("\n" if line.endswith("\n") else "")
+            continue
+        output.append(re.sub(r"`[^`\n]*`", "", line))
+    return "".join(output)
+
+
+def markdown_link_errors(tracked_files: list[str], repo_root: Path) -> list[str]:
+    """Return broken relative inline links in tracked markdown files.
+
+    External URLs, anchors, query-only links and root-relative links are outside
+    this repository-local contract.  A relative target is valid when it names a
+    tracked file or a directory containing at least one tracked file.
+    """
+    tracked = set(tracked_files)
+    errors: list[str] = []
+
+    for rel in sorted(path for path in tracked_files if path.lower().endswith(".md")):
+        path = repo_root / rel
+        try:
+            source = path.read_text(encoding="utf-8")
+        except OSError as exc:
+            errors.append(f"{rel}: unable to read tracked markdown file: {exc}")
+            continue
+
+        text = markdown_without_code(source)
+        for match in MARKDOWN_LINK_RE.finditer(text):
+            raw_target = match.group(1).strip().strip("<>")
+            if (
+                not raw_target
+                or raw_target.startswith("#")
+                or URL_SCHEME_RE.match(raw_target)
+            ):
+                continue
+
+            target = urllib.parse.unquote(raw_target.split("#", 1)[0].split("?", 1)[0])
+            if not target or target.startswith("/"):
+                continue
+            resolved = posixpath.normpath(posixpath.join(posixpath.dirname(rel), target))
+            if resolved == ".." or resolved.startswith("../"):
+                line = text.count("\n", 0, match.start()) + 1
+                errors.append(
+                    f"{rel}:{line}: markdown link escapes the repository: {raw_target}"
+                )
+                continue
+
+            directory = resolved.rstrip("/")
+            if resolved in tracked or any(
+                tracked_path.startswith(f"{directory}/") for tracked_path in tracked
+            ):
+                continue
+            line = text.count("\n", 0, match.start()) + 1
+            errors.append(
+                f"{rel}:{line}: broken relative markdown link {raw_target} "
+                f"(resolved to {resolved})"
+            )
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Public -> hub Zone-1 coverage gate.")
     parser.add_argument("--repo-root", default=str(default_repo_root()))
@@ -276,6 +360,7 @@ def main() -> int:
         return 2
 
     errors = coverage_errors(tracked)
+    errors.extend(markdown_link_errors(tracked, repo_root))
     if errors:
         print("ZONE COVERAGE VIOLATIONS DETECTED:")
         for error in errors:
