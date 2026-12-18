@@ -62,7 +62,7 @@ jobs:
           cache-dependency-path: python/requirements*.txt
 
       - name: Install dependencies
-        run: pip install -e ".[dev]"
+        run: pip install -r requirements-dev.txt && pip install -e . --no-deps
 
       - name: Zone coverage check (public -> hub mirror)
         run: python scripts/check_zone_coverage.py --repo-root ..
