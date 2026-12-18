@@ -8,7 +8,7 @@
  * ```ts
  * import { listen, emit } from '@/lib/events';
  *
- * const unlisten = await listen<MyPayload>('account-created', handler);
+ * const unlisten = await listen<MyPayload>('ACCOUNT_ADDED', handler);
  * await emit('SETTINGS_UPDATED', data);
  * ```
  */
