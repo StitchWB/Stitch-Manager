@@ -8,7 +8,7 @@
  *   { "event": "account.token_refreshed", "data": { ... }, "timestamp": "..." }
  *
  * Frontend Backend-style:
- *   listen("account-created", (event) => { event.payload })
+ *   listen("ACCOUNT_ADDED", (event) => { event.payload })
  */
 
 import { safeInvoke } from '@/lib/backend/core/invoke';
@@ -188,7 +188,7 @@ function scheduleReconnect(): void {
  *
  * @example
  * ```ts
- * const unlisten = await listen<MyPayload>('account-created', (event) => {
+ * const unlisten = await listen<MyPayload>('ACCOUNT_ADDED', (event) => {
  *   console.log(event.payload);
  * });
  * // later:
