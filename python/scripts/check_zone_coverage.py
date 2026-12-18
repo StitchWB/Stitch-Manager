@@ -266,6 +266,9 @@ def git_tracked_files(repo_root: Path) -> list[str]:
 MARKDOWN_LINK_RE = re.compile(
     r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\)"
 )
+MARKDOWN_REFERENCE_DEFINITION_RE = re.compile(
+    r"^\s{0,3}\[([^\]]+)\]:\s*(\S+)", re.MULTILINE
+)
 URL_SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 
 
@@ -311,8 +314,16 @@ def markdown_link_errors(tracked_files: list[str], repo_root: Path) -> list[str]
             continue
 
         text = markdown_without_code(source)
-        for match in MARKDOWN_LINK_RE.finditer(text):
-            raw_target = match.group(1).strip().strip("<>")
+        target_matches = [
+            (match.start(1), match.group(1)) for match in MARKDOWN_LINK_RE.finditer(text)
+        ]
+        for match in MARKDOWN_REFERENCE_DEFINITION_RE.finditer(text):
+            # Footnote definitions (`[^1]: note`) are prose, not link targets.
+            if not match.group(1).startswith("^"):
+                target_matches.append((match.start(2), match.group(2)))
+
+        for position, raw_target in sorted(target_matches):
+            raw_target = raw_target.strip().strip("<>")
             if (
                 not raw_target
                 or raw_target.startswith("#")
@@ -325,7 +336,7 @@ def markdown_link_errors(tracked_files: list[str], repo_root: Path) -> list[str]
                 continue
             resolved = posixpath.normpath(posixpath.join(posixpath.dirname(rel), target))
             if resolved == ".." or resolved.startswith("../"):
-                line = text.count("\n", 0, match.start()) + 1
+                line = text.count("\n", 0, position) + 1
                 errors.append(
                     f"{rel}:{line}: markdown link escapes the repository: {raw_target}"
                 )
@@ -336,7 +347,7 @@ def markdown_link_errors(tracked_files: list[str], repo_root: Path) -> list[str]
                 tracked_path.startswith(f"{directory}/") for tracked_path in tracked
             ):
                 continue
-            line = text.count("\n", 0, match.start()) + 1
+            line = text.count("\n", 0, position) + 1
             errors.append(
                 f"{rel}:{line}: broken relative markdown link {raw_target} "
                 f"(resolved to {resolved})"

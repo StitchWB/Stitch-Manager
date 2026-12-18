@@ -74,6 +74,28 @@ def test_markdown_link_gate_detects_broken_relative_link(tmp_path: Path) -> None
     assert "missing.md" in errors[0]
 
 
+def test_markdown_link_gate_detects_reference_definition_target(tmp_path: Path) -> None:
+    gate = _load_gate()
+    (tmp_path / "README.md").write_text(
+        "[Docs][docs]\n\n[docs]: missing.md\n", encoding="utf-8"
+    )
+
+    errors = gate.markdown_link_errors(["README.md"], tmp_path)
+
+    assert len(errors) == 1
+    assert "README.md:3" in errors[0]
+    assert "broken relative markdown link" in errors[0]
+
+
+def test_markdown_link_gate_ignores_footnote_definitions(tmp_path: Path) -> None:
+    gate = _load_gate()
+    (tmp_path / "README.md").write_text(
+        "Text with a footnote.[^1]\n\n[^1]: not-a-link.md\n", encoding="utf-8"
+    )
+
+    assert gate.markdown_link_errors(["README.md"], tmp_path) == []
+
+
 def test_markdown_link_gate_accepts_repo_local_targets(tmp_path: Path) -> None:
     gate = _load_gate()
     docs = tmp_path / "docs"

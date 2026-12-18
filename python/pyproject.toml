@@ -169,7 +169,6 @@ module = [
     "aioimaplib.*",
     "google.auth.*",
     "google.oauth2.*",
-    "webview",
     "shardx",
     "pyotp",
     "aiogram.*",
@@ -243,6 +242,12 @@ pythonpath = ["."]
 timeout = 90
 # one retry absorbs full-suite load jitter; more retries of a hanging test blow the CI job budget
 addopts = "--reruns 1 --reruns-delay 1"
+# Third-party warnings emitted by pinned dependencies, not by repository code.
+# Keep these narrowly scoped so actionable warnings in our own modules remain visible.
+filterwarnings = [
+    "ignore:The anyio\\.abc\\.BlockingPortal alias is deprecated:DeprecationWarning:starlette\\.testclient",
+    "ignore:Item 'summary' on TypedDict class 'ChatCompletionReasoningItem'.*:UserWarning:pydantic\\._internal\\._generate_schema",
+]
 markers = [
     "flaky: test timing-sensitive under full-suite load (subprocess / threading / port coordination)",
     "slow: spawns a real browser/CLI/HTTP server or waits on multi-second lifecycle (opt-in CI job)",
