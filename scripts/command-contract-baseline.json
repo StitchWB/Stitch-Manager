@@ -1,0 +1,26 @@
+{
+  "known_missing": [
+    "authorize_kiro_account",
+    "check_python_autoreg",
+    "clear_registration_jobs",
+    "get_next_counter",
+    "get_providers",
+    "get_referral_donors",
+    "get_registration_job",
+    "get_registration_jobs",
+    "get_registration_status",
+    "registration_control",
+    "start_bitbucket_autoreg_job",
+    "start_fireworks_autoreg_job",
+    "start_github_autoreg_job",
+    "start_kiro_v2_autoreg_job",
+    "start_openai_autoreg_job",
+    "start_python_autoreg_job",
+    "start_qoder_autoreg_job",
+    "start_registration_v2_command",
+    "start_trae_autoreg_job",
+    "start_v0_app_autoreg_job",
+    "start_windsurf_autoreg_job",
+    "stop_registration"
+  ]
+}
