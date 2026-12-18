@@ -119,6 +119,8 @@ ZONE_FILES = frozenset(
         "LICENSE",
         "docs/service-plugins.md",
         "docs/plugin-authoring.md",
+        "docs/service-plugin-cookbook.md",
+        "docs/google-sheets-graph-schema.md",
     }
 )
 
