@@ -18,7 +18,6 @@ export {
   type AdvancedSettings,
   type RegistrationConfig,
   type SaveStatus,
-  type StageProgressData,
   type RegistrationResult,
   type RegistrationHistoryEntry,
 } from './registration/index';

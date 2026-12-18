@@ -47,8 +47,6 @@ const PYTHON_TO_FRONTEND: Record<string, string> = {
   'registration.account_added': 'ACCOUNT_ADDED',
 
   // Account domain
-  'account.created': 'account-created',
-  'account.quota_updated': 'account:quota-updated',
   'account.token_refreshed': 'account:token-refreshed',
   'account.deleted': 'account:deleted',
 
@@ -71,11 +69,6 @@ const PYTHON_TO_FRONTEND: Record<string, string> = {
   'pipeline.manual_entered': 'registration:manual_mode_entered',
   'pipeline.manual_exited': 'registration:manual_mode_exited',
   'pipeline.aborted': 'registration:pipeline_aborted',
-
-  // Stage tracking
-  'stage.changed': 'stage-changed',
-  'stage.progress': 'stage-progress',
-  'stage.complete': 'stage-complete',
 
   // Observability (passed through as-is — frontend already uses 'obs:event')
   'obs:event': 'obs:event',

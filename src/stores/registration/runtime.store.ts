@@ -1,21 +1,11 @@
 /**
  * Runtime store - manages registration execution state
- * Handles logs, progress, results, and stage tracking
+ * Handles logs, progress, and results
  */
 
 import { create } from 'zustand';
 import { safeInvoke } from '../../lib/backend/core';
 import type { RegistrationLog, RegistrationProgress, RegistrationStatus } from '../../types/ui';
-
-// Stage progress data
-export interface StageProgressData {
-  stage: string;
-  icon?: string;
-  status: 'pending' | 'active' | 'success' | 'error';
-  progress?: { current: number; total: number };
-  startTime: number;
-  message?: string;
-}
 
 // Registration result for the results table
 export interface RegistrationResult {
@@ -66,11 +56,6 @@ interface RuntimeState {
   // WebSocket
   wsConnected: boolean;
 
-  // Stage progress tracking
-  currentStage: string | null;
-  stageProgress: Map<string, StageProgressData>;
-  stageTimers: Map<string, number>; // start timestamps
-
   // Actions - Logs
   addLog: (log: Omit<RegistrationLog, 'id' | 'timestamp'>) => void;
   clearLogs: () => void;
@@ -78,12 +63,6 @@ interface RuntimeState {
 
   // Actions - Progress
   setProgress: (progress: Partial<RegistrationProgress>) => void;
-
-  // Actions - Stage progress
-  setCurrentStage: (stage: string | null) => void;
-  updateStageProgress: (stage: string, current: number, total: number, message?: string) => void;
-  completeStage: (stage: string, status: 'success' | 'error') => void;
-  clearStageProgress: () => void;
 
   // Actions - Results
   addResult: (result: Omit<RegistrationResult, 'id' | 'createdAt'>) => void;
@@ -128,11 +107,6 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
   pipelineJobId: null,
   activeThreads: 0,
   isStopping: false,
-
-  // Stage progress tracking
-  currentStage: null,
-  stageProgress: new Map(),
-  stageTimers: new Map(),
 
   // Log actions
   addLog: (log: Omit<RegistrationLog, 'id' | 'timestamp'>) => {
@@ -229,74 +203,6 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
         ...state.history,
       ].slice(0, 50), // Keep only last 50 entries
     })),
-
-  // Stage progress actions
-  setCurrentStage: (stage: string | null) => {
-    const { stageProgress, stageTimers } = get();
-    const now = Date.now();
-
-    // Update previous stage to success if exists
-    if (get().currentStage) {
-      const prevStage = get().currentStage!;
-      const prevData = stageProgress.get(prevStage);
-      if (prevData) {
-        stageProgress.set(prevStage, { ...prevData, status: 'success' });
-      }
-    }
-
-    // Start new stage
-    if (stage) {
-      stageProgress.set(stage, {
-        stage,
-        status: 'active',
-        startTime: now,
-      });
-      stageTimers.set(stage, now);
-    }
-
-    set({
-      currentStage: stage,
-      stageProgress: new Map(stageProgress),
-      stageTimers: new Map(stageTimers),
-    });
-  },
-
-  updateStageProgress: (stage: string, current: number, total: number, message?: string) => {
-    const { stageProgress } = get();
-    const data = stageProgress.get(stage);
-
-    if (data) {
-      stageProgress.set(stage, {
-        ...data,
-        progress: { current, total },
-        message,
-      });
-      set({ stageProgress: new Map(stageProgress) });
-    }
-  },
-
-  completeStage: (stage: string, status: 'success' | 'error') => {
-    const { stageProgress, stageTimers } = get();
-    const data = stageProgress.get(stage);
-
-    if (data) {
-      stageProgress.set(stage, { ...data, status });
-      stageTimers.delete(stage);
-      set({
-        stageProgress: new Map(stageProgress),
-        stageTimers: new Map(stageTimers),
-        currentStage: null,
-      });
-    }
-  },
-
-  clearStageProgress: () => {
-    set({
-      currentStage: null,
-      stageProgress: new Map(),
-      stageTimers: new Map(),
-    });
-  },
 
   // WebSocket actions
   setWsConnected: (connected: boolean) => set({ wsConnected: connected }),

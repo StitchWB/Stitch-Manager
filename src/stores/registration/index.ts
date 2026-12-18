@@ -18,7 +18,6 @@ import type {
 } from './types';
 import type { RegistrationLog, RegistrationProgress, RegistrationStatus } from '../../types/ui';
 import type {
-  StageProgressData,
   RegistrationResult,
   RegistrationHistoryEntry,
 } from './runtime.store';
@@ -41,7 +40,6 @@ export type {
 } from './types';
 
 export type {
-  StageProgressData,
   RegistrationResult,
   RegistrationHistoryEntry,
 } from './runtime.store';
@@ -82,11 +80,6 @@ interface RegistrationState {
   imapPasswordSet: boolean;
   gmailAppPasswordSet: boolean;
 
-  // Stage progress tracking
-  currentStage: string | null;
-  stageProgress: Map<string, StageProgressData>;
-  stageTimers: Map<string, number>;
-
   // Job tracking (survives page navigation)
   pipelineJobId: string | null;
   activeThreads: number;
@@ -113,12 +106,6 @@ interface RegistrationState {
 
   // Actions - Progress
   setProgress: (progress: Partial<RegistrationProgress>) => void;
-
-  // Actions - Stage progress
-  setCurrentStage: (stage: string | null) => void;
-  updateStageProgress: (stage: string, current: number, total: number, message?: string) => void;
-  completeStage: (stage: string, status: 'success' | 'error') => void;
-  clearStageProgress: () => void;
 
   // Actions - Results
   addResult: (result: Omit<RegistrationResult, 'id' | 'createdAt'>) => void;
@@ -261,9 +248,6 @@ export const useRegistrationStore = <T = RegistrationState>(
     failedCount: runtimeStore.failedCount,
     history: runtimeStore.history,
     wsConnected: runtimeStore.wsConnected,
-    currentStage: runtimeStore.currentStage,
-    stageProgress: runtimeStore.stageProgress,
-    stageTimers: runtimeStore.stageTimers,
     pipelineJobId: runtimeStore.pipelineJobId,
     activeThreads: runtimeStore.activeThreads,
     isStopping: runtimeStore.isStopping,
@@ -291,10 +275,6 @@ export const useRegistrationStore = <T = RegistrationState>(
     clearLogs: runtimeStore.clearLogs,
     setActiveProvider: runtimeStore.setActiveProvider,
     setProgress: runtimeStore.setProgress,
-    setCurrentStage: runtimeStore.setCurrentStage,
-    updateStageProgress: runtimeStore.updateStageProgress,
-    completeStage: runtimeStore.completeStage,
-    clearStageProgress: runtimeStore.clearStageProgress,
     addResult: runtimeStore.addResult,
     addHistoryEntry: runtimeStore.addHistoryEntry,
     setWsConnected: runtimeStore.setWsConnected,
@@ -332,9 +312,6 @@ useRegistrationStore.getState = (): RegistrationState => {
     failedCount: runtimeStore.failedCount,
     history: runtimeStore.history,
     wsConnected: runtimeStore.wsConnected,
-    currentStage: runtimeStore.currentStage,
-    stageProgress: runtimeStore.stageProgress,
-    stageTimers: runtimeStore.stageTimers,
     pipelineJobId: runtimeStore.pipelineJobId,
     activeThreads: runtimeStore.activeThreads,
     isStopping: runtimeStore.isStopping,
@@ -405,10 +382,6 @@ useRegistrationStore.getState = (): RegistrationState => {
     clearLogs: runtimeStore.clearLogs,
     setActiveProvider: runtimeStore.setActiveProvider,
     setProgress: runtimeStore.setProgress,
-    setCurrentStage: runtimeStore.setCurrentStage,
-    updateStageProgress: runtimeStore.updateStageProgress,
-    completeStage: runtimeStore.completeStage,
-    clearStageProgress: runtimeStore.clearStageProgress,
     addResult: runtimeStore.addResult,
     addHistoryEntry: runtimeStore.addHistoryEntry,
     setWsConnected: runtimeStore.setWsConnected,
