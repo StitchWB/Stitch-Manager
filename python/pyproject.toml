@@ -210,6 +210,7 @@ module = [
     "stitch_backend.domains.profiles.fingerprint_service",
     "stitch_backend.domains.plugin_runtime.cards_dual",
     "stitch_backend.domains.registration.*",
+    "stitch_backend.domains.opencode_guard.*",
     "stitch_backend.domains.turnstile_solver.*",
     "stitch_backend.domains.ai_proxy.zai_token_commands",
     "autoreg.plugin.browser_lifecycle",
