@@ -168,3 +168,6 @@ missing_*.txt
 
 # Bun lockfile (project uses npm)
 bun.lock
+
+# machine-local dev workspace config
+stitch-workspace.local.json

@@ -74,7 +74,9 @@ dev = [
     "hypothesis>=6.0.0",
     "httpx>=0.27.0",       # TestClient async
     "ruff>=0.4.0",
-    "mypy>=1.10.0",
+    # capped: mypy 2.5.0 introduced no-any-return strictness that existing
+    # code does not satisfy yet — uncap together with fixing those errors
+    "mypy>=1.10.0,<2.5",
     "types-aiofiles>=24.0.0",
     # browser automation — needed by tests/browser/**
     "DrissionPage>=4.0.0",

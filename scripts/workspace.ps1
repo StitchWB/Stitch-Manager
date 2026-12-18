@@ -62,13 +62,39 @@ $previous = @{}
 try {
     Assert-WorkspacePortsFree $plan
     if ($Action -eq 'Setup') {
-        $venv = Join-Path $plan.State '.venv'
-        $expectedPython = Join-Path $venv 'Scripts/python.exe'
-        if ($plan.Python -ne $expectedPython) { throw 'Setup only manages the workspace-owned environment. Remove python from the profile to use it.' }
-        & uv venv $venv --python 3.12 --allow-existing
-        if ($LASTEXITCODE -ne 0) { throw 'uv venv failed' }
-        & uv pip install --python $plan.Python -r (Join-Path $plan.BackendRoot 'python/requirements-dev.txt')
+        # One Python environment per backendRoot: <backendRoot>/.venv, shared
+        # with ci-local, git hooks and start scripts.  Dependencies come from
+        # the pinned requirements-dev.txt; the backend package itself is then
+        # registered editable so `import stitch_backend` resolves everywhere.
+        $venv = Join-Path $plan.BackendRoot '.venv'
+        $requirements = Join-Path $plan.BackendRoot 'python/requirements-dev.txt'
+        $uv = Get-Command uv -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $plan.Python) {
+            Write-Host "Python environment already present: $($plan.Python)"
+        } elseif ($uv) {
+            & uv venv $venv --python 3.12 --allow-existing
+            if ($LASTEXITCODE -ne 0) { throw 'uv venv failed' }
+        } else {
+            $bootstrapPython = Get-Command python -ErrorAction SilentlyContinue
+            if (-not $bootstrapPython) { throw 'Neither uv nor python found on PATH; install uv (https://docs.astral.sh/uv/) or Python 3.11+' }
+            Write-Host 'uv not found - falling back to python -m venv (slower). Install uv for the canonical setup.' -ForegroundColor Yellow
+            & python -m venv $venv
+            if ($LASTEXITCODE -ne 0) { throw 'python -m venv failed' }
+        }
+        if (-not (Test-Path -LiteralPath $plan.Python)) { throw "Python environment missing after venv creation: $($plan.Python)" }
+        if ($uv) {
+            & uv pip install --python $plan.Python -r $requirements
+        } else {
+            & $plan.Python -m pip install -r $requirements
+        }
         if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+        $packageDir = Join-Path $plan.BackendRoot 'python'
+        if ($uv) {
+            & uv pip install --python $plan.Python -e $packageDir --no-deps
+        } else {
+            & $plan.Python -m pip install -e $packageDir --no-deps
+        }
+        if ($LASTEXITCODE -ne 0) { throw 'Editable backend registration failed' }
         exit 0
     }
     if (-not (Test-Path -LiteralPath $plan.Python)) { throw 'Python environment missing; run -Action Setup' }

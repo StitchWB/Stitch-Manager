@@ -94,7 +94,7 @@ Ingest an **Identity Graph** from a Google Spreadsheet (service account JWT flow
 - Graph view: which service accounts are authorized via which identity
 - Sheets explorer: browse `SVC_*` sheets in-app
 
-Schema reference: `docs/google-sheets-graph-schema.md`
+Schema reference: `docs/google-sheets-graph-schema.md` (hub-internal documentation)
 
 ---
 
@@ -102,8 +102,8 @@ Schema reference: `docs/google-sheets-graph-schema.md`
 
 Built-in AI gateway (`python/stitch_backend/domains/ai_gateway/routing_engine.py`) routes requests across inference providers registered in the provider registry. Supports capability-aware routing, circuit breakers, credential pools, and group quotas.
 
-- **FreeModel bridge** ([setup](docs/freemodel-setup.md)) — Claude models via local bridge process (port 3456), managed through **AI Hub → FreeModel**.
-- **Z.AI / GLM** ([setup](docs/zai-glm-setup.md)) — web-session adapter seam for GLM models.
+- **FreeModel bridge** — Claude models via local bridge process (port 3456), managed through **AI Hub → FreeModel**.
+- **Z.AI / GLM** — web-session adapter seam for GLM models.
 - **LiteLLM** remains only as an executor adapter (`python/stitch_backend/domains/ai_proxy/litellm_gateway.py`), NOT the router.
 
 ---
@@ -217,10 +217,7 @@ One line per sidebar page:
 - Community plugins remain open
 - Marketplace access on web requires authentication
 
-### Ops scripts
-
-| Script | Purpose |
-|--------|---------|
+--------|---------|
 | `scripts/deploy-vds.ps1` | One-shot VDS deploy, key-based SSH, creds from `~/.secrets/ssh-vps-password` |
 | `scripts/start-bot.ps1` | Start bot with `-Token` and `-Proxy` flags |
 | `scripts/toggle-local-role.ps1` | Toggle local user role for testing |
@@ -251,51 +248,41 @@ Get the latest release for your platform:
 git clone https://github.com/StitchWB/Stitch-Manager.git
 cd Stitch-Manager
 
-# Install dependencies (recommended - all-in-one)
-python scripts/bootstrap.py
+# Frontend dependencies
+npm install
 
-# OR install manually:
-npm install                                    # Frontend dependencies
-pip install -r python/requirements-dev.txt    # Python dev dependencies
-# Note: use 'uv pip install' instead of 'pip install' for 10x faster installation
+# Python environment + backend dependencies (one command; creates .venv/ in the repo).
+# Requires PowerShell 7+. Uses uv when available, falls back to python -m venv.
+pwsh -File .\dev.ps1 -Action Setup
 
-# Development mode (workspace launcher; configure stitch-workspace.local.json first - see docs/DEVELOPMENT.md)
+# Workspace config (ports, plugin paths)
+copy stitch-workspace.example.json stitch-workspace.local.json
+
+# Development mode: Vite HMR frontend + uvicorn backend
 pwsh -File .\dev.ps1
-
-# Production mode
-.\start.ps1
 ```
 
 **Requirements:**
 
 - Node.js 18+ (for the frontend build)
 - Python 3.11+ (backend)
+- PowerShell 7+ (dev workspace launcher)
 - Git (for cloning)
 
 **Optional (recommended):**
-- [uv](https://docs.astral.sh/uv/) — 10x faster Python package installer
+- [uv](https://docs.astral.sh/uv/) — fast Python package installer used by `-Action Setup`
 
-### Сборка из исходников
+**Workspace commands:** `dev.ps1 -Action Check` validates the setup,
+`-Action Stop` stops a running workspace, `-Action Restart -Plugin <id>`
+reloads a single service plugin after editing its code.
 
-```bash
-# Clone
-git clone https://github.com/StitchWB/Stitch-Manager.git
-cd Stitch-Manager
-
-# Install dependencies (recommended - all-in-one)
-python scripts/bootstrap.py
-
-# OR install manually:
-npm install                                    # Frontend dependencies
-pip install -r python/requirements-dev.txt    # Python dev dependencies
-# Note: use 'uv pip install' instead of 'pip install' for 10x faster installation
-
-# Development mode (workspace launcher; configure stitch-workspace.local.json first - see docs/DEVELOPMENT.md)
-pwsh -File .\dev.ps1
-
-# Production mode
-.\start.ps1
-```
+> **Open-core scope:** registration/autoregistration features are not part of
+> the open-core client — the corresponding backend commands are served
+> exclusively by signed plugins. A standalone checkout therefore cannot use
+> the AutoReg pages; the frontend/backend contract gate treats those commands
+> as known gaps via `scripts/command-contract-baseline.json`. To build your
+> own plugin, start from the
+> [plugin template](https://github.com/StitchWB/stitch-plugin-template).
 
 ---
 
@@ -309,15 +296,9 @@ Automation: Python • scenario record/replay
 
 ## 📚 Deep Dives
 
-- [Features overview](docs/FEATURES.md)
-- [Repo map](docs/REPO-MAP.md)
-- [Development guide](docs/DEVELOPMENT.md)
-- [Testing](docs/testing.md)
-- [VPS deployment](docs/vps-deploy.md)
-- [CI secrets setup](docs/ci-secrets-setup.md)
-- [Custom providers UI](docs/CUSTOM_PROVIDERS_UI.md)
-- [Key metrics & cost tracking](docs/KEY_METRICS.md)
-- [Password handling guide](docs/PASSWORD-HANDLING-GUIDE.md)
+- [Service plugins guide](docs/service-plugins.md)
+- [Plugin authoring guide](docs/plugin-authoring.md)
+- [MCP integration](docs/MCP.md)
 
 ## 📄 License
 
@@ -382,8 +363,8 @@ MIT License — see [LICENSE](LICENSE)
 
 Встроенный AI шлюз (`python/stitch_backend/domains/ai_gateway/routing_engine.py`) маршрутизирует запросы между провайдерами инференса. Поддерживает маршрутизацию по возможностям, circuit breaker, пули учётных данных и групповые квоты.
 
-- **Мост FreeModel** ([настройка](docs/freemodel-setup.md)) — модели Claude через локальный bridge (порт 3456), управляется через **AI Hub → FreeModel**.
-- **Z.AI / GLM** ([настройка](docs/zai-glm-setup.md)) — адаптер веб-сессии для моделей GLM.
+- **Мост FreeModel** — модели Claude через локальный bridge (порт 3456), управляется через **AI Hub → FreeModel**.
+- **Z.AI / GLM** — адаптер веб-сессии для моделей GLM.
 - **LiteLLM** остаётся только как executor-адаптер (`python/stitch_backend/domains/ai_proxy/litellm_gateway.py`), НЕ роутер.
 
 ---
@@ -497,20 +478,6 @@ MIT License — see [LICENSE](LICENSE)
 - Плагины сообщества остаются открытыми
 - Доступ к маркетплейсу на веб требует аутентификации
 
-### Скрипты операций
-
-| Скрипт | Назначение |
-|--------|------------|
-| `scripts/deploy-vds.ps1` | Одношотный деплой VDS, key-based SSH, учётные данные из `~/.secrets/ssh-vps-password` |
-| `scripts/start-bot.ps1` | Запуск бота с флагами `-Token` и `-Proxy` |
-| `scripts/toggle-local-role.ps1` | Переключение локальной роли пользователя для тестирования |
-| `scripts/proxy_autopilot.py` | Обновление списка free-proxy для бота |
-| `scripts/ci-local.ps1` | Локальный аналог CI — запуск проверок локально для быстрой обратной связи |
-| `scripts/compile_provider_plugin.py` | Сборка + Nuitka-компиляция пакета провайдера (шаг CI) |
-| `scripts/build_encrypted_plugin.py` | Сборка ОДНОГО плагина провайдера в ЗАШИФРОВАННЫЙ артефакт |
-| `scripts/bump_service_plugins.py` | Продвинуть сабмодули сервис-плагинов в plugins-src/ до remote-ветки по умолчанию |
-| `scripts/export_public_zone.py` | Экспорт Zone 1 (open-core) в публичный репозиторий |
-
 ## 📥 Установка
 
 ### Скачать
@@ -525,33 +492,44 @@ MIT License — see [LICENSE](LICENSE)
 ### Сборка из исходников
 
 ```bash
-# Clone
+# Клонирование
 git clone https://github.com/StitchWB/Stitch-Manager.git
 cd Stitch-Manager
 
-# Install dependencies (recommended - all-in-one)
-python scripts/bootstrap.py
+# Зависимости фронтенда
+npm install
 
-# OR install manually:
-npm install                                    # Frontend dependencies
-pip install -r python/requirements-dev.txt    # Python dev dependencies
-# Note: use 'uv pip install' instead of 'pip install' for 10x faster installation
+# Python-окружение + зависимости бэкенда (одна команда; создаёт .venv/ в репозитории).
+# Требуется PowerShell 7+. Использует uv при наличии, иначе python -m venv.
+pwsh -File .\dev.ps1 -Action Setup
 
-# Development mode (workspace launcher; configure stitch-workspace.local.json first - see docs/DEVELOPMENT.md)
+# Конфигурация workspace (порты, пути к плагинам)
+copy stitch-workspace.example.json stitch-workspace.local.json
+
+# Режим разработки: Vite HMR фронтенд + uvicorn бэкенд
 pwsh -File .\dev.ps1
-
-# Production mode
-.\start.ps1
 ```
 
-**Requirements:**
+**Требования:**
 
-- Node.js 18+ (for the frontend build)
-- Python 3.11+ (backend)
-- Git (for cloning)
+- Node.js 18+ (сборка фронтенда)
+- Python 3.11+ (бэкенд)
+- PowerShell 7+ (лаунчер dev-workspace)
+- Git (для клонирования)
 
-**Optional (recommended):**
-- [uv](https://docs.astral.sh/uv/) — 10x faster Python package installer
+**Опционально (рекомендуется):**
+- [uv](https://docs.astral.sh/uv/) — быстрый установщик Python-пакетов, используется в `-Action Setup`
+
+**Команды workspace:** `dev.ps1 -Action Check` проверяет установку,
+`-Action Stop` останавливает запущенный workspace, `-Action Restart -Plugin <id>`
+перезагружает один сервисный плагин после правок его кода.
+
+> **Рамки open-core:** функции регистрации/авторегистрации не входят в
+> open-core клиент — соответствующие команды бэкенда обслуживаются только
+> подписанными плагинами. Поэтому в standalone-чекауте страницы AutoReg
+> недоступны, а contract gate считает эти команды известными разрывами через
+> `scripts/command-contract-baseline.json`. Чтобы написать свой плагин,
+> начните с [шаблона](https://github.com/StitchWB/stitch-plugin-template).
 
 ---
 
@@ -565,15 +543,9 @@ Backend:   Python • FastAPI • SQLite • SQLAlchemy
 
 ## 📚 Глубокое погружение
 
-- [Обзор возможностей](docs/FEATURES.md)
-- [Карта репозитория](docs/REPO-MAP.md)
-- [Руководство по разработке](docs/DEVELOPMENT.md)
-- [Тестирование](docs/testing.md)
-- [Деплой на VPS](docs/vps-deploy.md)
-- [Настройка CI secrets](docs/ci-secrets-setup.md)
-- [UI кастомных провайдеров](docs/CUSTOM_PROVIDERS_UI.md)
-- [Ключевые метрики и учёт затрат](docs/KEY_METRICS.md)
-- [Гайд по обработке паролей](docs/PASSWORD-HANDLING-GUIDE.md)
+- [Гайд по сервисным плагинам](docs/service-plugins.md)
+- [Гайд по авторству плагинов](docs/plugin-authoring.md)
+- [Интеграция MCP](docs/MCP.md)
 
 ## 📄 Лицензия
 

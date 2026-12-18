@@ -30,7 +30,16 @@ function Get-WorkspacePlan([string]$Config, [string]$Profile = 'local') {
     $identity = "$configPath`n$Profile"
     $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($identity)))
     $state = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) "stitch-workspaces/$($digest.Substring(0, 16))"
-    $python = if ($settings['python']) { Resolve-WorkspacePath $base $settings['python'] } else { Join-Path $state '.venv/Scripts/python.exe' }
+    # Single Python environment contract: the repo-local .venv is the one
+    # interpreter shared by ci-local, git hooks, start scripts and the dev
+    # workspace.  Profile state keeps only runtime data (db, logs, plugins),
+    # never a second interpreter.  Override per-profile with "python".
+    $repoVenvPython = if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+        Join-Path $backendRoot '.venv/Scripts/python.exe'
+    } else {
+        Join-Path $backendRoot '.venv/bin/python'
+    }
+    $python = if ($settings['python']) { Resolve-WorkspacePath $base $settings['python'] } else { $repoVenvPython }
     $plugins = @()
     $ids = @{}
     $pluginEntries = @()
@@ -108,6 +117,13 @@ function Invoke-CommandContractGate($Plan) {
         '--backend-python', $backendPython,
         '--runtime'
     )
+    # Open-core checkouts serve registration/autoreg commands exclusively from
+    # signed plugins, so the contract gate in a standalone public clone is
+    # green only against the shipped baseline of plugin-provided commands.
+    # The file is public-repo-only; hub checkouts have the real plugins and
+    # simply do not carry it.
+    $baseline = Join-Path $Plan.BackendRoot 'scripts/command-contract-baseline.json'
+    if (Test-Path -LiteralPath $baseline -PathType Leaf) { $args += @('--baseline', $baseline) }
     foreach ($dir in $pluginDirs) { if ($dir) { $args += @('--plugins-dir', $dir) } }
     Write-Host "Contract gate : comparing $($Plan.AppRoot)/src against $($Plan.BackendRoot)/python"
     & $Plan.Python @args

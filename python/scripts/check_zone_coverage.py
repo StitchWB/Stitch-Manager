@@ -195,6 +195,7 @@ PUBLIC_ONLY_FILES = {
     "python/tests/test_role_catalog_service.py": "public-only regression test",
     "python/tests/test_ttft_watchdog.py": "public-only regression test",
     "resources/branding/stitch-ide-logo.png": "branding asset outside resources/icons mirror surface",
+    "scripts/command-contract-baseline.json": "open-core contract-gate baseline; hub checkouts carry the real plugins instead",
     "scripts/dev-test-instance.ps1": "local development helper, not hub runtime source",
     "scripts/start-dev.ps1": "local development helper, not hub runtime source",
     "scripts/test-python-spawn-gate.mjs": "public CI fixture runner for the ast-grep spawn gate",
