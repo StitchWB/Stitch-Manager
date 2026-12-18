@@ -94,7 +94,7 @@ Ingest an **Identity Graph** from a Google Spreadsheet (service account JWT flow
 - Graph view: which service accounts are authorized via which identity
 - Sheets explorer: browse `SVC_*` sheets in-app
 
-Schema reference: `docs/google-sheets-graph-schema.md` (hub-internal documentation)
+Schema reference: [docs/google-sheets-graph-schema.md](docs/google-sheets-graph-schema.md)
 
 ---
 

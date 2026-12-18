@@ -693,4 +693,5 @@ python -m stitch_plugin_tools run <pkg> <cmd> --json
 
 Видимость не выбирается руками. Единственный источник истины: классификатор
 `python -m stitch_plugin_tools classify <path-or-id>`. Новое содержимое по
-умолчанию closed. Полные правила: [docs/PUBLICATION-POLICY.md](PUBLICATION-POLICY.md).
+умолчанию closed; если классификатор не даёт явного ответа, плагин не
+публикуется.
