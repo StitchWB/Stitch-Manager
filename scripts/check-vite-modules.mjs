@@ -42,7 +42,7 @@ const EXCLUDED_DIRS = new Set([
 ]);
 
 function parseArgs(argv) {
-  const out = { retries: 4, timeoutMs: 5000, json: false };
+  const out = { retries: 4, timeoutMs: 15000, json: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--base") out.base = argv[++i];
@@ -134,6 +134,7 @@ async function fetchModule(base, rel, retries, timeoutMs) {
     } finally {
       clearTimeout(timer);
     }
+    if (attempt < retries) await new Promise((r) => setTimeout(r, 500 * attempt));
   }
   return { ok: false, error: lastError };
 }
