@@ -49,6 +49,7 @@ export const ProviderId = {
   TYPE: 'type',
   VANI: 'vani',
   VETTA: 'vetta',
+  VICENA: 'vicena',
   WISPBYTE: 'wispbyte',
   ZCODE: 'zcode',
 } as const;
@@ -452,6 +453,14 @@ export const PROVIDER_META: Record<ProviderId, ProviderMeta> = {
     category: 'ai',
     hasAutoreg: true,
     isAiProxy: true,
+    minEngineApi: 1,
+  },
+  [ProviderId.VICENA]: {
+    id: ProviderId.VICENA,
+    displayName: 'Vicena',
+    category: 'ai',
+    hasAutoreg: true,
+    isAiProxy: false,
     minEngineApi: 1,
   },
   [ProviderId.WISPBYTE]: {
