@@ -28,6 +28,9 @@ export function groupLogsByOperation(logs: LogEntry[]): LogGroupData[] {
   for (const [key, entries] of groups) {
     const hasError = entries.some(e => e.level === 'error');
     const hasSuccess = entries.some(e => e.level === 'success');
+    // honest-status: display-only grouping inside the log viewer — the
+    // group badge never feeds run/step state, it decorates how already-
+    // written log entries are clustered.
     const hasProgress = entries.some(
       e => e.message.includes('\u23F3') || e.message.includes('Attempt')
     );

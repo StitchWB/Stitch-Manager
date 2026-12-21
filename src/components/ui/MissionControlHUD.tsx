@@ -28,6 +28,9 @@ interface MissionControlHUDProps {
   hideTimeline?: boolean;
   /** Hide the short status strip when a container renders a fuller status card. */
   hideLiveStatus?: boolean;
+  /** Structured backend progress events — authoritative step state that takes
+   * precedence over log-keyword heuristics when present. */
+  structuredProgress?: { step: string; message: string; ts: number } | null;
 }
 
 // Parse log messages to determine progress and outcome. Two separate scans:
@@ -135,6 +138,25 @@ export function parseCurrentStep(logs: LogEntry[], isRunning: boolean): Timeline
   // 'email' keyword intentionally absent from auth detection: it matches
   // result-blob payloads and ordinary registering lines alike.
   return { step, failed };
+}
+
+// Backend step vocabulary (orchestrator + registration service) → timeline steps.
+const STRUCTURED_STEP_MAP: Record<string, ProcessStep> = {
+  start: 'init',
+  email: 'imap',
+  password: 'imap',
+  browser: 'browser',
+  registration: 'auth',
+  verification: 'verify',
+  verify: 'verify',
+  token: 'token',
+  store: 'token',
+  complete: 'done',
+  done: 'done',
+};
+
+export function mapStructuredStep(step: string): ProcessStep | null {
+  return STRUCTURED_STEP_MAP[step.toLowerCase()] ?? null;
 }
 
 // Parse log message to determine live action
@@ -322,8 +344,18 @@ export function MissionControlHUD({
   onShowDebugChange,
   hideTimeline = false,
   hideLiveStatus = false,
+  structuredProgress = null,
 }: MissionControlHUDProps) {
-  const { step: currentStep, failed: runFailed } = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
+  const heuristic = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
+  // Structured backend events win over heuristics: they cannot misfire on
+  // payload text. The 'error' step is an explicit failure signal.
+  const currentStep = useMemo(() => {
+    if (!structuredProgress) return heuristic.step;
+    if (structuredProgress.step.toLowerCase() === 'error') return heuristic.step;
+    return mapStructuredStep(structuredProgress.step) ?? heuristic.step;
+  }, [structuredProgress, heuristic.step]);
+  const terminal = structuredProgress?.step.toLowerCase();
+  const runFailed = heuristic.failed || terminal === 'error' || terminal === 'cancelled';
   const { action, detail } = useMemo(() => parseLiveAction(logs, isRunning), [logs, isRunning]);
   const successAccounts = useMemo(() => extractSuccessAccounts(logs), [logs]);
 

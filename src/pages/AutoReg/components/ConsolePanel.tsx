@@ -21,6 +21,8 @@ interface ConsolePanelProps {
   pipelineJobId: string | null;
   /** Shortcut shown in the empty state when mandatory settings are missing. */
   onConfigureMail?: () => void;
+  /** Structured backend progress — preferred over log-keyword heuristics. */
+  structuredProgress?: { step: string; message: string; ts: number } | null;
 }
 
 export const ConsolePanel = ({
@@ -36,11 +38,15 @@ export const ConsolePanel = ({
   onProviderChange,
   showDebug,
   onShowDebugChange,
+  structuredProgress,
   pipelineJobId,
   onConfigureMail,
 }: ConsolePanelProps) => {
   // Only surface errors that are actual failures — skip [db] info messages
   // that happen to carry level="error" but contain success=True.
+  // honest-status: the state signal here is the structured `level` field;
+  // message scans below are narrow EXCLUSIONS for a known db-logging quirk
+  // (info rows mislabeled error), never the source of the error state.
   const lastError = [...logs].reverse().find(
     log =>
       log.level === 'error' &&
@@ -128,6 +134,7 @@ export const ConsolePanel = ({
               onShowDebugChange={onShowDebugChange}
               hideTimeline={!!pipelineJobId}
               hideLiveStatus={!!showError}
+              structuredProgress={structuredProgress}
             />
           )}
         </div>

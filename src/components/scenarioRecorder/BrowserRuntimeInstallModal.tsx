@@ -161,6 +161,10 @@ export function BrowserRuntimeInstallModal({ isOpen, onClose }: BrowserRuntimeIn
       if (runnerType === 'log') {
         setLogs((prev) => [String(payload.message ?? msg), ...prev].slice(0, 200));
 
+        // honest-status: installer stdout is the only progress channel this
+        // runner exposes — no structured events exist backend-side yet. The
+        // scan is best-effort decoration; the terminal state comes from the
+        // runner exit event, never from text.
         const text = String(payload.message ?? msg).toLowerCase();
         if (text.includes('downloading')) setStage('downloading');
         if (text.includes('extracting')) setStage('extracting');

@@ -85,9 +85,13 @@ interface RuntimeState {
   pipelineJobId: string | null;
   activeThreads: number;
   isStopping: boolean;
+  /** Latest structured backend progress event — preferred over log-keyword
+   * heuristics for the run timeline because it cannot misfire on payload text. */
+  structuredProgress: { step: string; message: string; ts: number } | null;
   setPipelineJobId: (jobId: string | null) => void;
   setActiveThreads: (threads: number) => void;
   setIsStopping: (stopping: boolean) => void;
+  setStructuredProgress: (progress: { step: string; message: string; ts: number } | null) => void;
 }
 
 export const useRuntimeStore = create<RuntimeState>((set, get) => ({
@@ -105,6 +109,7 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
 
   // Job tracking (survives page navigation)
   pipelineJobId: null,
+  structuredProgress: null,
   activeThreads: 0,
   isStopping: false,
 
@@ -217,6 +222,7 @@ export const useRuntimeStore = create<RuntimeState>((set, get) => ({
 
   // Job tracking actions (survive page navigation)
   setPipelineJobId: (pipelineJobId: string | null) => set({ pipelineJobId }),
+  setStructuredProgress: (structuredProgress) => set({ structuredProgress }),
   setActiveThreads: (activeThreads: number) => set({ activeThreads }),
   setIsStopping: (isStopping: boolean) => set({ isStopping }),
 }));

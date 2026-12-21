@@ -13,20 +13,22 @@ jest.mock('sonner', () => ({
   },
 }));
 
-jest.mock('../../stores/registration', () => ({
-  useRegistrationStore: (selector?: any) => {
-    const store = {
-      addLog: jest.fn(),
-      addHistoryEntry: jest.fn(),
-      setActiveThreads: jest.fn(),
-      setIsStopping: jest.fn(),
-      setPipelineJobId: jest.fn(),
-      activeThreads: [],
-      isStopping: false,
-    };
-    return selector ? selector(store) : store;
-  },
-}));
+jest.mock('../../stores/registration', () => {
+  const store = {
+    addLog: jest.fn(),
+    addHistoryEntry: jest.fn(),
+    setActiveThreads: jest.fn(),
+    setIsStopping: jest.fn(),
+    setPipelineJobId: jest.fn(),
+    setStructuredProgress: jest.fn(),
+    activeThreads: [],
+    isStopping: false,
+  };
+  const useRegistrationStore: any = (selector?: any) =>
+    selector ? selector(store) : store;
+  useRegistrationStore.getState = () => store;
+  return { useRegistrationStore };
+});
 
 jest.mock('../../lib/backend', () => ({
   testImapConnection: jest.fn(async () => 'ok'),
