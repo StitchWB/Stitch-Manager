@@ -51,6 +51,7 @@ export function SearchPaletteDialog({
           <div className="flex items-center px-4 border-b border-white/5">
             <Search className="w-4 h-4 text-slate-500 mr-3" />
             <Command.Input
+              autoFocus
               placeholder={searchPlaceholder}
               className="w-full h-12 bg-transparent text-sm text-slate-200 placeholder-slate-500 focus:outline-none"
             />
