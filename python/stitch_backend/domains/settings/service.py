@@ -50,6 +50,7 @@ _INT_KEYS = {
 _BOOL_KEYS = {
     "proxyEnabled", "proxyRotationEnabled", "addyioEnabled", "addyioAutoDelete",
     "thirtyThreeMailEnabled", "mailtmEnabled", "icloudEnabled", "headless",
+    "outlookPoolEnabled", "domainPoolEnabled",
     "autoRotateEnabled", "spoofMachineIdEnabled", "tokenRefreshEnabled",
     "realisticTyping", "humanDelays", "screenshotsOnError", "captchaSoundEnabled",
     "autoReplenishEnabled", "proxyList",
