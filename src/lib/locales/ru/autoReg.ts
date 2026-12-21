@@ -297,6 +297,21 @@ export const autoReg: AutoRegTranslations = {
       strategyLabel: "Стратегия",
       strategyTooltip: "Стратегия пополнения {label}: держать минимум {minActive} активных аккаунтов (сейчас {current})"
     },
+    providerPicker: {
+      addToFavorites: "В избранное",
+      allProviders: "Все провайдеры",
+      categoryAi: "AI / API",
+      categoryCloud: "Cloud",
+      categoryGit: "Git",
+      categoryIde: "IDE",
+      categoryOther: "Другое",
+      favorites: "Избранное",
+      footerHint: "↑↓ навигация · Enter выбрать · Esc закрыть",
+      noResults: "Ничего не найдено",
+      recent: "Недавние",
+      removeFromFavorites: "Убрать из избранного",
+      searchPlaceholder: "Поиск провайдера…"
+    },
     proxy: "Прокси",
     ready: "Готово",
     readyToStart: "Готов к запуску",

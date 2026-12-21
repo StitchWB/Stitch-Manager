@@ -103,6 +103,12 @@ export interface ProviderInfo {
   id: string;
   displayName: string;
   requiresMachineId: boolean;
+  /**
+   * Broad grouping category from the provider manifest meta
+   * ("ide" | "git" | "cloud" | "ai"). Optional — older backends omit it,
+   * in which case the picker renders a flat ungrouped list.
+   */
+  category?: string;
 }
 
 /**

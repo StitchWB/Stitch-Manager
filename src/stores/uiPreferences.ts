@@ -56,6 +56,11 @@ interface ScenariosPagePreferences {
   viewMode: 'cards' | 'list';
 }
 
+interface ProviderPickerPreferences {
+  favorites: string[];
+  recents: string[];
+}
+
 interface DashboardPreferences {
   pinnedProviders: string[];
   collapsedSections: string[];
@@ -72,6 +77,7 @@ interface UIPreferencesState {
   autoRegPage: AutoRegPagePreferences;
   scenariosPage: ScenariosPagePreferences;
   dashboard: DashboardPreferences;
+  providerPicker: ProviderPickerPreferences;
 
   // Actions for Accounts page
   setAccountsProviderFilter: (provider: string) => void;
@@ -113,6 +119,10 @@ interface UIPreferencesState {
   // Actions for Dashboard
   toggleDashboardPin: (provider: string) => void;
   toggleDashboardSection: (section: string) => void;
+
+  // Actions for the registration provider picker
+  toggleProviderFavorite: (provider: string) => void;
+  pushProviderRecent: (provider: string) => void;
 
   // Generic component preferences (for UI Kit state persistence)
   componentPreferences: Record<string, unknown>;
@@ -170,6 +180,11 @@ const defaultDashboardPreferences: DashboardPreferences = {
   collapsedSections: [],
 };
 
+const defaultProviderPickerPreferences: ProviderPickerPreferences = {
+  favorites: [],
+  recents: [],
+};
+
 // ============================================
 // Store
 // ============================================
@@ -187,6 +202,7 @@ export const useUIPreferencesStore = create<UIPreferencesState>()(
       autoRegPage: defaultAutoRegPreferences,
       scenariosPage: defaultScenariosPreferences,
       dashboard: defaultDashboardPreferences,
+      providerPicker: defaultProviderPickerPreferences,
 
       // ============================================
       // Accounts Page Actions
@@ -405,6 +421,28 @@ export const useUIPreferencesStore = create<UIPreferencesState>()(
       },
 
       // ============================================
+      // Provider Picker Actions
+      // ============================================
+
+      toggleProviderFavorite: provider => {
+        set(state => {
+          const current = state.providerPicker ?? defaultProviderPickerPreferences;
+          const favorites = current.favorites.includes(provider)
+            ? current.favorites.filter(id => id !== provider)
+            : [...current.favorites, provider];
+          return { providerPicker: { ...current, favorites } };
+        });
+      },
+
+      pushProviderRecent: provider => {
+        set(state => {
+          const current = state.providerPicker ?? defaultProviderPickerPreferences;
+          const recents = [provider, ...current.recents.filter(id => id !== provider)].slice(0, 5);
+          return { providerPicker: { ...current, recents } };
+        });
+      },
+
+      // ============================================
       // ============================================
       // Generic Component Preferences
       // ============================================
@@ -435,6 +473,7 @@ export const useUIPreferencesStore = create<UIPreferencesState>()(
           autoRegPage: defaultAutoRegPreferences,
           scenariosPage: defaultScenariosPreferences,
           dashboard: defaultDashboardPreferences,
+          providerPicker: defaultProviderPickerPreferences,
           componentPreferences: {},
         });
       },
@@ -487,6 +526,7 @@ export const useUIPreferencesStore = create<UIPreferencesState>()(
         autoRegPage: state.autoRegPage,
         scenariosPage: state.scenariosPage,
         dashboard: state.dashboard,
+        providerPicker: state.providerPicker,
         componentPreferences: state.componentPreferences,
       }),
     }

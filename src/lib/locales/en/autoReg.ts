@@ -297,6 +297,21 @@ export const autoReg: AutoRegTranslations = {
       strategyLabel: "Strategy",
       strategyTooltip: "Replenishment strategy for {label}: keep at least {minActive} active accounts (current: {current})"
     },
+    providerPicker: {
+      addToFavorites: "Add to favorites",
+      allProviders: "All providers",
+      categoryAi: "AI / API",
+      categoryCloud: "Cloud",
+      categoryGit: "Git",
+      categoryIde: "IDE",
+      categoryOther: "Other",
+      favorites: "Favorites",
+      footerHint: "↑↓ navigate · Enter select · Esc close",
+      noResults: "No results",
+      recent: "Recent",
+      removeFromFavorites: "Remove from favorites",
+      searchPlaceholder: "Search providers…"
+    },
     proxy: "Proxy",
     ready: "Ready",
     readyToStart: "Ready",

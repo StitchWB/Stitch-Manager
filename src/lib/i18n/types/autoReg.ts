@@ -295,6 +295,21 @@ export interface AutoRegTranslations {
       strategyLabel: string;
       strategyTooltip: string;
     }
+    providerPicker: {
+      addToFavorites: string;
+      allProviders: string;
+      categoryAi: string;
+      categoryCloud: string;
+      categoryGit: string;
+      categoryIde: string;
+      categoryOther: string;
+      favorites: string;
+      footerHint: string;
+      noResults: string;
+      recent: string;
+      removeFromFavorites: string;
+      searchPlaceholder: string;
+    }
     proxy: string;
     ready: string;
     readyToStart: string;
