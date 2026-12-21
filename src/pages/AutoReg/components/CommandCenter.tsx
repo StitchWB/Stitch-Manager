@@ -351,7 +351,13 @@ export const CommandCenter = ({
               : t('autoReg.commandCenter.customDomain');
   const engineChip = browserEngine === 'shardbrowser' ? 'ShardBrowser' : 'CloakBrowser';
   const networkChip = networkConfig.enabled ? t('autoReg.commandCenter.proxyChip') : t('autoReg.commandCenter.directChip');
-  const launchChip = `${speedMultiplier}× · ${delayBetweenAccounts}${t('autoReg.commandCenter.secondsShort')}${selectedGroupName ? ` · ${selectedGroupName}` : ''}`;
+  const launchChip = t('autoReg.commandCenter.launchChip', {
+    speed: speedMultiplier,
+    pause: delayBetweenAccounts,
+    group: selectedGroupName
+      ? t('autoReg.commandCenter.launchChipGroup', { name: selectedGroupName })
+      : '',
+  });
   const soundChip = captchaSoundEnabled ? t('autoReg.commandCenter.soundOn') : t('autoReg.commandCenter.soundOff');
 
   const showSection = (tab: ConfigTab) => activeTab === 'all' || activeTab === tab;
@@ -382,6 +388,7 @@ export const CommandCenter = ({
       <div className="flex-1 overflow-y-auto px-4 py-1 min-h-0">
         {showScenarioEditor && pipelineSteps && onPipelineStepsChange ? (
           <PipelineStepConfigPanel
+            provider={activeProvider}
             steps={pipelineSteps}
             onChange={onPipelineStepsChange}
             onBack={() => setShowScenarioEditor(false)}
@@ -429,7 +436,7 @@ export const CommandCenter = ({
               title={t('autoReg.cockpit.browser')}
               chip={engineChip}
               chipTone="accent"
-              defaultExpanded={false}
+              defaultExpanded={true}
               forceExpanded={single}
             >
               <BrowserSection
@@ -454,7 +461,7 @@ export const CommandCenter = ({
               id="network"
               title={t('autoReg.cockpit.network')}
               chip={networkChip}
-              defaultExpanded={false}
+              defaultExpanded={true}
               forceExpanded={single}
             >
               <NetworkTab config={networkConfig} onChange={onNetworkConfigChange} disabled={disabled} />
@@ -466,7 +473,7 @@ export const CommandCenter = ({
               id="launch"
               title={t('autoReg.cockpit.launch')}
               chip={launchChip}
-              defaultExpanded={false}
+              defaultExpanded={true}
               forceExpanded={single}
             >
               <div className="mb-3">
@@ -525,7 +532,7 @@ export const CommandCenter = ({
               id="notify"
               title={t('autoReg.cockpit.notify')}
               chip={soundChip}
-              defaultExpanded={false}
+              defaultExpanded={true}
               forceExpanded={single}
             >
               <SoundsTab

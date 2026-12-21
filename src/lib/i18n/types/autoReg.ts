@@ -48,13 +48,16 @@ export interface AutoRegTranslations {
       notify: string;
     };
     engineTab: {
+      cardsFormatLabel: string;
       cardsLoaded: string;
       logsLabel: string;
       openai_captcha: string;
       passwordLengthTooltip: string;
+      planCreditsLegend: string;
       rust: string;
       symbolUnit: string;
       v2: string;
+      v2Helper: string;
       kiroOnly: string;
       shardNotInstalled: string;
       cloakInstalled: string;
@@ -79,7 +82,9 @@ export interface AutoRegTranslations {
       delayTip: string;
       passwordLengthLabel: string;
       timeoutsGroup: string;
+      timeoutEmailLabel: string;
       timeoutEmailTip: string;
+      timeoutOauthLabel: string;
       timeoutOauthTip: string;
       timeoutAccessLabel: string;
       timeoutAccessTip: string;
@@ -87,6 +92,7 @@ export interface AutoRegTranslations {
       timeoutPageTip: string;
       timeoutElementLabel: string;
       timeoutElementTip: string;
+      timeoutImapLabel: string;
       timeoutImapTip: string;
       cardsGroup: string;
       planFreeSub: string;
@@ -122,6 +128,7 @@ export interface AutoRegTranslations {
     }
     configTabs: {
       all: string;
+      disabledWhileRunning: string;
       identity: string;
       browser: string;
       network: string;
@@ -139,6 +146,10 @@ export interface AutoRegTranslations {
       oshibochnoeDeystvie: string;
     };
     launchPad: {
+      countLabel: string;
+      countRangeHint: string;
+      pythonUnavailable: string;
+      pythonUnavailableDetail: string;
       runCountAriaLabel: string;
     };
     providerRequirements: {
@@ -194,6 +205,8 @@ export interface AutoRegTranslations {
       customLinkEmpty: string;
     };
     commandCenter: {
+      launchChip: string;
+      launchChipGroup: string;
       secondsShort: string;
       customDomain: string;
       proxyChip: string;
@@ -274,6 +287,15 @@ export interface AutoRegTranslations {
     masterGmail: string;
     pause: string;
     pipeline: {
+      legendLabel: string;
+      stepStatus: {
+        completed: string;
+        failed: string;
+        pending: string;
+        running: string;
+        skipped: string;
+        waiting: string;
+      };
       abort: string;
       done: string;
       manual: string;
@@ -297,6 +319,21 @@ export interface AutoRegTranslations {
     }
     providerPicker: {
       addToFavorites: string;
+      allProvidersHint: string;
+      browseHint: string;
+      categoryAiHint: string;
+      categoryCloudHint: string;
+      categoryGitHint: string;
+      categoryIdeHint: string;
+      categoryOtherHint: string;
+      emptyFavorites: string;
+      favoritesHint: string;
+      machineIdTooltip: string;
+      noResultsForQuery: string;
+      recentHint: string;
+      shortcutClose: string;
+      shortcutMoveRowOrder: string;
+      shortcutSelect: string;
       allProviders: string;
       categoryAi: string;
       categoryCloud: string;
@@ -321,6 +358,7 @@ export interface AutoRegTranslations {
     selectAwsAccount: string;
     soundsTab: {
       alertSoundLabel: string;
+      dependentControlsHint: string;
       captchaSoundTooltip: string;
       enableCaptchaSound: string;
       minUnit: string;

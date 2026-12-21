@@ -29,15 +29,18 @@ export function LaunchPad({
   jobId,
   onConfigureMail,
 }: LaunchPadProps) {
-  const [isPaused, setIsPaused] = useState(false);
+  const [pausedJobId, setPausedJobId] = useState<string | null>(null);
   const isPythonBlocked = pythonAvailable === false;
   const startBlocked = !canStart || isPythonBlocked;
+  // Deriving the paused flag from the current job/run means it cannot leak
+  // into the next job or stay stale after this run ends.
+  const isPaused = Boolean(jobId && isRunning && pausedJobId === jobId);
 
   const handlePauseResume = async () => {
     if (!jobId) return;
     try {
       await registrationControl(jobId, isPaused ? 'resume' : 'pause');
-      setIsPaused(paused => !paused);
+      setPausedJobId(isPaused ? null : jobId);
     } catch {
       // The runtime panel will surface control failures in the event log.
     }
@@ -53,9 +56,11 @@ export function LaunchPad({
           value={count.toString()}
           onChange={event => onCountChange(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
           disabled={isRunning}
+          label={t('autoReg.launchPad.countLabel')}
+          hint={t('autoReg.launchPad.countRangeHint')}
           aria-label={t('autoReg.launchPad.runCountAriaLabel')}
-          className="w-[52px] text-center font-mono font-bold tabular-nums text-white"
-          containerClassName="w-[52px] shrink-0"
+          className="text-center font-mono font-bold tabular-nums text-white"
+          containerClassName="w-[86px] shrink-0"
         />
 
         {!isRunning ? (
@@ -75,9 +80,10 @@ export function LaunchPad({
             <Button
               type="button"
               onClick={handlePauseResume}
+              disabled={!jobId}
               variant="secondary"
               size="lg"
-              leftIcon={<Pause className="w-4 h-4" />}
+              leftIcon={isPaused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
               className="flex-1"
             >
               {isPaused ? t('autoReg.resume') : t('autoReg.pause')}
@@ -98,7 +104,7 @@ export function LaunchPad({
 
       <div className="flex justify-end px-3 pb-2.5">
         {isPythonBlocked ? (
-          <Badge variant="danger" size="sm">{t('autoReg.launch_pad.python')}</Badge>
+          <Badge variant="danger" size="sm">{t('autoReg.launchPad.pythonUnavailable')}</Badge>
         ) : canStart ? (
           <Badge variant="success" size="sm" withDot withPulse>{t('autoReg.readyToStart')}</Badge>
         ) : onConfigureMail ? (
@@ -117,7 +123,7 @@ export function LaunchPad({
 
       {isPythonBlocked && (
         <div className="px-3 pb-3 text-xs text-slate-500">
-          {t('autoReg.launch_pad.python_drissionpage')}
+          {t('autoReg.launchPad.pythonUnavailableDetail')}
         </div>
       )}
     </GlassCard>

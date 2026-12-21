@@ -80,14 +80,16 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
     navigate('/settings');
   };
 
-  // Summary of the current proxy list (stored as multiline string)
+  // Summary of the rotation proxy list (stored as a multiline string in
+  // config.list; config.url is the single-proxy field and stays empty in
+  // rotation mode).
   const listSummary = useMemo(() => {
-    if (!config.url) return null;
-    const lines = config.url.split('\n').filter(l => l.trim());
-    if (lines.length <= 1) return null;
+    if (!config.list) return null;
+    const lines = config.list.split('\n').filter(l => l.trim());
+    if (lines.length === 0) return null;
     const enabled = lines.filter(l => !l.startsWith('0|')).length;
     return t('network.listSummary', { enabled, total: lines.length });
-  }, [config.url]);
+  }, [config.list]);
 
   return (
     <div className="flex flex-col gap-1.5">
@@ -122,11 +124,12 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
           <div className="flex flex-col gap-1.5">
             <Input
               type="text"
-              label={listSummary ? t('network.proxyFromLibrary', { summary: listSummary }) : t('network.proxyUrlLabel')}
+              label={config.rotationEnabled && listSummary ? t('network.proxyFromLibrary', { summary: listSummary }) : t('network.proxyUrlLabel')}
               value={config.rotationEnabled ? '' : config.url}
               onChange={(e) => handleSingleProxyChange(e.target.value)}
               onBlur={(e) => setValidationError(validateProxyString(e.target.value) ?? null)}
               placeholder="138.249.63.52:63942:user:pass"
+              hint={config.rotationEnabled ? t('network.rotationUsesLibraryHint') : undefined}
               error={validationError ?? undefined}
               disabled={disabled || config.rotationEnabled}
             />
@@ -172,7 +175,7 @@ export function NetworkCard({ config, onChange, disabled }: NetworkCardProps) {
           {config.rotationEnabled && (
             <div className="flex flex-col gap-1.5">
               <Select
-                label="IP policy"
+                label={t('network.ipPolicyLabel')}
                 options={IP_POLICY_OPTIONS.map(o => ({ value: o.value, label: t(o.labelKey) }))}
                 value={config.ipPolicy ?? 'per_run'}
                 onValueChange={(v) => onChange({ ipPolicy: v as NetworkConfig['ipPolicy'] })}

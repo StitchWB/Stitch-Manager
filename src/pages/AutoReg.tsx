@@ -20,6 +20,8 @@ import {
   type PipelineStepOverride,
   loadEnabledOverrides,
   loadPauseOverrides,
+  migrateLegacyOverrides,
+  pipelineOverrideKey,
 } from '../components/registration/PipelineStepConfigPanel';
 import { PROVIDER_PIPELINES } from '../constants/providerPipelines';
 import { useAccountsStore } from '../stores/accounts';
@@ -44,6 +46,44 @@ export function computeEmailDomain(imap: {
   if (imap.strategy === 'gmail') return 'gmail.com';
   if (imap.strategy === 'cf-to-imap' && imap.emailGenerationDomain) return imap.emailGenerationDomain;
   return imap.email?.split('@')[1] || 'example.com';
+}
+
+/**
+ * Identity config adapter for IdentitySystemCard.
+ *
+ * MUST map every pool-mode flag (icloud/outlookPool/domainPool): the card
+ * computes its activeMode from these props, so a missing flag leaves the
+ * mode button dead even though the store value flips correctly.
+ */
+export function buildIdentityConfig(config: {
+  imap: import('../stores/registration/types').IMAPConfig;
+  patterns: { emailCustomPrefix?: string };
+}): IdentityConfig {
+  return {
+    strategy: config.imap.strategy,
+    // Use imap.emailCustomPrefix first (loaded from DB), patterns as fallback
+    emailPattern: config.imap.emailCustomPrefix || config.patterns.emailCustomPrefix || '',
+    server: config.imap.server,
+    port: config.imap.port,
+    email: config.imap.email,
+    password: config.imap.password,
+    gmailBase: config.imap.gmailBase,
+    gmailAlias: config.imap.gmailAlias,
+    gmailAppPassword: config.imap.gmailAppPassword,
+    addyioEnabled: config.imap.addyioEnabled,
+    addyioApiToken: config.imap.addyioApiToken,
+    addyioDomain: config.imap.addyioDomain,
+    addyioAliasFormat: config.imap.addyioAliasFormat,
+    addyioAutoDelete: config.imap.addyioAutoDelete,
+    thirtyThreeMailEnabled: config.imap.thirtyThreeMailEnabled,
+    thirtyThreeMailUsername: config.imap.thirtyThreeMailUsername,
+    thirtyThreeMailDomain: config.imap.thirtyThreeMailDomain,
+    mailtmEnabled: config.imap.mailtmEnabled,
+    icloudEnabled: config.imap.icloudEnabled,
+    outlookPoolEnabled: config.imap.outlookPoolEnabled,
+    domainPoolEnabled: config.imap.domainPoolEnabled,
+    emailGenerationDomain: config.imap.emailGenerationDomain,
+  };
 }
 
 export default function AutoRegNext() {
@@ -148,8 +188,8 @@ export default function AutoRegNext() {
   // All pauseAfter=false by default — user opts in to pauses explicitly
   const [pipelineStepOverrides, setPipelineStepOverrides] = useState<Record<string, PipelineStepOverride[]>>(
     () => {
-      const enabledOverrides = loadEnabledOverrides();
-      const pauseOverrides = loadPauseOverrides();
+      const enabledOverrides = migrateLegacyOverrides(loadEnabledOverrides());
+      const pauseOverrides = migrateLegacyOverrides(loadPauseOverrides());
 
       const defaults: Record<string, PipelineStepOverride[]> = {};
       for (const [provider, pipelineConfig] of Object.entries(PROVIDER_PIPELINES)) {
@@ -160,8 +200,14 @@ export default function AutoRegNext() {
       for (const [provider, steps] of Object.entries(defaults)) {
         result[provider] = steps.map(step => ({
           ...step,
-          enabled: enabledOverrides[step.id] !== undefined ? enabledOverrides[step.id] : step.enabled,
-          pauseAfter: pauseOverrides[step.id] !== undefined ? pauseOverrides[step.id] : step.pauseAfter,
+          enabled:
+            enabledOverrides[pipelineOverrideKey(provider, step.id)] !== undefined
+              ? enabledOverrides[pipelineOverrideKey(provider, step.id)]
+              : step.enabled,
+          pauseAfter:
+            pauseOverrides[pipelineOverrideKey(provider, step.id)] !== undefined
+              ? pauseOverrides[pipelineOverrideKey(provider, step.id)]
+              : step.pauseAfter,
         }));
       }
       return result;
@@ -246,6 +292,10 @@ export default function AutoRegNext() {
     if (config.imap.mailtmEnabled) {
       return true;
     }
+    // Pool strategies - emails and inbox access are managed backend-side
+    if (config.imap.icloudEnabled || config.imap.outlookPoolEnabled || config.imap.domainPoolEnabled) {
+      return true;
+    }
     // CF-to-IMAP strategy
     if (config.imap.strategy === 'cf-to-imap') {
       return !!(config.imap.emailGenerationDomain && config.imap.server && config.imap.email && (config.imap.password || imapPasswordSet));
@@ -268,6 +318,18 @@ export default function AutoRegNext() {
     }
     return canStart;
   }, [isProfileLaunchForKiro, kiroBootstrapMode, selectedAwsBootstrapAccountId, canStart]);
+
+  const startBlockHint = useMemo(() => {
+    if (
+      canStart &&
+      isProfileLaunchForKiro &&
+      kiroBootstrapMode === 'existing_aws_session' &&
+      selectedAwsBootstrapAccountId === null
+    ) {
+      return 'Select an AWS bootstrap account for the profile launch';
+    }
+    return null;
+  }, [canStart, isProfileLaunchForKiro, kiroBootstrapMode, selectedAwsBootstrapAccountId]);
 
   const awsBootstrapCandidates = useMemo(
     () => allAccounts.filter(a => a.provider === 'aws_builder_id' || a.provider === 'aws'),
@@ -298,7 +360,12 @@ export default function AutoRegNext() {
       },
       emailDomain,
       useRegistrationV2,
-      canStart,
+      // Hard gate at the single start funnel: every start surface (LaunchPad,
+      // MissionControlHUD, console) flows through handleStart, so gating here
+      // with the EFFECTIVE value closes the bypass where the console path
+      // could launch without a required bootstrap account.
+      canStart: effectiveCanStart,
+      startBlockHint,
       launchContext: targetGroupId
         ? { ...launchContext, targetGroupId }
         : (launchContext || undefined),
@@ -438,29 +505,7 @@ export default function AutoRegNext() {
   }, [location.search, config.provider, stableSetProvider, addLog, setKiroBootstrapMode, setLaunchContext, setSelectedAwsBootstrapAccountId]);
 
   // Identity config adapter for IdentitySystemCard
-  const identityConfig: IdentityConfig = {
-    strategy: config.imap.strategy,
-    // Use imap.emailCustomPrefix first (loaded from DB), patterns as fallback
-    emailPattern: config.imap.emailCustomPrefix || config.patterns.emailCustomPrefix || '',
-    server: config.imap.server,
-    port: config.imap.port,
-    email: config.imap.email,
-    password: config.imap.password,
-    gmailBase: config.imap.gmailBase,
-    gmailAlias: config.imap.gmailAlias,
-    gmailAppPassword: config.imap.gmailAppPassword,
-    addyioEnabled: config.imap.addyioEnabled,
-    addyioApiToken: config.imap.addyioApiToken,
-    addyioDomain: config.imap.addyioDomain,
-    addyioAliasFormat: config.imap.addyioAliasFormat,
-    addyioAutoDelete: config.imap.addyioAutoDelete,
-    thirtyThreeMailEnabled: config.imap.thirtyThreeMailEnabled,
-    thirtyThreeMailUsername: config.imap.thirtyThreeMailUsername,
-    thirtyThreeMailDomain: config.imap.thirtyThreeMailDomain,
-    mailtmEnabled: config.imap.mailtmEnabled,
-    icloudEnabled: config.imap.icloudEnabled,
-    emailGenerationDomain: config.imap.emailGenerationDomain,
-  };
+  const identityConfig: IdentityConfig = buildIdentityConfig(config);
 
   // Network config adapter for NetworkCard
   const networkConfig: NetworkConfig = {
@@ -724,8 +769,10 @@ export default function AutoRegNext() {
         aria-orientation="vertical"
         title={t('autoReg.dragToResize')}
         onMouseDown={startResize}
-        className="w-1 shrink-0 cursor-col-resize bg-white/[0.06] hover:bg-indigo-500/40 active:bg-indigo-500/60 transition-colors"
-      />
+        className="group relative w-2 shrink-0 cursor-col-resize transition-colors"
+      >
+        <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-white/[0.12] group-hover:bg-indigo-500/50 group-active:bg-indigo-500/70 transition-colors" />
+      </div>
 
       {/* Right Panel - Console */}
       <ConsolePanel
@@ -734,7 +781,7 @@ export default function AutoRegNext() {
         failedCount={failedCount}
         activeThreads={activeThreads}
         isRunning={activeThreads > 0}
-        canStart={canStart}
+        canStart={effectiveCanStart && !isStopping}
         activeProvider={activeProvider || undefined}
         onStart={handleStart}
         onClear={clearLogs}

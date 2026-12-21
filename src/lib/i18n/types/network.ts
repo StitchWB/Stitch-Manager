@@ -10,5 +10,7 @@ export interface NetworkTranslations {
     ipReuseEveryN: string;
     listSummary: string;
     proxyFromLibrary: string;
+    ipPolicyLabel: string;
+    rotationUsesLibraryHint: string;
   };
 }

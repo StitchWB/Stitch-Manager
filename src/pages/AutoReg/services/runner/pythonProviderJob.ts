@@ -31,7 +31,10 @@ export async function runPythonProviderJob(params: ProviderJobParams): Promise<P
     imapServer,
     imapPort: config.imap.port || DEFAULT_IMAP_PORT,
     imapUser,
-    imapPassword,
+    // Empty/masked passwords fall back to the '********' sentinel: the backend
+    // resolves it from the settings DB, while an empty string is falsy in its
+    // `server and user and password` gate and yields NO imap config.
+    imapPassword: imapPassword?.trim() ? imapPassword : '********',
     emailStrategy:
       aliasStrategy === 'mailtm'
         ? 'mailtm'

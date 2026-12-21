@@ -16,9 +16,12 @@ export async function runOpenAIJob(params: ProviderJobParams): Promise<OpenAIAut
   const { email, config, imapServer, imapUser, imapPassword, onCancelled, onLog } = params;
   const normalizedImapServer = imapServer?.trim() ? imapServer : null;
   const normalizedImapUser = imapUser?.trim() ? imapUser : null;
-  // NOTE: Don't filter '********' sentinel — Rust resolves it from keyring via resolve_password()
+  // NOTE: Don't filter '********' sentinel — the backend resolves it from the
+  // settings DB. Empty/masked passwords fall back to the sentinel: an empty
+  // string is falsy in the backend's `server and user and password` gate and
+  // would silently yield NO imap config even when a password is saved.
   const normalizedImapPassword =
-    imapPassword?.trim() ? imapPassword : null;
+    imapPassword?.trim() ? imapPassword : '********';
 
   const inboxBridgeFields = {
     inboxProvider: config.imap.mailtmEnabled ? 'mail_tm' : 'imap',
@@ -81,9 +84,12 @@ export async function runFireworksJob(params: ProviderJobParams): Promise<Firewo
   const { email, config, imapServer, imapUser, imapPassword, onCancelled, onLog, pipelineStepOverrides } = params;
   const normalizedImapServer = imapServer?.trim() ? imapServer : null;
   const normalizedImapUser = imapUser?.trim() ? imapUser : null;
-  // NOTE: Don't filter '********' sentinel — Rust resolves it from keyring via resolve_password()
+  // NOTE: Don't filter '********' sentinel — the backend resolves it from the
+  // settings DB. Empty/masked passwords fall back to the sentinel: an empty
+  // string is falsy in the backend's `server and user and password` gate and
+  // would silently yield NO imap config even when a password is saved.
   const normalizedImapPassword =
-    imapPassword?.trim() ? imapPassword : null;
+    imapPassword?.trim() ? imapPassword : '********';
 
   const inboxBridgeFields = {
     inboxProvider: config.imap.mailtmEnabled ? 'mail_tm' : 'imap',
@@ -173,7 +179,8 @@ export async function runQoderJob(params: ProviderJobParams): Promise<QoderAutor
   const { email, config, imapServer, imapUser, imapPassword, onCancelled, onLog, pipelineStepOverrides } = params;
   const normalizedImapServer = imapServer?.trim() ? imapServer : null;
   const normalizedImapUser = imapUser?.trim() ? imapUser : null;
-  const normalizedImapPassword = imapPassword?.trim() ? imapPassword : null;
+  // Empty/masked passwords fall back to the '********' sentinel — see runOpenAIJob.
+  const normalizedImapPassword = imapPassword?.trim() ? imapPassword : '********';
 
   const inboxBridgeFields = {
     inboxProvider: config.imap.mailtmEnabled ? 'mail_tm' : 'imap',
@@ -260,7 +267,8 @@ export async function runV0AppJob(params: ProviderJobParams): Promise<V0AppAutor
   const correlationId = createCorrelationId();
   const normalizedImapServer = imapServer?.trim() ? imapServer : null;
   const normalizedImapUser = imapUser?.trim() ? imapUser : null;
-  const normalizedImapPassword = imapPassword?.trim() ? imapPassword : null;
+  // Empty/masked passwords fall back to the '********' sentinel — see runOpenAIJob.
+  const normalizedImapPassword = imapPassword?.trim() ? imapPassword : '********';
 
   const inboxBridgeFields = {
     inboxProvider: config.imap.mailtmEnabled ? 'mail_tm' : 'imap',

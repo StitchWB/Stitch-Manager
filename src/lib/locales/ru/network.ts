@@ -11,6 +11,8 @@ export const network: NetworkTranslations = {
     ipPolicyEveryN: "Менять каждые N раз",
     ipReuseEveryN: "Менять каждые N регистраций",
     listSummary: "Список: {enabled} из {total} включено",
+    ipPolicyLabel: "Политика IP",
+    rotationUsesLibraryHint: "Режим ротации использует список прокси из библиотеки; одиночный URL здесь не редактируется.",
     proxyFromLibrary: "Прокси (из библиотеки: {summary})",
   }
 };

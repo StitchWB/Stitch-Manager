@@ -42,10 +42,16 @@ export function ConfigTabs({ activeTab, onTabChange, disabled }: ConfigTabsProps
             icon={tab.icon}
             label={tab.label}
             disabled={disabled}
+            title={disabled ? t('autoReg.configTabs.disabledWhileRunning') : tab.label}
             className="flex-1 !px-0.5 !py-1.5 !gap-1 text-2xs font-bold tracking-tight"
           />
         ))}
       </div>
+      {disabled && (
+        <p className="px-1 pt-1 text-[10px] text-slate-600">
+          {t('autoReg.configTabs.disabledWhileRunning')}
+        </p>
+      )}
     </div>
   );
 }

@@ -82,6 +82,17 @@ const STATUS_COLOR: Record<PipelineStepStatus, string> = {
   waiting: 'text-amber-400',
 };
 
+const STATUS_LABEL_KEY: Record<PipelineStepStatus, string> = {
+  pending: 'autoReg.pipeline.stepStatus.pending',
+  running: 'autoReg.pipeline.stepStatus.running',
+  completed: 'autoReg.pipeline.stepStatus.completed',
+  skipped: 'autoReg.pipeline.stepStatus.skipped',
+  failed: 'autoReg.pipeline.stepStatus.failed',
+  waiting: 'autoReg.pipeline.stepStatus.waiting',
+};
+
+const STATUS_ORDER: PipelineStepStatus[] = ['pending', 'running', 'completed', 'skipped', 'failed', 'waiting'];
+
 export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
   const [steps, setSteps] = useState<PipelineStepConfig[]>([]);
   const [waitingStep, setWaitingStep] = useState<PipelineStepWaitingEvent | null>(null);
@@ -325,6 +336,9 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
             {i > 0 && <span className="text-slate-700 text-[10px] mx-0.5">→</span>}
             <div className="flex items-center gap-1 px-2 py-1 rounded-md bg-white/[0.03]">
               <span
+                role="img"
+                title={t(STATUS_LABEL_KEY[step.status])}
+                aria-label={t(STATUS_LABEL_KEY[step.status])}
                 className={`${STATUS_COLOR[step.status]} text-xs ${step.status === 'running' ? 'animate-pulse' : ''}`}
               >
                 {STATUS_ICON[step.status]}
@@ -371,6 +385,20 @@ export function PipelineControls({ jobId, isRunning }: PipelineControlsProps) {
           <span className="text-[10px] text-slate-500 ml-2">{t('autoReg.pipeline.done')}</span>
         )}
       </div>
+
+      {steps.length > 0 && (
+        <div className="px-4 pb-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[9px] text-slate-600">
+          <span className="font-bold uppercase tracking-wide text-slate-700">
+            {t('autoReg.pipeline.legendLabel')}
+          </span>
+          {STATUS_ORDER.map(status => (
+            <span key={status} className="inline-flex items-center gap-0.5 whitespace-nowrap">
+              <span className={STATUS_COLOR[status]}>{STATUS_ICON[status]}</span>
+              <span>{t(STATUS_LABEL_KEY[status])}</span>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Waiting controls — inline, only when paused */}
       {activeWaitingStep && (

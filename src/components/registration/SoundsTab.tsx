@@ -115,6 +115,11 @@ export function SoundsTab({
                 {t("autoReg.soundsTab.testButton")}
               </Button>
             </div>
+            {!captchaSoundEnabled && (
+              <p className="text-2xs text-slate-600">
+                {t("autoReg.soundsTab.dependentControlsHint")}
+              </p>
+            )}
           </div>
         </div>
       </GlassCard>
