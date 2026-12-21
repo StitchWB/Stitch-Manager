@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Command } from 'cmdk';
 import { t } from '@/lib/i18n';
-import { Check, ChevronDown, Cpu, Star } from 'lucide-react';
+import { Check, ChevronDown, Cpu, Search, Star } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 import type { ProviderInfo } from '../../lib/backend';
 import type { ProviderName } from '../../types/ui';
-import { ButtonBase, IconButton, ProviderLogo, SearchPaletteDialog, hasProviderIcon } from '@/components/ui';
+import { ButtonBase, IconButton, ProviderLogo, SearchPaletteDialog, Tooltip, hasProviderIcon } from '@/components/ui';
 import { useUIPreferencesStore } from '../../stores/uiPreferences';
 
 interface ProviderSelectorProps {
@@ -54,6 +54,39 @@ function ProviderIcon({ id, label, size = 20 }: { id: string; label: string; siz
   );
 }
 
+function PickerSectionHeading({
+  title,
+  count,
+  hint,
+  marker,
+}: {
+  title: string;
+  count: number;
+  hint: string;
+  marker?: string;
+}) {
+  return (
+    <div className="flex items-baseline gap-2 px-2 pt-2.5 pb-1">
+      <span className="flex min-w-0 items-center gap-1 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+        {marker && <span aria-hidden="true">{marker}</span>}
+        <span>{title}</span>
+      </span>
+      <span className="text-[10px] text-slate-600 tabular-nums">· {count}</span>
+      <span className="flex-1" />
+      <span className="min-w-0 truncate text-right text-[10px] text-slate-600 normal-case">{hint}</span>
+    </div>
+  );
+}
+
+function ShortcutHint({ keys, label }: { keys: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap">
+      <kbd className="px-1 py-px bg-white/5 rounded text-[9px] text-slate-400">{keys}</kbd>
+      <span>{label}</span>
+    </span>
+  );
+}
+
 export function ProviderSelector({
   activeProvider,
   onProviderChange,
@@ -61,6 +94,7 @@ export function ProviderSelector({
   providers,
 }: ProviderSelectorProps) {
   const [open, setOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   const favorites = useUIPreferencesStore(state => state.providerPicker?.favorites ?? []);
   const recents = useUIPreferencesStore(state => state.providerPicker?.recents ?? []);
@@ -75,7 +109,15 @@ export function ProviderSelector({
   const handleSelect = (providerId: string) => {
     pushProviderRecent(providerId);
     onProviderChange(providerId as ProviderName);
+    setSearchQuery('');
     setOpen(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen);
+    if (!nextOpen) {
+      setSearchQuery('');
+    }
   };
 
   const { favoriteProviders, recentProviders, categoryGroups, grouped } = useMemo(() => {
@@ -93,7 +135,12 @@ export function ProviderSelector({
       return {
         favoriteProviders: favoriteList,
         recentProviders: recentList,
-        categoryGroups: [{ key: 'all', label: t('autoReg.providerPicker.allProviders'), items: sorted }],
+        categoryGroups: [{
+          key: 'all',
+          label: t('autoReg.providerPicker.allProviders'),
+          hint: t('autoReg.providerPicker.allProvidersHint'),
+          items: sorted,
+        }],
         grouped: false,
       };
     }
@@ -110,6 +157,21 @@ export function ProviderSelector({
           return t('autoReg.providerPicker.categoryAi');
         default:
           return t('autoReg.providerPicker.categoryOther');
+      }
+    };
+
+    const hintFor = (category: string) => {
+      switch (category) {
+        case 'ide':
+          return t('autoReg.providerPicker.categoryIdeHint');
+        case 'git':
+          return t('autoReg.providerPicker.categoryGitHint');
+        case 'cloud':
+          return t('autoReg.providerPicker.categoryCloudHint');
+        case 'ai':
+          return t('autoReg.providerPicker.categoryAiHint');
+        default:
+          return t('autoReg.providerPicker.categoryOtherHint');
       }
     };
 
@@ -134,6 +196,7 @@ export function ProviderSelector({
       categoryGroups: orderedKeys.map(key => ({
         key,
         label: labelFor(key),
+        hint: hintFor(key),
         items: (byCategory.get(key) ?? []).sort((a, b) => a.displayName.localeCompare(b.displayName)),
       })),
       grouped: true,
@@ -145,6 +208,10 @@ export function ProviderSelector({
   const renderRow = (provider: ProviderInfo, valuePrefix: string) => {
     const isActive = activeProvider === provider.id;
     const isFavorite = favorites.includes(provider.id);
+    const favoriteLabel = isFavorite
+      ? t('autoReg.providerPicker.removeFromFavorites')
+      : t('autoReg.providerPicker.addToFavorites');
+
     return (
       <Command.Item
         key={`${valuePrefix}:${provider.id}`}
@@ -152,7 +219,7 @@ export function ProviderSelector({
         keywords={[provider.displayName, provider.id]}
         onSelect={() => handleSelect(provider.id)}
         className={cn(
-          'group flex items-center gap-2 px-2 py-1 rounded-md text-xs cursor-pointer transition-colors',
+          'group flex items-center gap-2 px-2 py-1.5 rounded-md text-xs cursor-pointer transition-colors',
           'text-slate-300 data-[selected=true]:bg-white/[0.08] data-[selected=true]:text-white',
           isActive && 'bg-white/[0.04]'
         )}
@@ -160,15 +227,20 @@ export function ProviderSelector({
         <ProviderIcon id={provider.id} label={provider.displayName} size={16} />
         <span className="flex-1 min-w-0 truncate font-medium">{provider.displayName}</span>
         {provider.requiresMachineId && (
-          <span title={t('autoReg.requiresMachineId')} className="text-indigo-400/80 shrink-0">
-            <Cpu className="w-3 h-3" />
-          </span>
+          <Tooltip content={t('autoReg.providerPicker.machineIdTooltip')} wrapperClassName="shrink-0">
+            <span className="flex items-center gap-0.5 px-1 py-px rounded text-[9px] font-semibold uppercase tracking-wider bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 shrink-0">
+              <Cpu className="w-2.5 h-2.5" aria-hidden="true" />
+              {t('autoReg.requiresMachineId')}
+            </span>
+          </Tooltip>
         )}
-        {isActive && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
+        {isActive && <Check className="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true" />}
         <IconButton
+          type="button"
           size="sm"
           variant="ghost"
-          aria-label={isFavorite ? t('autoReg.providerPicker.removeFromFavorites') : t('autoReg.providerPicker.addToFavorites')}
+          tooltip={favoriteLabel}
+          aria-label={favoriteLabel}
           onClick={event => {
             event.stopPropagation();
             toggleProviderFavorite(provider.id);
@@ -177,20 +249,32 @@ export function ProviderSelector({
             'shrink-0',
             isFavorite
               ? 'text-amber-400 hover:text-amber-300'
-              : 'text-slate-600 opacity-0 group-hover:opacity-100 hover:text-amber-300'
+              : 'text-slate-600 hover:text-amber-300'
           )}
         >
-          <Star className={cn('w-3 h-3', isFavorite && 'fill-current')} />
+          <Star className={cn('w-3 h-3', isFavorite && 'fill-current')} aria-hidden="true" />
         </IconButton>
       </Command.Item>
     );
   };
 
+  const pickerFooter = (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 border-t border-white/5 shrink-0 text-[10px] text-slate-500">
+      <ShortcutHint keys="↑↓" label={t('autoReg.providerPicker.shortcutMoveRowOrder')} />
+      <ShortcutHint keys="Enter" label={t('autoReg.providerPicker.shortcutSelect')} />
+      <span className="flex-1" />
+      <ShortcutHint keys="Esc" label={t('autoReg.providerPicker.shortcutClose')} />
+    </div>
+  );
+
   return (
     <div className="shrink-0 px-3 pt-3 pb-2">
       <ButtonBase
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setSearchQuery('');
+          setOpen(true);
+        }}
         disabled={disabled}
         aria-haspopup="dialog"
         className={cn(
@@ -210,35 +294,67 @@ export function ProviderSelector({
         </div>
         {selectedProvider?.requiresMachineId && (
           <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider border bg-indigo-500/10 border-indigo-500/30 text-indigo-300 shrink-0">
-            <Cpu className="w-2.5 h-2.5 inline mr-0.5" />
+            <Cpu className="w-2.5 h-2.5 inline mr-0.5" aria-hidden="true" />
             {t('autoReg.requiresMachineId')}
           </span>
         )}
-        <ChevronDown className="w-4 h-4 text-slate-500" />
+        <span className="hidden sm:flex items-center gap-1 text-[10px] text-slate-500 shrink-0">
+          <Search className="w-3 h-3" aria-hidden="true" />
+          {t('autoReg.providerPicker.browseHint')}
+        </span>
+        <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" aria-hidden="true" />
       </ButtonBase>
 
       <SearchPaletteDialog
         open={open}
-        onOpenChange={setOpen}
+        onOpenChange={handleOpenChange}
         label={t('uiTexts.providerLabel')}
         searchPlaceholder={t('autoReg.providerPicker.searchPlaceholder')}
-        footerHint={t('autoReg.providerPicker.footerHint')}
+        widthClassName="max-w-2xl"
+        footer={pickerFooter}
+        onSearchValueChange={setSearchQuery}
       >
-        <Command.List className="flex-1 min-h-0 overflow-y-auto p-1.5">
+        <Command.List className="flex-1 min-h-0 overflow-y-auto p-1.5 [scrollbar-gutter:stable]">
           <Command.Empty className="py-6 text-center text-sm text-slate-500">
-            {t('autoReg.providerPicker.noResults')}
+            {searchQuery.trim()
+              ? t('autoReg.providerPicker.noResultsForQuery', { query: searchQuery.trim(), total: providers.length })
+              : t('autoReg.providerPicker.noResults')}
           </Command.Empty>
 
-          {favoriteProviders.length > 0 && (
-            <Command.Group heading={t('autoReg.providerPicker.favorites')}>
-              <div className="grid grid-cols-2 gap-x-1">
-                {favoriteProviders.map(provider => renderRow(provider, 'fav'))}
-              </div>
-            </Command.Group>
-          )}
+          <Command.Group
+            value="favorites"
+            heading={(
+              <PickerSectionHeading
+                title={t('autoReg.providerPicker.favorites')}
+                count={favoriteProviders.length}
+                hint={t('autoReg.providerPicker.favoritesHint')}
+                marker="★"
+              />
+            )}
+          >
+            <div className="grid grid-cols-2 gap-x-1">
+              {favoriteProviders.length === 0 ? (
+                <div className="col-span-2 flex items-center gap-2 px-2 py-1.5 text-[11px] text-slate-600">
+                  <Star className="w-3 h-3 shrink-0" aria-hidden="true" />
+                  <span>{t('autoReg.providerPicker.emptyFavorites')}</span>
+                </div>
+              ) : (
+                favoriteProviders.map(provider => renderRow(provider, 'fav'))
+              )}
+            </div>
+          </Command.Group>
 
           {recentProviders.length > 0 && (
-            <Command.Group heading={t('autoReg.providerPicker.recent')}>
+            <Command.Group
+              value="recent"
+              heading={(
+                <PickerSectionHeading
+                  title={t('autoReg.providerPicker.recent')}
+                  count={recentProviders.length}
+                  hint={t('autoReg.providerPicker.recentHint')}
+                />
+              )}
+            >
               <div className="grid grid-cols-2 gap-x-1">
                 {recentProviders.map(provider => renderRow(provider, 'rec'))}
               </div>
@@ -246,7 +362,17 @@ export function ProviderSelector({
           )}
 
           {categoryGroups.map(group => (
-            <Command.Group key={group.key} heading={group.label}>
+            <Command.Group
+              key={group.key}
+              value={`category-${group.key}`}
+              heading={(
+                <PickerSectionHeading
+                  title={group.label}
+                  count={group.items.length}
+                  hint={group.hint}
+                />
+              )}
+            >
               <div className="grid grid-cols-2 gap-x-1">
                 {group.items.map(provider => renderRow(provider, grouped ? `cat-${group.key}` : 'all'))}
               </div>
