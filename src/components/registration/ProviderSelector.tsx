@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Command, useCommandState } from 'cmdk';
+import { useMemo, useState } from 'react';
+import { Command } from 'cmdk';
 import { t } from '@/lib/i18n';
 import { Check, ChevronDown, Cpu, Search, Star } from 'lucide-react';
 
@@ -52,39 +52,6 @@ function ProviderIcon({ id, label, size = 20 }: { id: string; label: string; siz
       {label.slice(0, 2).toUpperCase()}
     </div>
   );
-}
-
-function providerIdFromPaletteValue(value: string): string {
-  const separatorIndex = value.indexOf(':');
-  return separatorIndex >= 0 ? value.slice(separatorIndex + 1) : value;
-}
-
-/**
- * cmdk owns the highlighted value inside the dialog context. This invisible
- * child bridges that state to the provider picker so the documented F
- * shortcut can toggle the highlighted row without selecting it.
- */
-function FavoriteShortcutHandler({ onToggleFavorite }: { onToggleFavorite: (providerId: string) => void }) {
-  const highlightedValue = useCommandState(state => state.value);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key.toLowerCase() !== 'f' || event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (!highlightedValue) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      onToggleFavorite(providerIdFromPaletteValue(highlightedValue));
-    };
-
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [highlightedValue, onToggleFavorite]);
-
-  return null;
 }
 
 function PickerSectionHeading({
@@ -152,15 +119,6 @@ export function ProviderSelector({
       setSearchQuery('');
     }
   };
-
-  const handleShortcutToggleFavorite = useCallback(
-    (providerId: string) => {
-      if (providers.some(provider => provider.id === providerId)) {
-        toggleProviderFavorite(providerId);
-      }
-    },
-    [providers, toggleProviderFavorite]
-  );
 
   const { favoriteProviders, recentProviders, categoryGroups, grouped } = useMemo(() => {
     const byId = new Map(providers.map(provider => [provider.id, provider]));
@@ -304,7 +262,6 @@ export function ProviderSelector({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 border-t border-white/5 shrink-0 text-[10px] text-slate-500">
       <ShortcutHint keys="↑↓" label={t('autoReg.providerPicker.shortcutMoveRowOrder')} />
       <ShortcutHint keys="Enter" label={t('autoReg.providerPicker.shortcutSelect')} />
-      <ShortcutHint keys="F" label={t('autoReg.providerPicker.shortcutFavorite')} />
       <span className="flex-1" />
       <ShortcutHint keys="Esc" label={t('autoReg.providerPicker.shortcutClose')} />
     </div>
@@ -358,7 +315,6 @@ export function ProviderSelector({
         onSearchValueChange={setSearchQuery}
       >
         <Command.List className="flex-1 min-h-0 overflow-y-auto p-1.5 [scrollbar-gutter:stable]">
-          <FavoriteShortcutHandler onToggleFavorite={handleShortcutToggleFavorite} />
           <Command.Empty className="py-6 text-center text-sm text-slate-500">
             {searchQuery.trim()
               ? t('autoReg.providerPicker.noResultsForQuery', { query: searchQuery.trim(), total: providers.length })

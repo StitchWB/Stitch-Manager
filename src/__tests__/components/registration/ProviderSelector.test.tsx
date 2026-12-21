@@ -216,29 +216,6 @@ describe('ProviderSelector', () => {
     expect(aiHeading?.textContent).toContain('· 1');
   });
 
-  it('toggles the highlighted provider favorite with the F shortcut', async () => {
-    const user = userEvent.setup();
-    const providers = [
-      mkProvider('kiro', 'Kiro'),
-      mkProvider('aws', 'AWS'),
-    ];
-    render(
-      <ProviderSelector
-        activeProvider="kiro"
-        onProviderChange={jest.fn()}
-        providers={providers}
-      />,
-    );
-
-    await openPalette(user);
-    await waitFor(() => {
-      expect(document.querySelector('[cmdk-item][aria-selected="true"]')).toBeTruthy();
-    });
-    await user.keyboard('f');
-
-    expect(useUIPreferencesStore.getState().providerPicker.favorites).toContain('aws');
-  });
-
   it('toggles favorites without selecting the provider', async () => {
     const user = userEvent.setup();
     const onProviderChange = jest.fn();
