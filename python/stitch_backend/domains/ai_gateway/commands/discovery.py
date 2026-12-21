@@ -20,6 +20,9 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
     _owner_filter,
 )
+from stitch_backend.domains.ai_gateway.credential_proxy import (
+    resolve_credential_proxy_url,
+)
 from stitch_backend.domains.ai_gateway.credential_state import transition_credential
 from stitch_backend.domains.ai_gateway.discovery_worker import DiscoveryWorker
 from stitch_backend.domains.ai_gateway.models import (
@@ -46,6 +49,7 @@ _CHAT_FALLBACK_PROMPT = "ping"
 _CHAT_FALLBACK_TIMEOUT_SECONDS = 10.0
 
 
+
 def _model_list_unusable(status: int | None) -> bool:
     return status is not None and (status in {404, 405} or status >= 500)
 
@@ -64,7 +68,12 @@ async def _first_enabled_model(db: AsyncSession, endpoint_id: str) -> str | None
 
 
 async def _chat_fallback_probe(
-    adapter: ProviderAdapter, *, endpoint: ProviderEndpoint, secret: str, model: str,
+    adapter: ProviderAdapter,
+    *,
+    endpoint: ProviderEndpoint,
+    secret: str,
+    model: str,
+    proxy_url: str | None = None,
 ) -> ProbeResult | None:
     start = time.monotonic()
     try:
@@ -76,6 +85,7 @@ async def _chat_fallback_probe(
                 messages=[{"role": "user", "content": _CHAT_FALLBACK_PROMPT}],
                 stream=False,
                 max_tokens=1,
+                proxy_url=proxy_url,
             ),
             timeout=_CHAT_FALLBACK_TIMEOUT_SECONDS,
         )
@@ -149,10 +159,12 @@ async def cmd_test_credential_connection(db: AsyncSession, params: dict) -> dict
     if secret is None:
         return {"success": False, "error": "No secret available"}
     adapter = get_adapter(endpoint.adapter_type)
+    proxy_url = await resolve_credential_proxy_url(db, credential, secret)
     probe = await adapter.probe_credential(
         base_url=endpoint.base_url,
         secret=secret,
         default_headers=endpoint.default_headers,
+        proxy_url=proxy_url,
     )
     if (
         not probe.success
@@ -162,7 +174,11 @@ async def cmd_test_credential_connection(db: AsyncSession, params: dict) -> dict
         fallback_model = await _first_enabled_model(db, endpoint.id)
         if fallback_model:
             fallback = await _chat_fallback_probe(
-                adapter, endpoint=endpoint, secret=secret, model=fallback_model,
+                adapter,
+                endpoint=endpoint,
+                secret=secret,
+                model=fallback_model,
+                proxy_url=proxy_url,
             )
             if fallback is not None:
                 probe = fallback

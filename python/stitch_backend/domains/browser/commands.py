@@ -421,7 +421,16 @@ async def cmd_open_account_browser(params: dict) -> dict:
             caller_role=params.get("_caller_role"),
             attributed="_caller_user_id" in params or "_caller_role" in params,
         )
-        return await _get_account_info(db, account_id)
+        info = await _get_account_info(db, account_id)
+        if info is not None:
+            from stitch_backend.domains.proxy_library.account_egress import (
+                resolve_account_proxy_url_by_id,
+            )
+
+            info["_egress_proxy_url"] = await resolve_account_proxy_url_by_id(
+                db, account_id
+            )
+        return info
 
     try:
         info = await run_in_read_session(_load_info)
@@ -437,7 +446,7 @@ async def cmd_open_account_browser(params: dict) -> dict:
 
     provider = info.get("provider", "")
     email = info.get("email", "")
-    proxy_url = params.get("proxyUrl", params.get("proxy"))
+    proxy_url = params.get("proxyUrl", params.get("proxy")) or info.get("_egress_proxy_url")
     headless = params.get("headless", False)
     extra_url = params.get("url")
 

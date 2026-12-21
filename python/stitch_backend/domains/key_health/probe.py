@@ -33,6 +33,9 @@ from stitch_backend.domains.ai_gateway.adapters.base import (
     get_adapter_capabilities,
 )
 from stitch_backend.domains.ai_gateway.adapters.utils import _sanitize_error
+from stitch_backend.domains.ai_gateway.credential_proxy import (
+    resolve_credential_proxy_url,
+)
 from stitch_backend.domains.ai_gateway.models import UpstreamModel
 from stitch_backend.domains.ai_gateway.service import (
     CredentialService,
@@ -54,6 +57,7 @@ _LOAD_ATTEMPTS = 3
 _LOAD_RETRY_DELAY_SECONDS = 0.5
 
 _pending_tasks: set[asyncio.Task[None]] = set()
+
 
 
 async def is_probe_enabled(db: AsyncSession) -> bool:
@@ -158,6 +162,7 @@ async def _load_probe_target(
     secret = await cred_svc.resolve_invocation_secret(credential)
     if secret is None:
         return None
+    proxy_url = await resolve_credential_proxy_url(db, credential, secret)
 
     model_id = await _resolve_probe_model(db, endpoint.id)
     if model_id is None:
@@ -174,6 +179,7 @@ async def _load_probe_target(
         "base_url": endpoint.base_url,
         "default_headers": endpoint.default_headers,
         "secret": secret,
+        "proxy_url": proxy_url,
         "model": model_id,
     }
 
@@ -207,6 +213,7 @@ async def _run_chat_probe(target: dict[str, Any]) -> ProbeResult:
             model=target["model"],
             messages=[{"role": "user", "content": PROBE_MESSAGE}],
             max_tokens=1,
+            proxy_url=target.get("proxy_url"),
         )
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code

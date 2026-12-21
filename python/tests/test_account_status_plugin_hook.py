@@ -132,3 +132,34 @@ async def test_provider_without_hook_uses_legacy_expiry_gate(monkeypatch) -> Non
     await engine.dispose()
     assert result["isActive"] is False
     assert result["plan"] == "Expired"
+
+
+@pytest.mark.asyncio
+async def test_provider_plugin_receives_account_egress_proxy(monkeypatch) -> None:
+    engine, session_factory = await _make_session()
+    seen: dict[str, object] = {}
+    proxy_url = "http://user:pass@proxy.example.com:8080"
+
+    class PluginProvider:
+        @staticmethod
+        async def check_account_status(account: dict) -> dict:
+            seen["proxy"] = account.get("_egress_proxy_url")
+            return {"is_active": True, "plan": "free"}
+
+    async def fake_resolve(session, account):
+        return proxy_url
+
+    monkeypatch.setattr(
+        command_registry, "scan_providers", lambda: {"plugtest": PluginProvider}
+    )
+    monkeypatch.setattr(
+        "stitch_backend.domains.proxy_library.account_egress.resolve_account_proxy_url",
+        fake_resolve,
+    )
+
+    async with session_factory() as session:
+        result = await service.check_account_status(session, "acct-1")
+
+    await engine.dispose()
+    assert result["isActive"] is True
+    assert seen["proxy"] == proxy_url
