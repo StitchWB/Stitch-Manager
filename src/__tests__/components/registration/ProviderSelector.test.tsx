@@ -1,5 +1,5 @@
 import { describe, it, expect, jest, beforeEach } from '@jest/globals';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ProviderSelector } from '../../../components/registration/ProviderSelector';
 import { useUIPreferencesStore } from '../../../stores/uiPreferences';
@@ -145,6 +145,98 @@ describe('ProviderSelector', () => {
     expect(screen.getByText('IDE')).toBeTruthy();
     expect(screen.getByText('AI / API')).toBeTruthy();
     expect(screen.getByText('Git')).toBeTruthy();
+  });
+
+  it('keeps a visible star on every provider row', async () => {
+    const user = userEvent.setup();
+    const providers = [
+      mkProvider('kiro', 'Kiro'),
+      mkProvider('aws', 'AWS'),
+      mkProvider('openai', 'OpenAI'),
+    ];
+    render(
+      <ProviderSelector
+        activeProvider="kiro"
+        onProviderChange={jest.fn()}
+        providers={providers}
+      />,
+    );
+
+    await openPalette(user);
+
+    const rows = screen.getAllByRole('option');
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const star = row.querySelector('button[aria-label*="favorites"]') as HTMLElement | null;
+      expect(star).toBeTruthy();
+      expect(star?.className).not.toContain('opacity-0');
+      expect(star?.className).toContain('text-slate-600');
+    }
+  });
+
+  it('renders the empty-favorites explainer row when nothing is pinned', async () => {
+    const user = userEvent.setup();
+    render(
+      <ProviderSelector
+        activeProvider="kiro"
+        onProviderChange={jest.fn()}
+        providers={[mkProvider('kiro', 'Kiro')]}
+      />,
+    );
+
+    await openPalette(user);
+
+    const favoritesGroup = document.querySelector('[cmdk-group][data-value="favorites"]');
+    expect(favoritesGroup).toBeTruthy();
+    expect(favoritesGroup?.querySelector('.col-span-2')).toBeTruthy();
+    expect(favoritesGroup?.querySelector('[role="option"]')).toBeNull();
+  });
+
+  it('renders section counts in the custom group headings', async () => {
+    const user = userEvent.setup();
+    const providers = [
+      mkProvider('kiro', 'Kiro', false, 'ide'),
+      mkProvider('cursor', 'Cursor', false, 'ide'),
+      mkProvider('openai', 'OpenAI', false, 'ai'),
+    ];
+    render(
+      <ProviderSelector
+        activeProvider="kiro"
+        onProviderChange={jest.fn()}
+        providers={providers}
+      />,
+    );
+
+    await openPalette(user);
+
+    const headings = Array.from(document.querySelectorAll('[cmdk-group-heading]'));
+    const ideHeading = headings.find(heading => heading.textContent?.includes('IDE'));
+    const aiHeading = headings.find(heading => heading.textContent?.includes('AI / API'));
+    expect(ideHeading?.textContent).toContain('· 2');
+    expect(aiHeading?.textContent).toContain('· 1');
+  });
+
+  it('toggles the highlighted provider favorite with the F shortcut', async () => {
+    const user = userEvent.setup();
+    const providers = [
+      mkProvider('kiro', 'Kiro'),
+      mkProvider('aws', 'AWS'),
+    ];
+    render(
+      <ProviderSelector
+        activeProvider="kiro"
+        onProviderChange={jest.fn()}
+        providers={providers}
+      />,
+    );
+
+    await openPalette(user);
+    await waitFor(() => {
+      expect(document.querySelector('[cmdk-item][aria-selected="true"]')).toBeTruthy();
+    });
+    await user.keyboard('f');
+
+    expect(useUIPreferencesStore.getState().providerPicker.favorites).toContain('aws');
   });
 
   it('toggles favorites without selecting the provider', async () => {
