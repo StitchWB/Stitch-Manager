@@ -29,6 +29,19 @@ export async function getSettings(): Promise<SettingsData> {
   return safeInvoke<SettingsData>('get_settings');
 }
 
+export interface RevealedSetting {
+  key: string;
+  value: unknown;
+}
+
+/**
+ * Reveal one stored setting through the explicit secret-access backend command.
+ * Secrets are never cached in the renderer response cache.
+ */
+export async function revealSetting(key: string): Promise<RevealedSetting> {
+  return safeInvoke<RevealedSetting>('reveal_setting', { key }, { noCache: true });
+}
+
 /**
  * Update application settings
  */

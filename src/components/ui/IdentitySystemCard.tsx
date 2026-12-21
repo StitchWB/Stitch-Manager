@@ -18,6 +18,8 @@ import {
 import { cn } from '../../lib/utils';
 import type { AddyIoAccountDetails } from '../../types/generated';
 import { t } from '@/lib/i18n';
+import { useEffectiveAdmin } from '@/hooks/useEffectiveAdmin';
+import { revealSetting } from '../../lib/backend/modules/settings';
 import { DEFAULT_IMAP_PORT, EMAIL_SHORTCODES, RANDOM_NAMES } from '../../constants/registration';
 import { Button } from './Button';
 import { Input } from './Input';
@@ -72,6 +74,86 @@ interface IdentitySystemCardProps {
   addyioDomains?: string[];
 }
 
+/**
+ * Local state for a password reveal. Saved secrets are fetched only on an
+ * explicit eye-button click; typed-but-unsaved values never hit the backend.
+ */
+function useRevealablePassword(
+  settingKey: 'imapPassword' | 'gmailAppPassword',
+  typedValue: string | undefined,
+  passwordSet: boolean
+) {
+  const isAdmin = useEffectiveAdmin();
+  const [showPassword, setShowPassword] = useState(false);
+  const [revealedPassword, setRevealedPassword] = useState<string | undefined>(undefined);
+  const [revealError, setRevealError] = useState('');
+  const [isRevealing, setIsRevealing] = useState(false);
+  const hasTypedValue = Boolean(typedValue && typedValue !== '********');
+  const requiresBackendReveal =
+    passwordSet && !hasTypedValue && revealedPassword === undefined;
+
+  const togglePassword = useCallback(async () => {
+    if (showPassword) {
+      setShowPassword(false);
+      return;
+    }
+
+    if (hasTypedValue) {
+      setRevealError('');
+      setShowPassword(true);
+      return;
+    }
+
+    if (requiresBackendReveal) {
+      if (!isAdmin) {
+        setRevealError(t('identity.passwordRevealAdminOnly'));
+        setShowPassword(false);
+        return;
+      }
+      setIsRevealing(true);
+      setRevealError('');
+      try {
+        const result = await revealSetting(settingKey);
+        if (typeof result.value !== 'string' || !result.value) {
+          throw new Error(t('identity.passwordRevealFailed'));
+        }
+        setRevealedPassword(result.value);
+        setShowPassword(true);
+      } catch (error) {
+        setRevealError(
+          error instanceof Error && error.message
+            ? error.message
+            : t('identity.passwordRevealFailed')
+        );
+        setShowPassword(false);
+      } finally {
+        setIsRevealing(false);
+      }
+      return;
+    }
+
+    setRevealError('');
+    setShowPassword(true);
+  }, [hasTypedValue, isAdmin, requiresBackendReveal, settingKey, showPassword]);
+
+  const clearRevealedPassword = useCallback(() => {
+    setRevealedPassword(undefined);
+    setRevealError('');
+  }, []);
+
+  return {
+    showPassword,
+    revealedPassword,
+    revealError,
+    isRevealing,
+    togglePassword,
+    clearRevealedPassword,
+    canReveal: isAdmin,
+    requiresBackendReveal,
+    passwordValue: revealedPassword ?? (hasTypedValue ? typedValue ?? '' : ''),
+  };
+}
+
 // Sub-component moved outside to prevent re-mounting flicker
 const ImapForm = memo(
   ({
@@ -80,14 +162,26 @@ const ImapForm = memo(
     disabled,
     passwordSet,
     showPassword,
-    setShowPassword,
+    onTogglePassword,
+    passwordValue,
+    revealError,
+    isRevealing,
+    clearRevealedPassword,
+    canReveal,
+    requiresBackendReveal,
   }: {
     config: IdentityConfig;
     onChange: (c: Partial<IdentityConfig>) => void;
     disabled?: boolean;
     passwordSet?: boolean;
-    showPassword?: boolean;
-    setShowPassword: (v: boolean) => void;
+    showPassword: boolean;
+    onTogglePassword: () => void;
+    passwordValue: string;
+    revealError: string;
+    isRevealing: boolean;
+    clearRevealedPassword: () => void;
+    canReveal: boolean;
+    requiresBackendReveal: boolean;
   }) => (
     <div className="space-y-2 pt-2">
       <div className="flex gap-2">
@@ -124,21 +218,36 @@ const ImapForm = memo(
         label={t('accounts.password')}
         type={showPassword ? 'text' : 'password'}
         placeholder={passwordSet ? `(${t('autoReg.saved')})` : '••••••••'}
-        value={config.password || ''}
-        onChange={e => onChange({ password: e.target.value })}
+        value={passwordValue}
+        onChange={e => {
+          clearRevealedPassword();
+          onChange({ password: e.target.value });
+        }}
         disabled={disabled}
         rightElement={
           <Button
             variant="ghost"
             size="icon"
             type="button"
-            onClick={() => setShowPassword(!showPassword)}
+            onClick={onTogglePassword}
+            disabled={disabled || isRevealing || (requiresBackendReveal && !canReveal)}
+            aria-label={showPassword ? t('identity.hidePassword') : t('identity.showPassword')}
+            title={
+              requiresBackendReveal && !canReveal
+                ? t('identity.passwordRevealAdminOnly')
+                : showPassword
+                  ? t('identity.hidePassword')
+                  : t('identity.showPassword')
+            }
             className="h-7 w-7"
           >
             {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
           </Button>
         }
       />
+      {revealError && (
+        <p className="px-1 text-[10px] leading-snug text-red-400 break-words">{revealError}</p>
+      )}
     </div>
   )
 );
@@ -164,7 +273,7 @@ const CollapsibleImapForm = memo(
   }) => {
     const configured = !!(config.server && config.email && (config.password || passwordSet));
     const [expanded, setExpanded] = useState(!configured);
-    const [showPassword, setShowPassword] = useState(false);
+    const passwordReveal = useRevealablePassword('imapPassword', config.password, !!passwordSet);
     const summary =
       config.server || config.email
         ? `${config.server || 'imap…'} · ${config.email || '…'}`
@@ -182,7 +291,7 @@ const CollapsibleImapForm = memo(
             <span className="text-[10px] uppercase text-slate-500 tracking-wider font-bold shrink-0">
               {t('autoReg.imapCredentials')}
             </span>
-            <Tooltip content="The mailbox where registration emails will arrive">
+            <Tooltip content={t('identity.imapMailboxHint')}>
               <Info className="w-3 h-3 text-slate-600 cursor-help shrink-0" />
             </Tooltip>
             <span
@@ -206,8 +315,14 @@ const CollapsibleImapForm = memo(
             onChange={onChange}
             disabled={disabled}
             passwordSet={passwordSet}
-            showPassword={showPassword}
-            setShowPassword={setShowPassword}
+            showPassword={passwordReveal.showPassword}
+            onTogglePassword={() => void passwordReveal.togglePassword()}
+            passwordValue={passwordReveal.passwordValue}
+            revealError={passwordReveal.revealError}
+            isRevealing={passwordReveal.isRevealing}
+            clearRevealedPassword={passwordReveal.clearRevealedPassword}
+            canReveal={passwordReveal.canReveal}
+            requiresBackendReveal={passwordReveal.requiresBackendReveal}
           />
         )}
       </div>
@@ -244,11 +359,19 @@ const ImapTestInline = memo(
         </span>
       )}
       {testStatus === 'error' && (
-        <Tooltip content={testError || 'Connection failed'}>
-          <span className="flex items-center gap-1 text-2xs font-bold text-red-400 uppercase tracking-wider cursor-help">
-            <XCircle size={11} /> {t('common.error')}
+        <>
+          <Tooltip content={testError || t('identity.connectionFailed')}>
+            <span className="flex items-center gap-1 text-2xs font-bold text-red-400 uppercase tracking-wider cursor-help">
+              <XCircle size={11} /> {t('common.error')}
+            </span>
+          </Tooltip>
+          <span
+            className="max-w-[180px] truncate text-[10px] text-red-300"
+            title={testError || t('identity.connectionFailed')}
+          >
+            {testError || t('identity.connectionFailed')}
           </span>
-        </Tooltip>
+        </>
       )}
       <Button
         variant="ghost"
@@ -267,7 +390,23 @@ const ImapTestInline = memo(
 
 ImapTestInline.displayName = 'ImapTestInline';
 
+const TokenLegend = () => (
+  <p className="px-1 text-[9px] leading-snug text-slate-500">{t('identity.tokenLegend')}</p>
+);
+
 type GenerationMode = 'custom' | 'cf-to-imap' | 'gmail' | 'addyio' | '33mail' | 'mailtm' | 'icloud_pool' | 'outlook_pool' | 'domain_pool';
+
+const STRATEGY_DESCRIPTION_KEYS: Record<GenerationMode, string> = {
+  custom: 'identity.strategyDescriptionCustom',
+  'cf-to-imap': 'identity.strategyDescriptionCfToImap',
+  gmail: 'identity.strategyDescriptionGmail',
+  addyio: 'identity.strategyDescriptionAddyio',
+  '33mail': 'identity.strategyDescriptionThirtyThreeMail',
+  mailtm: 'identity.strategyDescriptionMailtm',
+  icloud_pool: 'identity.strategyDescriptionIcloudPool',
+  outlook_pool: 'identity.strategyDescriptionOutlookPool',
+  domain_pool: 'identity.strategyDescriptionDomainPool',
+};
 
 /** Shared readiness check — used by the card itself and the cockpit header chip. */
 export function isIdentityConfigReady(
@@ -336,7 +475,11 @@ export function IdentitySystemCard({
   addyioAccountInfo,
   addyioDomains = [],
 }: IdentitySystemCardProps) {
-  const [showAppPassword, setShowAppPassword] = useState(false);
+  const appPasswordReveal = useRevealablePassword(
+    'gmailAppPassword',
+    config.gmailAppPassword,
+    gmailAppPasswordSet
+  );
   const [preview, setPreview] = useState('');
   const [internalTestStatus, setInternalTestStatus] = useState<TestConnectionStatus>('idle');
   const [internalTestError, setInternalTestError] = useState<string>('');
@@ -449,6 +592,12 @@ export function IdentitySystemCard({
     } else if (activeMode === 'icloud_pool') {
       const randomStr = Math.random().toString(36).substring(2, 10);
       setPreview(`${randomStr}@privaterelay.appleid.com`);
+    } else if (activeMode === 'outlook_pool') {
+      const randomStr = Math.random().toString(36).substring(2, 8);
+      setPreview(`${randomStr}@outlook.com`);
+    } else if (activeMode === 'domain_pool') {
+      const randomStr = Math.random().toString(36).substring(2, 8);
+      setPreview(`${randomStr}@pooled-domain.com`);
     }
   }, [activeMode, config]);
 
@@ -473,7 +622,7 @@ export function IdentitySystemCard({
           { id: 'mailtm', label: 'Mail.tm', icon: Mail, color: 'text-cyan-400' },
           { id: 'icloud_pool', label: 'iCloud', icon: Cloud, color: 'text-sky-400' },
           { id: 'outlook_pool', label: 'Outlook', icon: Mail, color: 'text-blue-500' },
-          { id: 'domain_pool', label: 'Domain', icon: Globe, color: 'text-green-400' },
+          { id: 'domain_pool', label: t('identity.domainPoolLabel'), icon: Globe, color: 'text-green-400' },
         ].map(mode => (
           <button
             key={mode.id}
@@ -505,6 +654,13 @@ export function IdentitySystemCard({
         ))}
       </div>
 
+      <p
+        className="px-1 text-[10px] leading-snug text-slate-400"
+        title={t(STRATEGY_DESCRIPTION_KEYS[activeMode])}
+      >
+        {t(STRATEGY_DESCRIPTION_KEYS[activeMode])}
+      </p>
+
       <div className="space-y-1.5">
         {activeMode === 'custom' && (
           <div className="space-y-2 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -527,6 +683,7 @@ export function IdentitySystemCard({
                   ))}
                 </div>
               </div>
+              <TokenLegend />
               <Input
                 value={config.emailPattern}
                 onChange={e => onChange({ emailPattern: e.target.value })}
@@ -536,8 +693,13 @@ export function IdentitySystemCard({
                 suffixText={`@${config.email?.split('@')[1] || 'domain.com'}`}
               />
               <div className="flex items-center justify-between gap-1 px-1">
-                <span className="text-xs text-emerald-400 font-mono font-medium truncate">
-                  {preview}
+                <span className="flex min-w-0 items-baseline gap-1">
+                  <span className="shrink-0 text-[10px] uppercase tracking-wider text-slate-500">
+                    {t('identity.exampleLabel')}:
+                  </span>
+                  <span className="truncate text-xs text-emerald-400 font-mono font-medium">
+                    {preview}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   <ImapTestInline
@@ -552,6 +714,8 @@ export function IdentitySystemCard({
                     size="icon"
                     type="button"
                     onClick={generatePreview}
+                    aria-label={t('identity.refreshPreview')}
+                    title={t('identity.refreshPreview')}
                     className="h-6 w-6"
                   >
                     <RefreshCw size={12} />
@@ -597,6 +761,7 @@ export function IdentitySystemCard({
                   ))}
                 </div>
               </div>
+              <TokenLegend />
               <Input
                 value={config.emailPattern}
                 onChange={e => onChange({ emailPattern: e.target.value })}
@@ -606,8 +771,13 @@ export function IdentitySystemCard({
                 suffixText={`@${config.emailGenerationDomain || 'domain.com'}`}
               />
               <div className="flex items-center justify-between gap-1 px-1">
-                <span className="text-xs text-emerald-400 font-mono font-medium truncate">
-                  {preview}
+                <span className="flex min-w-0 items-baseline gap-1">
+                  <span className="shrink-0 text-[10px] uppercase tracking-wider text-slate-500">
+                    {t('identity.exampleLabel')}:
+                  </span>
+                  <span className="truncate text-xs text-emerald-400 font-mono font-medium">
+                    {preview}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   <ImapTestInline
@@ -622,6 +792,8 @@ export function IdentitySystemCard({
                     size="icon"
                     type="button"
                     onClick={generatePreview}
+                    aria-label={t('identity.refreshPreview')}
+                    title={t('identity.refreshPreview')}
                     className="h-6 w-6"
                   >
                     <RefreshCw size={12} />
@@ -650,23 +822,48 @@ export function IdentitySystemCard({
             />
             <Input
               label={t('autoReg.appPassword')}
-              type={showAppPassword ? 'text' : 'password'}
+              type={appPasswordReveal.showPassword ? 'text' : 'password'}
               placeholder={gmailAppPasswordSet ? `(${t('autoReg.saved')})` : '••••••••'}
-              value={config.gmailAppPassword}
-              onChange={e => onChange({ gmailAppPassword: e.target.value })}
+              value={appPasswordReveal.passwordValue}
+              onChange={e => {
+                appPasswordReveal.clearRevealedPassword();
+                onChange({ gmailAppPassword: e.target.value });
+              }}
               disabled={disabled}
               rightElement={
                 <Button
                   variant="ghost"
                   size="icon"
                   type="button"
-                  onClick={() => setShowAppPassword(!showAppPassword)}
+                  onClick={() => void appPasswordReveal.togglePassword()}
+                  disabled={
+                    disabled ||
+                    appPasswordReveal.isRevealing ||
+                    (appPasswordReveal.requiresBackendReveal && !appPasswordReveal.canReveal)
+                  }
+                  aria-label={
+                    appPasswordReveal.showPassword
+                      ? t('identity.hidePassword')
+                      : t('identity.showPassword')
+                  }
+                  title={
+                    appPasswordReveal.requiresBackendReveal && !appPasswordReveal.canReveal
+                      ? t('identity.passwordRevealAdminOnly')
+                      : appPasswordReveal.showPassword
+                        ? t('identity.hidePassword')
+                        : t('identity.showPassword')
+                  }
                   className="h-7 w-7"
                 >
-                  {showAppPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                  {appPasswordReveal.showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                 </Button>
               }
             />
+            {appPasswordReveal.revealError && (
+              <p className="px-1 text-[10px] leading-snug text-red-400 break-words">
+                {appPasswordReveal.revealError}
+              </p>
+            )}
             <div className="space-y-2">
               <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider px-1">
                 {t('autoReg.aliasPattern')}
@@ -681,8 +878,13 @@ export function IdentitySystemCard({
                 className="font-mono"
               />
               <div className="flex items-center justify-between gap-1 px-1">
-                <span className="text-xs text-emerald-400 font-mono font-medium truncate">
-                  {preview}
+                <span className="flex min-w-0 items-baseline gap-1">
+                  <span className="shrink-0 text-[10px] uppercase tracking-wider text-slate-500">
+                    {t('identity.exampleLabel')}:
+                  </span>
+                  <span className="truncate text-xs text-emerald-400 font-mono font-medium">
+                    {preview}
+                  </span>
                 </span>
                 <span className="flex items-center gap-1 shrink-0">
                   <ImapTestInline
@@ -697,6 +899,8 @@ export function IdentitySystemCard({
                     size="icon"
                     type="button"
                     onClick={generatePreview}
+                    aria-label={t('identity.refreshPreview')}
+                    title={t('identity.refreshPreview')}
                     className="h-6 w-6"
                   >
                     <RefreshCw size={12} />
@@ -720,7 +924,7 @@ export function IdentitySystemCard({
             <div className="flex items-center gap-2">
               <div className="flex-1 min-w-0 bg-purple-500/10 border border-purple-500/20 rounded-xl p-2.5 shadow-lg">
                 <p className="text-purple-300 text-[10px] font-bold uppercase tracking-widest mb-1 opacity-60">
-                  {t('common.preview')}
+                  {t('identity.exampleLabel')}:
                 </p>
                 <p className="text-white text-xs font-mono truncate">{preview}</p>
               </div>
@@ -837,6 +1041,12 @@ export function IdentitySystemCard({
                 />
               </div>
             </div>
+            <div className="px-1 text-[10px] font-mono text-slate-400 truncate">
+              <span className="font-sans uppercase tracking-wider text-slate-500">
+                {t('identity.exampleLabel')}:
+              </span>{' '}
+              {preview}
+            </div>
             <div className="flex justify-end">
               <ImapTestInline
                 onTest={handleTest}
@@ -881,6 +1091,12 @@ export function IdentitySystemCard({
                     <CheckCircle size={12} />
                     <span>{t('identity.perfectForOneTimeRegistrations')}</span>
                   </div>
+                  <div className="truncate font-mono text-[10px] text-cyan-200">
+                    <span className="font-sans uppercase tracking-wider text-cyan-500/80">
+                      {t('identity.exampleLabel')}:
+                    </span>{' '}
+                    {preview}
+                  </div>
                 </div>
               </div>
             </div>
@@ -917,6 +1133,9 @@ export function IdentitySystemCard({
               </div>
             </div>
             <div className="bg-sky-500/5 border border-sky-500/20 rounded-lg px-3 py-2 text-[10px] text-sky-300 font-mono truncate">
+              <span className="font-sans uppercase tracking-wider text-sky-500/80">
+                {t('identity.exampleLabel')}:
+              </span>{' '}
               {preview || 'abc123@privaterelay.appleid.com'}
             </div>
           </div>
@@ -943,6 +1162,12 @@ export function IdentitySystemCard({
                   <div className="flex items-center gap-2 text-[10px] text-blue-400 font-medium">
                     <CheckCircle size={12} />
                     <span>{t('identity.noImapConfigNeeded')}</span>
+                  </div>
+                  <div className="truncate font-mono text-[10px] text-blue-200">
+                    <span className="font-sans uppercase tracking-wider text-blue-500/80">
+                      {t('identity.exampleLabel')}:
+                    </span>{' '}
+                    {preview}
                   </div>
                 </div>
               </div>
@@ -971,6 +1196,12 @@ export function IdentitySystemCard({
                   <div className="flex items-center gap-2 text-[10px] text-green-400 font-medium">
                     <CheckCircle size={12} />
                     <span>{t('identity.noImapConfigNeeded')}</span>
+                  </div>
+                  <div className="truncate font-mono text-[10px] text-green-200">
+                    <span className="font-sans uppercase tracking-wider text-green-500/80">
+                      {t('identity.exampleLabel')}:
+                    </span>{' '}
+                    {preview}
                   </div>
                 </div>
               </div>

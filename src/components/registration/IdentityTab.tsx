@@ -48,9 +48,7 @@ export function IdentityTab({
           <Shield className="w-8 h-8 text-orange-400" />
         </div>
         <h3 className="text-lg font-semibold text-white mb-2">{t("autoReg.identity_tab.aws_builder_id")}</h3>
-        <p className="text-sm text-slate-400 mb-4">{t("autoReg.identity_tab.headless")}
-
-        </p>
+        <p className="text-sm text-slate-400 mb-4">{t('identity.awsNoMailSetup')}</p>
         <Badge variant="warning" size="lg" withDot withPulse>
           {t("autoReg.identity_tab.ready")}
         </Badge>

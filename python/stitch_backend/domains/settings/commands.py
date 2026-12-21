@@ -30,6 +30,22 @@ def _contains_security_control_key(value) -> bool:
     return settings_contain_security_control_key(value)
 
 
+async def _ensure_secret_reveal_admin(params: dict) -> None:
+    """Defense-in-depth admin check for non-HTTP command invocations."""
+    from fastapi import HTTPException, status
+
+    from stitch_backend.config import get_settings
+
+    if not get_settings().auth_enabled:
+        return
+    if params.get("_caller_role") == "admin":
+        return
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Secret reveal requires admin role",
+    )
+
+
 @register_command("get_settings", readonly=True)
 async def cmd_get_settings(params: dict) -> dict:
     """Return all application settings (secret fields masked)."""
@@ -42,6 +58,42 @@ async def cmd_get_settings(params: dict) -> dict:
 
     settings = await run_in_read_session(_op)
     return redact_settings_for_caller(settings, params)
+
+
+@register_command(
+    "reveal_setting",
+    readonly=True,
+    admin_only=True,
+    risk_categories=("secret_access",),
+    approval_class="once",
+)
+async def cmd_reveal_setting(params: dict) -> dict:
+    """Reveal one stored setting value after explicit secret-access approval.
+
+    ``get_settings`` masks password-class values in normal snapshots.  This
+    command is the narrow, auditable exception used by operator UI reveal
+    affordances.  User-scoped rows (``u<uid>:<key>``) take precedence over
+    global rows exactly like the ordinary settings read path.
+    """
+    await _ensure_secret_reveal_admin(params)
+    await ensure_permission(params, "section.settings")
+    key = params.get("key")
+    if not isinstance(key, str) or not key.strip():
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="reveal_setting requires a non-empty key",
+        )
+    key = key.strip()
+    owner_id = params.get("_caller_user_id")
+
+    async def _op(session):
+        svc = SettingsService(session)
+        return await svc.get_raw_value(key, owner_id=owner_id)
+
+    value = await run_in_read_session(_op)
+    return {"key": key, "value": value}
 
 
 @register_command("update_settings")
