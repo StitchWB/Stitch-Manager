@@ -28,6 +28,9 @@ interface MissionControlHUDProps {
   hideTimeline?: boolean;
   /** Hide the short status strip when a container renders a fuller status card. */
   hideLiveStatus?: boolean;
+  /** Structured backend progress events — authoritative step state that takes
+   * precedence over log-keyword heuristics when present. */
+  structuredProgress?: StructuredProgress | null;
 }
 
 // Parse log messages to determine progress and outcome. Two separate scans:
@@ -135,6 +138,50 @@ export function parseCurrentStep(logs: LogEntry[], isRunning: boolean): Timeline
   // 'email' keyword intentionally absent from auth detection: it matches
   // result-blob payloads and ordinary registering lines alike.
   return { step, failed };
+}
+
+// Backend step vocabulary (orchestrator + registration service) → timeline steps.
+const STRUCTURED_STEP_MAP: Record<string, ProcessStep> = {
+  start: 'init',
+  email: 'imap',
+  password: 'imap',
+  browser: 'browser',
+  registration: 'auth',
+  verification: 'verify',
+  verify: 'verify',
+  token: 'token',
+  store: 'token',
+  complete: 'done',
+  done: 'done',
+};
+
+export function mapStructuredStep(step: string): ProcessStep | null {
+  return STRUCTURED_STEP_MAP[step.toLowerCase()] ?? null;
+}
+
+export interface StructuredProgress {
+  step: string;
+  message: string;
+  ts: number;
+}
+
+/**
+ * Merge structured backend progress with the log heuristic.
+ * Structured events always win: they cannot misfire on payload text.
+ * 'error'/'cancelled' carry no timeline position but force the failure visual.
+ */
+export function resolveTimelineState(
+  logs: LogEntry[],
+  isRunning: boolean,
+  structuredProgress: StructuredProgress | null,
+): TimelineProgress {
+  const heuristic = parseCurrentStep(logs, isRunning);
+  const terminal = structuredProgress?.step.toLowerCase();
+  const failed = heuristic.failed || terminal === 'error' || terminal === 'cancelled';
+  if (!structuredProgress || terminal === 'error' || terminal === 'cancelled') {
+    return { step: heuristic.step, failed };
+  }
+  return { step: mapStructuredStep(structuredProgress.step) ?? heuristic.step, failed };
 }
 
 // Parse log message to determine live action
@@ -322,8 +369,12 @@ export function MissionControlHUD({
   onShowDebugChange,
   hideTimeline = false,
   hideLiveStatus = false,
+  structuredProgress = null,
 }: MissionControlHUDProps) {
-  const { step: currentStep, failed: runFailed } = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
+  const { step: currentStep, failed: runFailed } = useMemo(
+    () => resolveTimelineState(logs, isRunning, structuredProgress),
+    [logs, isRunning, structuredProgress],
+  );
   const { action, detail } = useMemo(() => parseLiveAction(logs, isRunning), [logs, isRunning]);
   const successAccounts = useMemo(() => extractSuccessAccounts(logs), [logs]);
 

@@ -68,8 +68,9 @@ export const useRegistrationFlow = ({
       return;
     }
 
-    // Reset cancellation flag
+    // Reset cancellation flag and stale structured progress from previous runs
     cancelledRef.current = false;
+    useRegistrationStore.getState().setStructuredProgress(null);
 
     const totalCount = config.count || 1;
     handleSetActiveThreads(1);

@@ -43,6 +43,8 @@ import { SubmitForReviewModal } from './SubmitForReviewModal';
 
 function isOfflineError(err: unknown): boolean {
   if (err instanceof Error) {
+    // honest-status: classifies a caught network Error for the retry hint,
+    // not scanning log/history entries.
     const msg = err.message.toLowerCase();
     return msg.includes('offline') || msg.includes('failed to fetch');
   }

@@ -36,6 +36,9 @@ export const useEventListeners = ({ launchContext }: UseEventListenersProps) => 
               : 'info';
 
       const message = payload.message;
+      // honest-status: pure noise filter — drops redundant job lifecycle
+      // chatter from the feed. It discards display rows; no state is
+      // derived from the matched text.
       if (
         message.includes('Python job') &&
         (message.includes('started') || message.includes('succeeded'))
@@ -73,6 +76,12 @@ export const useEventListeners = ({ launchContext }: UseEventListenersProps) => 
     const unlistenProgress = listen<{ step: string; message: string }>(
       'REGISTRATION_PROGRESS',
       event => {
+        const { setStructuredProgress } = useRegistrationStore.getState();
+        setStructuredProgress({
+          step: event.payload.step,
+          message: event.payload.message,
+          ts: Date.now(),
+        });
         addLog({
           level: 'info',
           message: `[V2] ${event.payload.step}: ${event.payload.message}`,

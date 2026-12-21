@@ -84,6 +84,7 @@ interface RegistrationState {
   pipelineJobId: string | null;
   activeThreads: number;
   isStopping: boolean;
+  structuredProgress: { step: string; message: string; ts: number } | null;
 
   // Actions - Config (all trigger auto-save)
   setProvider: (provider: ProviderName) => void;
@@ -120,6 +121,7 @@ interface RegistrationState {
   setPipelineJobId: (jobId: string | null) => void;
   setActiveThreads: (threads: number) => void;
   setIsStopping: (stopping: boolean) => void;
+  setStructuredProgress: (progress: { step: string; message: string; ts: number } | null) => void;
 }
 
 /**
@@ -249,6 +251,7 @@ export const useRegistrationStore = <T = RegistrationState>(
     history: runtimeStore.history,
     wsConnected: runtimeStore.wsConnected,
     pipelineJobId: runtimeStore.pipelineJobId,
+    structuredProgress: runtimeStore.structuredProgress,
     activeThreads: runtimeStore.activeThreads,
     isStopping: runtimeStore.isStopping,
     settingsLoaded: persistenceStore.settingsLoaded,
@@ -281,6 +284,7 @@ export const useRegistrationStore = <T = RegistrationState>(
 
     // Job tracking actions (survive page navigation)
     setPipelineJobId: runtimeStore.setPipelineJobId,
+    setStructuredProgress: runtimeStore.setStructuredProgress,
     setActiveThreads: runtimeStore.setActiveThreads,
     setIsStopping: runtimeStore.setIsStopping,
   };
@@ -313,6 +317,7 @@ useRegistrationStore.getState = (): RegistrationState => {
     history: runtimeStore.history,
     wsConnected: runtimeStore.wsConnected,
     pipelineJobId: runtimeStore.pipelineJobId,
+    structuredProgress: runtimeStore.structuredProgress,
     activeThreads: runtimeStore.activeThreads,
     isStopping: runtimeStore.isStopping,
     settingsLoaded: persistenceStore.settingsLoaded,
@@ -386,6 +391,7 @@ useRegistrationStore.getState = (): RegistrationState => {
     addHistoryEntry: runtimeStore.addHistoryEntry,
     setWsConnected: runtimeStore.setWsConnected,
     setPipelineJobId: runtimeStore.setPipelineJobId,
+    setStructuredProgress: runtimeStore.setStructuredProgress,
     setActiveThreads: runtimeStore.setActiveThreads,
     setIsStopping: runtimeStore.setIsStopping,
   };

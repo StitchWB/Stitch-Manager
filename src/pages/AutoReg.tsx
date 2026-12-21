@@ -153,6 +153,7 @@ export default function AutoRegNext() {
 
   // Job tracking — read from global store so it survives page navigation
   const pipelineJobId = useRegistrationStore(state => state.pipelineJobId);
+  const structuredProgress = useRegistrationStore(state => state.structuredProgress);
   const setPipelineJobId = useRegistrationStore(state => state.setPipelineJobId);
   const [showDebugLogs, setShowDebugLogs] = useUIState('autoreg-show-debug-logs', false, 'session');
   const [launchContext, setLaunchContext] = useUIState(
@@ -789,6 +790,7 @@ export default function AutoRegNext() {
         showDebug={showDebugLogs}
         onShowDebugChange={setShowDebugLogs}
         pipelineJobId={pipelineJobId}
+        structuredProgress={structuredProgress}
         onConfigureMail={() => handleSetActiveTab('identity')}
       />
     </div>

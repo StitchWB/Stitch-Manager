@@ -115,7 +115,9 @@ function LogRow({ log, isLatest, onCopy }: { log: LogEntry; isLatest: boolean; o
     });
   };
 
-  // Check if message contains credentials (email + password pattern)
+  // honest-status: visual decoration of an already-terminal success line
+  // (copy affordance for credentials) — never derives run state; the line
+  // being decorated was already emitted with level 'success' by the backend.
   const hasCredentials = log.level === 'success' && 
     (log.message.includes('@') || log.message.toLowerCase().includes('created') || log.message.toLowerCase().includes('account'));
 
