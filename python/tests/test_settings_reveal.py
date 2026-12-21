@@ -99,3 +99,25 @@ async def test_reveal_setting_rejects_non_admin_when_auth_enabled(monkeypatch):
         await cmd_reveal_setting({"key": "imapPassword", "_caller_role": "user"})
 
     assert exc_info.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_reveal_setting_rejects_non_password_keys(settings_session, monkeypatch):
+    import stitch_backend.domains.settings.commands as settings_commands
+
+    async def fake_read_session(op):
+        return await op(settings_session)
+
+    async def fake_permission(_params, _key):
+        return None
+
+    monkeypatch.setattr(settings_commands, "run_in_read_session", fake_read_session)
+    monkeypatch.setattr(settings_commands, "ensure_permission", fake_permission)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await cmd_reveal_setting(
+            {"key": "proxyList", "_caller_user_id": 7, "_caller_role": "admin"}
+        )
+
+    assert exc_info.value.status_code == 400
+    assert "password-class" in exc_info.value.detail

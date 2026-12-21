@@ -86,6 +86,15 @@ async def cmd_reveal_setting(params: dict) -> dict:
             detail="reveal_setting requires a non-empty key",
         )
     key = key.strip()
+    from stitch_backend.domains.settings.service import _is_password_key
+
+    if not _is_password_key(key):
+        from fastapi import HTTPException, status
+
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="reveal_setting is restricted to password-class keys",
+        )
     owner_id = params.get("_caller_user_id")
 
     async def _op(session):
