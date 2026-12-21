@@ -97,6 +97,7 @@ ZONE_FILES = frozenset(
         "python/tests/test_run_gui_launch.py",
         "python/tests/test_instance_lock.py",
         "python/tests/test_account_secret_boundary.py",
+        "python/tests/test_account_status_plugin_hook.py",
         "python/tests/test_events_ws_security.py",
         "python/tests/test_python_job_sandbox.py",
         "python/tests/test_security_command_metadata.py",
