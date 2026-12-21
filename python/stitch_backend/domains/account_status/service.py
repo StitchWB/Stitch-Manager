@@ -132,7 +132,11 @@ def _plugin_result_value(result: dict[str, Any], snake: str, camel: str, default
 
 
 async def _provider_plugin_status(
-    db: AsyncSession, account: dict[str, Any], account_id: int | str
+    db: AsyncSession,
+    account: dict[str, Any],
+    account_id: int | str,
+    *,
+    proxy_url: str | None = None,
 ) -> dict[str, Any] | None:
     """Run a provider-plugin status checker when one is installed."""
     provider = str(account.get("provider") or "")
@@ -150,6 +154,13 @@ async def _provider_plugin_status(
     checker = getattr(provider_cls, "check_account_status", None)
     if not callable(checker):
         return None
+
+    if proxy_url:
+        # Hooks receive a data-only context; the private key names the
+        # server-resolved egress URL without changing the persisted contract.
+        # Plugins fall back to their historical global proxy when it is absent.
+        account = dict(account)
+        account["_egress_proxy_url"] = proxy_url
 
     result = checker(account)
     if inspect.isawaitable(result):
@@ -220,11 +231,19 @@ async def check_account_status(db: AsyncSession, account_id: int | str) -> dict[
     token = account.get("token")
     expires_at = account.get("expires_at")
 
+    from stitch_backend.domains.proxy_library.account_egress import (
+        resolve_account_proxy_url,
+    )
+
+    account_proxy_url = await resolve_account_proxy_url(db, account)
+
     # Installed provider plugins get first dispatch.  In particular this lets
     # token-less-expiry providers (session JWTs without a mirrored expires_at
     # column) validate the credential live instead of being rejected by the
     # legacy generic expiry gate below.
-    plugin_status = await _provider_plugin_status(db, account, account_id)
+    plugin_status = await _provider_plugin_status(
+        db, account, account_id, proxy_url=account_proxy_url
+    )
     if plugin_status is not None:
         return plugin_status
 
@@ -276,7 +295,9 @@ async def check_account_status(db: AsyncSession, account_id: int | str) -> dict[
                 installation_id = meta_json.get("installationId", "unknown")
             except (json.JSONDecodeError, TypeError):
                 pass
-        status = await _check_windsurf_quota(token, installation_id)
+        status = await _check_windsurf_quota(
+            token, installation_id, proxy_url=account_proxy_url
+        )
         # Update DB
         status_str = "active" if status["isActive"] else "expired"
         if "Banned" in status.get("plan", ""):
@@ -292,7 +313,7 @@ async def check_account_status(db: AsyncSession, account_id: int | str) -> dict[
         if not token:
             raise RuntimeError("No token found for Kiro account")
         # Kiro quota check via CodeWhisperer API
-        quota = await _check_kiro_quota(token)
+        quota = await _check_kiro_quota(token, proxy_url=account_proxy_url)
         if quota.get("error"):
             return _status_info(
                 _pid, email, False, "Error",
@@ -518,7 +539,9 @@ def _safe_int(val: Any, default: int = 0) -> int:
         return default
 
 
-async def _check_windsurf_quota(api_key: str, installation_id: str) -> dict[str, Any]:
+async def _check_windsurf_quota(
+    api_key: str, installation_id: str, *, proxy_url: str | None = None
+) -> dict[str, Any]:
     """Check Windsurf (Codeium) quota via GetUserStatus gRPC-web endpoint.
 
     Matches Rust ``account_status_service.rs`` → ``check_windsurf_status``.
@@ -535,7 +558,7 @@ async def _check_windsurf_quota(api_key: str, installation_id: str) -> dict[str,
 
     try:
         from stitch_backend.domains.kiro_proxy.server import _get_outbound_proxy
-        proxy_url = _get_outbound_proxy()
+        proxy_url = proxy_url or _get_outbound_proxy()
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, proxy=proxy_url) as client:
             resp = await client.post(url, json=body, headers=headers)
             if resp.status_code >= 400:
@@ -571,7 +594,7 @@ async def _check_windsurf_quota(api_key: str, installation_id: str) -> dict[str,
     )
 
 
-async def _check_kiro_quota(token: str) -> dict[str, Any]:
+async def _check_kiro_quota(token: str, *, proxy_url: str | None = None) -> dict[str, Any]:
     """Check Kiro quota via CodeWhisperer API."""
     headers = {
         "Authorization": f"Bearer {token}",
@@ -579,7 +602,7 @@ async def _check_kiro_quota(token: str) -> dict[str, Any]:
     }
     try:
         from stitch_backend.domains.kiro_proxy.server import _get_outbound_proxy
-        proxy_url = _get_outbound_proxy()
+        proxy_url = proxy_url or _get_outbound_proxy()
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT, proxy=proxy_url) as client:
             resp = await client.get(
                 "https://api.us-east-1.codewhisperer.amazonaws.com/quota",

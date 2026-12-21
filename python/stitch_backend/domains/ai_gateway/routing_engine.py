@@ -156,6 +156,8 @@ class RoutingResult:
     """Whether this candidate belongs to the upstream bucket hit by session affinity."""
     upstream_demoted: bool = False
     """Live-traffic liveness tracker demoted this upstream bucket (observability)."""
+    proxy_url: str | None = field(default=None, repr=False)
+    """Per-account sticky egress proxy URL for this invocation, when pinned."""
 
 
 class RoutingError(Exception):
@@ -595,10 +597,16 @@ class RoutingEngine:
             secret = await cred_svc.resolve_invocation_secret(credential)
             if secret is None:
                 continue
+            from stitch_backend.domains.ai_gateway.credential_proxy import (
+                resolve_credential_proxy_url,
+            )
+
+            proxy_url = await resolve_credential_proxy_url(session, credential, secret)
             results.append(replace(
                 cached_result,
                 secret=secret,
                 access_status=access_status,
+                proxy_url=proxy_url,
             ))
         if not results:
             return None
@@ -852,6 +860,11 @@ class RoutingEngine:
                 secret = await cred_svc.resolve_invocation_secret(cred)
                 if secret is None:
                     continue
+                from stitch_backend.domains.ai_gateway.credential_proxy import (
+                    resolve_credential_proxy_url,
+                )
+
+                proxy_url = await resolve_credential_proxy_url(session, cred, secret)
 
                 # Attribution: log caller uid, credential_id, owner_id, group_id_hit.
                 logger.info(
@@ -871,6 +884,7 @@ class RoutingEngine:
                     access_status=access_status,
                     access_row=access_row,
                     public_model_contract=public_model.contract or None,
+                    proxy_url=proxy_url,
                     route_target_priority=_target.priority,
                     lifecycle_status=_target.lifecycle_status,
                 ))
@@ -902,7 +916,7 @@ class RoutingEngine:
                 cache_key,
                 _CachedResolution(
                     min_context=min_context,
-                    results=[replace(r, secret="") for r in results],
+                    results=[replace(r, secret="", proxy_url=None) for r in results],
                     headroom=dict(headroom_cache),
                 ),
             )

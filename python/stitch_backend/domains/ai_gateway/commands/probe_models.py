@@ -15,6 +15,9 @@ from stitch_backend.domains.ai_gateway.commands._common import (
     _caller_uid,
     _owner_filter,
 )
+from stitch_backend.domains.ai_gateway.credential_proxy import (
+    resolve_credential_proxy_url,
+)
 from stitch_backend.domains.ai_gateway.models import Credential, ProviderEndpoint
 from stitch_backend.domains.ai_gateway.routing_engine import (
     invalidate_resolve_caches,
@@ -45,6 +48,11 @@ VISION_PROBE_ANSWER = "red"
 DEFAULT_PROBE_PROMPT = "ping"
 TEXT_CAP = 300
 DENIED_REASONS = frozenset({"model_not_found", "model_access_denied"})
+
+
+def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
+    """Omit the adapter kwarg unless a per-account proxy was resolved."""
+    return {"proxy_url": proxy_url} if proxy_url else {}
 
 
 def _extract_text(data: Any) -> str | None:
@@ -87,6 +95,7 @@ async def _probe_one(
     max_tokens: int,
     prompt: str | None,
     image_url: str | None,
+    proxy_url: str | None = None,
 ) -> dict[str, Any]:
     start = time.monotonic()
     question = VISION_PROBE_PROMPT if image_url else (prompt or DEFAULT_PROBE_PROMPT)
@@ -99,6 +108,7 @@ async def _probe_one(
             stream=False,
             default_headers=default_headers,
             max_tokens=max_tokens,
+            **_proxy_kwargs(proxy_url),
         )
     except Exception as exc:
         classified = adapter.classify_error(exc)
@@ -138,6 +148,7 @@ async def probe_models(
     vision_models: list[str] | None,
     include_multimodal: bool,
     budget: float,
+    proxy_url: str | None = None,
 ) -> list[dict[str, Any]]:
     """Probe every model in parallel (bounded) and return one health row each."""
     vision = set(vision_models or ())
@@ -168,6 +179,7 @@ async def probe_models(
                         max_tokens=max_tokens,
                         prompt=prompt,
                         image_url=VISION_PROBE_IMAGE if wants_image else None,
+                        proxy_url=proxy_url,
                     ),
                     timeout=max(remaining, 0.1),
                 )
@@ -198,7 +210,12 @@ async def probe_models(
     return rows
 
 
-def _endpoint_context(endpoint: Any, credential_id: str, secret: str) -> dict[str, Any]:
+def _endpoint_context(
+    endpoint: Any,
+    credential_id: str,
+    secret: str,
+    proxy_url: str | None = None,
+) -> dict[str, Any]:
     return {
         "endpoint_id": endpoint.id,
         "credential_id": credential_id,
@@ -206,6 +223,7 @@ def _endpoint_context(endpoint: Any, credential_id: str, secret: str) -> dict[st
         "base_url": endpoint.base_url,
         "default_headers": endpoint.default_headers,
         "secret": secret,
+        "proxy_url": proxy_url,
     }
 
 
@@ -234,7 +252,8 @@ async def _resolve_target(
         secret = await cred_svc.get_secret_for_invocation(credential.id)
         if endpoint is None or not secret:
             return None
-        return _endpoint_context(endpoint, credential.id, secret)
+        proxy_url = await resolve_credential_proxy_url(db, credential, secret)
+        return _endpoint_context(endpoint, credential.id, secret, proxy_url)
 
     if req.endpoint_id:
         # IDOR guard — the endpoint (and the credential picked to sign the
@@ -268,7 +287,8 @@ async def _resolve_target(
         secret = await cred_svc.get_secret_for_invocation(usable.id)
         if not secret:
             return None
-        return _endpoint_context(endpoint, usable.id, secret)
+        proxy_url = await resolve_credential_proxy_url(db, usable, secret)
+        return _endpoint_context(endpoint, usable.id, secret, proxy_url)
 
     if not req.base_url:
         return None
@@ -299,6 +319,7 @@ async def _resolve_models(
                     base_url=target["base_url"],
                     secret=target["secret"],
                     default_headers=target["default_headers"],
+                    **_proxy_kwargs(target.get("proxy_url")),
                 )
             except Exception:
                 models = []
@@ -344,6 +365,7 @@ async def _sweep(
         vision_models=req.vision_models,
         include_multimodal=req.include_multimodal,
         budget=req.budget_seconds,
+        proxy_url=target.get("proxy_url"),
     )
     return target, catalog, selected, rows
 

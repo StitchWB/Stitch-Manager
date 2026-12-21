@@ -20,6 +20,8 @@ Kiro is the only provider that genuinely needs its own adapter class
 
 from __future__ import annotations
 
+import asyncio
+import hashlib
 import logging
 import time
 from dataclasses import dataclass
@@ -84,17 +86,52 @@ _HTTP_LIMITS = httpx.Limits(
 )
 
 _shared_client: httpx.AsyncClient | None = None
+# proxy-key hash → (exact proxy URL, client).  The hash is only a cache key;
+# the URL is retained because it is required when recreating a closed client.
+_proxy_clients: dict[str, tuple[str, httpx.AsyncClient]] = {}
+_PROXY_CLIENT_CACHE_SIZE = 32
 
 
-def get_http_client() -> httpx.AsyncClient:
+def _new_http_client(proxy_url: str | None = None) -> httpx.AsyncClient:
+    return httpx.AsyncClient(
+        limits=_HTTP_LIMITS,
+        headers={"Connection": "keep-alive"},
+        follow_redirects=False,
+        proxy=proxy_url,
+    )
+
+
+def get_http_client(proxy_url: str | None = None) -> httpx.AsyncClient:
+    """Return the shared direct client or a pooled client for one proxy URL.
+
+    httpx scopes proxying to the client/transport, not to individual requests.
+    Per-account egress therefore needs a small client pool keyed by the fully
+    materialized proxy URL.  Credentials in that URL never appear in logs.
+    """
     global _shared_client
-    if _shared_client is None or _shared_client.is_closed:
-        _shared_client = httpx.AsyncClient(
-            limits=_HTTP_LIMITS,
-            headers={"Connection": "keep-alive"},
-            follow_redirects=False,
-        )
-    return _shared_client
+    if not proxy_url:
+        if _shared_client is None or _shared_client.is_closed:
+            _shared_client = _new_http_client()
+        return _shared_client
+
+    key = hashlib.sha256(proxy_url.encode()).hexdigest()
+    cached = _proxy_clients.get(key)
+    if cached is not None and cached[0] == proxy_url and not cached[1].is_closed:
+        return cached[1]
+
+    if len(_proxy_clients) >= _PROXY_CLIENT_CACHE_SIZE:
+        oldest_key = next(iter(_proxy_clients))
+        _old_url, old_client = _proxy_clients.pop(oldest_key)
+        if not old_client.is_closed:
+            try:
+                asyncio.create_task(old_client.aclose())
+            except RuntimeError:
+                # No running loop (unit-test/control-plane usage): dropping the
+                # reference is still preferable to unbounded growth.
+                pass
+    client = _new_http_client(proxy_url)
+    _proxy_clients[key] = (proxy_url, client)
+    return client
 
 
 async def aclose_http_client() -> None:
@@ -102,6 +139,11 @@ async def aclose_http_client() -> None:
     if _shared_client is not None:
         await _shared_client.aclose()
         _shared_client = None
+    clients = [client for _url, client in _proxy_clients.values()]
+    _proxy_clients.clear()
+    for client in clients:
+        if not client.is_closed:
+            await client.aclose()
 
 
 _TRANSPORT_ERROR_TYPE_NAMES = {
@@ -235,11 +277,13 @@ class ConfigurableAdapter:
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> ProbeResult:
         start = time.monotonic()
         try:
             resp = await self._discover(
                 base_url=base_url, secret=secret, default_headers=default_headers,
+                proxy_url=proxy_url,
             )
         except Exception as exc:  # noqa: BLE001
             latency_ms = (time.monotonic() - start) * 1000
@@ -295,9 +339,11 @@ class ConfigurableAdapter:
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> list[str]:
         return [m.id for m in await self.list_models_detailed(
             base_url=base_url, secret=secret, default_headers=default_headers,
+            proxy_url=proxy_url,
         )]
 
     async def list_models_detailed(
@@ -306,9 +352,11 @@ class ConfigurableAdapter:
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> list[ModelMetadata]:
         result = await self.probe_credential(
             base_url=base_url, secret=secret, default_headers=default_headers,
+            proxy_url=proxy_url,
         )
         if not result.success:
             raise ModelListError(result)
@@ -320,12 +368,13 @@ class ConfigurableAdapter:
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> QuotaProbeResult:
         """Read remaining credit from the free billing subscription endpoint."""
         headers = self._build_headers(secret, default_headers)
         url = self._build_url(base_url, secret, _QUOTA_PATH)
         try:
-            resp = await get_http_client().get(
+            resp = await get_http_client(proxy_url).get(
                 url, headers=headers, timeout=_PROBE_TIMEOUT_SECONDS,
             )
         except Exception:  # noqa: BLE001
@@ -362,13 +411,14 @@ class ConfigurableAdapter:
         self,
         base_url: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> dict[str, Any] | None:
         """Fetch the free, unauthenticated ``/api/pricing`` table at the origin."""
         origin = normalize_origin(base_url)
         if not origin:
             return None
         try:
-            resp = await get_http_client().get(
+            resp = await get_http_client(proxy_url).get(
                 f"{origin}/api/pricing",
                 headers=default_headers,
                 timeout=_PROBE_TIMEOUT_SECONDS,
@@ -389,10 +439,11 @@ class ConfigurableAdapter:
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> httpx.Response:
         headers = self._build_headers(secret, default_headers)
         url = self._models_url(base_url, secret)
-        return await get_http_client().get(url, headers=headers, timeout=_PROBE_TIMEOUT_SECONDS)
+        return await get_http_client(proxy_url).get(url, headers=headers, timeout=_PROBE_TIMEOUT_SECONDS)
 
     # ── Invoke ───────────────────────────────────────────────────────────────
 
@@ -412,27 +463,31 @@ class ConfigurableAdapter:
         messages: list[dict[str, Any]],
         stream: bool = False,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any] | AsyncIterator[str]:
         self._ensure_chat_supported()
         url = self._invoke_url(base_url, secret)
         headers = self._build_headers(secret, default_headers)
         payload: dict[str, Any] = {"model": model, "messages": messages, "stream": stream, **kwargs}
+        client = get_http_client(proxy_url)
 
         if not stream:
-            resp = await get_http_client().post(
+            resp = await client.post(
                 url, headers=headers, json=payload, timeout=_CHAT_TIMEOUT,
             )
             resp.raise_for_status()
             return cast("dict[str, Any]", resp.json())
 
-        return self._stream_invoke(url, headers, payload)
+        return self._stream_invoke(url, headers, payload, client=client)
 
     @staticmethod
     async def _stream_invoke(
         url: str, headers: dict[str, str], payload: dict[str, Any],
+        *,
+        client: httpx.AsyncClient | None = None,
     ) -> AsyncIterator[str]:
-        client = get_http_client()
+        client = client or get_http_client()
         async with client.stream(
             "POST", url, headers=headers, json=payload, timeout=_STREAM_TIMEOUT,
         ) as resp:
@@ -452,6 +507,7 @@ class ConfigurableAdapter:
         input: Any,
         stream: bool = False,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
         **kwargs: Any,
     ) -> dict[str, Any] | AsyncIterator[str]:
         """Invoke the Responses API (OpenAI-specific).
@@ -468,15 +524,16 @@ class ConfigurableAdapter:
         url = self._build_url(base_url, secret, self._responses_path)
         headers = self._build_headers(secret, default_headers)
         payload: dict[str, Any] = {"model": model, "input": input, "stream": stream, **kwargs}
+        client = get_http_client(proxy_url)
 
         if not stream:
-            resp = await get_http_client().post(
+            resp = await client.post(
                 url, headers=headers, json=payload, timeout=_CHAT_TIMEOUT,
             )
             resp.raise_for_status()
             return cast("dict[str, Any]", resp.json())
 
-        return self._stream_invoke(url, headers, payload)
+        return self._stream_invoke(url, headers, payload, client=client)
 
     # ── Error classification ─────────────────────────────────────────────────
 

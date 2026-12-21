@@ -39,6 +39,9 @@ from stitch_backend.domains.ai_gateway.adapters.base import (
     ModelMetadata,
     get_adapter,
 )
+from stitch_backend.domains.ai_gateway.credential_proxy import (
+    resolve_credential_proxy_url,
+)
 from stitch_backend.domains.ai_gateway.model_catalog_service import (
     VERIFICATION_TTL,
     _as_utc,
@@ -68,6 +71,12 @@ if TYPE_CHECKING:
     from stitch_backend.domains.ai_gateway.models import ProviderEndpoint
 
 logger = logging.getLogger(__name__)
+
+
+def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
+    """Omit the adapter kwarg unless a per-account proxy was resolved."""
+    return {"proxy_url": proxy_url} if proxy_url else {}
+
 
 RETIREMENT_TTL = VERIFICATION_TTL
 PRUNE_STALE_AFTER = timedelta(days=30)
@@ -422,6 +431,7 @@ class DiscoveryWorker:
                 "credential_id": cred.id,
                 "label": cred.label,
                 "secret": secret,
+                "proxy_url": await resolve_credential_proxy_url(db, cred, secret),
                 "runtime_status": cred.runtime_status,
             })
         if not usable:
@@ -576,6 +586,7 @@ class DiscoveryWorker:
                     usable.append({
                         "credential_id": cred.id,
                         "secret": secret,
+                        "proxy_url": await resolve_credential_proxy_url(session, cred, secret),
                         "runtime_status": cred.runtime_status,
                     })
                 if not usable:
@@ -656,7 +667,19 @@ class DiscoveryWorker:
             fetch = getattr(get_adapter(probe["adapter_type"]), "fetch_pricing", None)
             if fetch is None:
                 return {}
-            payload = await fetch(probe["base_url"], probe["default_headers"])
+            proxy_url = next(
+                (
+                    cred.get("proxy_url")
+                    for cred in probe.get("credentials", [])
+                    if cred.get("proxy_url")
+                ),
+                None,
+            )
+            payload = await fetch(
+                probe["base_url"],
+                probe["default_headers"],
+                **_proxy_kwargs(proxy_url),
+            )
         except Exception as _exc:
             logger.debug(
                 "DiscoveryWorker: pricing fetch failed for %s: %s", origin, _exc,
@@ -678,6 +701,7 @@ class DiscoveryWorker:
             base_url=probe["base_url"],
             secret=cred["secret"],
             default_headers=probe["default_headers"],
+            **_proxy_kwargs(cred.get("proxy_url")),
         )
         logger.info(
             "DiscoveryWorker: %d models on endpoint %s for credential %s",
@@ -743,6 +767,7 @@ class DiscoveryWorker:
                     vision_models=None,
                     include_multimodal=False,
                     budget=VERIFICATION_BUDGET_SECONDS,
+                    proxy_url=cred.get("proxy_url"),
                 )
             except Exception as _exc:
                 logger.warning(

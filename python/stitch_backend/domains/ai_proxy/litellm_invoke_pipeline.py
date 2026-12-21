@@ -781,6 +781,9 @@ async def invoke_via_gateway(
     stall_budget = latency_policy.stall_seconds() if latency_policy is not None else None
 
     try:
+        adapter_options = _adapter_options(payload)
+        if getattr(routing_result, "proxy_url", None):
+            adapter_options["proxy_url"] = routing_result.proxy_url
         invoke_coro = routing_result.adapter.invoke(
             base_url=routing_result.endpoint.base_url,
             secret=routing_result.secret,
@@ -788,7 +791,7 @@ async def invoke_via_gateway(
             messages=messages,
             stream=payload.stream,
             default_headers=routing_result.default_headers,
-            **_adapter_options(payload),
+            **adapter_options,
         )
         if ttft_budget is not None and not payload.stream:
             response = await _await_with_ttft_watchdog(invoke_coro, ttft_budget)
@@ -1016,6 +1019,9 @@ async def invoke_via_gateway_messages(
     stall_budget = latency_policy.stall_seconds() if latency_policy is not None else None
 
     try:
+        adapter_options = _adapter_options(payload)
+        if getattr(routing_result, "proxy_url", None):
+            adapter_options["proxy_url"] = routing_result.proxy_url
         invoke = getattr(routing_result.adapter, "invoke_messages", routing_result.adapter.invoke)
         invoke_coro = invoke(
             base_url=routing_result.endpoint.base_url,
@@ -1024,7 +1030,7 @@ async def invoke_via_gateway_messages(
             messages=messages,
             stream=payload.stream,
             default_headers=routing_result.default_headers,
-            **_adapter_options(payload),
+            **adapter_options,
         )
         if ttft_budget is not None and not payload.stream:
             response = await _await_with_ttft_watchdog(invoke_coro, ttft_budget)
@@ -1260,6 +1266,9 @@ async def invoke_via_gateway_responses(
     stall_budget = latency_policy.stall_seconds() if latency_policy is not None else None
 
     try:
+        adapter_options = _adapter_options(payload)
+        if getattr(routing_result, "proxy_url", None):
+            adapter_options["proxy_url"] = routing_result.proxy_url
         invoke_coro = routing_result.adapter.invoke_responses(
             base_url=routing_result.endpoint.base_url,
             secret=routing_result.secret,
@@ -1267,7 +1276,7 @@ async def invoke_via_gateway_responses(
             input=input_data,
             stream=payload.stream,
             default_headers=routing_result.default_headers,
-            **_adapter_options(payload),
+            **adapter_options,
         )
         if ttft_budget is not None and not payload.stream:
             response = await _await_with_ttft_watchdog(invoke_coro, ttft_budget)

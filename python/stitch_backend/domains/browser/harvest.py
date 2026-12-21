@@ -144,12 +144,17 @@ async def _get_account_row(account_id: int | str) -> dict[str, Any] | None:
         acc = result.scalars().first()
         if acc is None:
             return None
+        from stitch_backend.domains.proxy_library.account_egress import (
+            resolve_account_proxy_url,
+        )
+
         return {
             "id": acc.id,
             "provider": acc.provider,
             "email": acc.email,
             "profile_path": acc.profile_path,
             "session_data": acc.session_data,
+            "_egress_proxy_url": await resolve_account_proxy_url(session, acc),
         }
 
     return await run_in_session(_op)
@@ -177,6 +182,7 @@ async def open_web_login(account_id: int | str) -> dict[str, Any]:
         email=str(row["email"] or ""),
         profile_path=row["profile_path"],
         extra_url=str(config["login_url"]),
+        proxy_url=row.get("_egress_proxy_url"),
         cdp_port=port,
     )
     if not result.success:

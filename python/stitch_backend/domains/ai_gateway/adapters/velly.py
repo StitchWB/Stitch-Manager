@@ -20,11 +20,28 @@ class VellyAdapter(ConfigurableAdapter):
                      stream: bool = False, default_headers: dict | None = None, **kwargs: Any) -> Any:
         import litellm
 
+        proxy_url = kwargs.pop("proxy_url", None)
         params = dict(kwargs)
         params.setdefault("max_tokens", 4096)
         provider = "anthropic" if self.protocol == "messages" else "openai"
         sdk_model = f"responses/{model}" if self.protocol == "responses" else f"{provider}/{model}"
         sdk_base = base_url.removesuffix("/v1") if self.protocol == "messages" else base_url
+        if proxy_url:
+            from stitch_backend.domains.ai_gateway.adapters.litellm_proxy_clients import (
+                anthropic_handler_for_proxy,
+                openai_client_for_proxy,
+            )
+
+            params["client"] = (
+                anthropic_handler_for_proxy(proxy_url=proxy_url, timeout=600)
+                if self.protocol == "messages"
+                else openai_client_for_proxy(
+                    proxy_url=proxy_url,
+                    base_url=sdk_base,
+                    secret=secret,
+                    timeout=600,
+                )
+            )
         response = await litellm.acompletion(
             model=sdk_model,
             custom_llm_provider=provider,

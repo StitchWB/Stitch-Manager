@@ -28,6 +28,15 @@ def _sanitize_error(exc: BaseException, secret: str) -> str:
         msg,
         flags=re.IGNORECASE,
     )
+    # Strip URL userinfo.  Per-account egress proxies carry their password in
+    # the proxy URL, and httpx/proxy errors may echo that authority even when
+    # the upstream credential itself never appears in the message.
+    msg = re.sub(
+        r"\b([a-z][a-z0-9+.-]*://)([^\s/@]+@)",
+        r"\1***@",
+        msg,
+        flags=re.IGNORECASE,
+    )
     # Strip secrets leaked via Authorization / x-api-key headers (e.g. when
     # an httpx error echoes the request headers).
     msg = re.sub(

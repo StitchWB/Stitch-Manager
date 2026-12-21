@@ -55,8 +55,17 @@ class AnthropicMessagesAdapter(ConfigurableAdapter):
     ) -> Any:
         import litellm
 
+        proxy_url = kwargs.pop("proxy_url", None)
         params = dict(kwargs)
         params.setdefault("max_tokens", _DEFAULT_MAX_TOKENS)
+        if proxy_url:
+            from stitch_backend.domains.ai_gateway.adapters.litellm_proxy_clients import (
+                anthropic_handler_for_proxy,
+            )
+
+            params["client"] = anthropic_handler_for_proxy(
+                proxy_url=proxy_url, timeout=600,
+            )
         response = await litellm.acompletion(
             model=f"anthropic/{model}",
             custom_llm_provider="anthropic",

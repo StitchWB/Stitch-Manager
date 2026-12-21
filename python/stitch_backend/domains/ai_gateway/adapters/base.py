@@ -130,6 +130,7 @@ class ProviderAdapter(Protocol):
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> ProbeResult:
         """Health-check one credential against ``base_url``.
 
@@ -144,6 +145,7 @@ class ProviderAdapter(Protocol):
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> list[str]:
         """Return the model IDs this credential can see on this endpoint."""
         ...
@@ -154,6 +156,7 @@ class ProviderAdapter(Protocol):
         base_url: str,
         secret: str,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
     ) -> list[ModelMetadata]:
         """Return model IDs plus capability metadata where the provider exposes it.
 
@@ -171,6 +174,7 @@ class ProviderAdapter(Protocol):
         messages: list[dict[str, Any]],
         stream: bool = False,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
         **kwargs: Any,
     ) -> Any:
         """Perform the actual completion call.
@@ -192,6 +196,7 @@ class ProviderAdapter(Protocol):
         input: Any,
         stream: bool = False,
         default_headers: dict[str, str] | None = None,
+        proxy_url: str | None = None,
         **kwargs: Any,
     ) -> Any:
         """Invoke the Responses API (OpenAI-specific).
