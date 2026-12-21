@@ -241,6 +241,11 @@ export function BrowserSection({
           t('uiTexts.shardDesc')
         )}
       </div>
+      {!engineSupported && (
+        <p className="px-0.5 pt-0.5 text-2xs text-slate-500">
+          {t('autoReg.engineTab.kiroOnly')}
+        </p>
+      )}
       {browserEngine === 'cloakbrowser' && (
         <div className="px-0.5 pt-0.5 space-y-0.5">
           <p className="text-2xs text-slate-500">
@@ -445,7 +450,7 @@ export function LaunchSection({
         <CompactGroup title={t('autoReg.engineTab.timeoutsGroup')}>
           <div className="grid grid-cols-3 gap-x-2 gap-y-1">
             <NumberInput
-              label="Email"
+              label={t('autoReg.engineTab.timeoutEmailLabel')}
               value={verificationCodeTimeout}
               onChange={onVerificationCodeTimeoutChange}
               min={60}
@@ -456,7 +461,7 @@ export function LaunchSection({
               tooltip={t('autoReg.engineTab.timeoutEmailTip')} />
 
             <NumberInput
-              label="OAuth"
+              label={t('autoReg.engineTab.timeoutOauthLabel')}
               value={oauthCallbackTimeout}
               onChange={onOauthCallbackTimeoutChange}
               min={30}
@@ -500,7 +505,7 @@ export function LaunchSection({
               tooltip={t('autoReg.engineTab.timeoutElementTip')} />
 
             <NumberInput
-              label="IMAP"
+              label={t('autoReg.engineTab.timeoutImapLabel')}
               value={imapPollInterval}
               onChange={onImapPollIntervalChange}
               min={0.5}
@@ -516,6 +521,7 @@ export function LaunchSection({
         {provider === 'fireworks' && onCardsTextChange &&
           <CompactGroup title={t('autoReg.engineTab.cardsGroup')}>
             <Textarea
+              label={t('autoReg.engineTab.cardsFormatLabel')}
               value={cardsText || ''}
               onChange={(e) => onCardsTextChange?.(e.target.value)}
               placeholder={`4242424242424242|12|2026|123\n5555555555554444|01|2027|456`}
@@ -568,6 +574,9 @@ export function LaunchSection({
                 );
               })}
             </div>
+            <p className="pt-1 text-2xs text-slate-600">
+              {t('autoReg.engineTab.planCreditsLegend')}
+            </p>
           </div>
         }
       </div>
@@ -575,19 +584,23 @@ export function LaunchSection({
       {/* Registration V2 badge (rare, bottom) */}
       {provider === 'aws' &&
         <GlassCard className="p-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Settings2 className="w-3.5 h-3.5 text-indigo-400" />
-              <span className="text-xs text-slate-400">{t("autoReg.engineTab.v2")}</span>
-              <Badge variant="info" size="sm" withDot>{t("autoReg.engineTab.rust")}</Badge>
+          <div className="flex flex-col gap-1">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Settings2 className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+                <span className="text-xs text-slate-300">{t("autoReg.engineTab.v2")}</span>
+                <Badge variant="info" size="sm" withDot>{t("autoReg.engineTab.rust")}</Badge>
+              </div>
+              <Toggle
+                label=""
+                checked={useRegistrationV2}
+                onChange={onUseRegistrationV2Change}
+                disabled={disabled}
+                tooltip={t('autoReg.engineTab.v2Tooltip')} />
             </div>
-            <Toggle
-              label=""
-              checked={useRegistrationV2}
-              onChange={onUseRegistrationV2Change}
-              disabled={disabled}
-              tooltip={t('autoReg.engineTab.v2Tooltip')} />
-
+            <p className="pl-5 text-2xs text-slate-500">
+              {t('autoReg.engineTab.v2Helper')}
+            </p>
           </div>
         </GlassCard>
       }
