@@ -207,6 +207,28 @@ function extractInvokeErrorMessage(error: unknown): string {
 }
 
 /**
+ * Normalize a failed-response payload into an Error at the throw site.
+ *
+ * Throwing the raw payload (`throw data`) means a non-Error rejection —
+ * downstream template literals/logs (`String(e)`, `${e}`) render plain
+ * objects as "[object Object]", losing the failure entirely. The extracted
+ * message matches what the catch below would produce; the `detail` key is
+ * preserved on the Error so security-guard deferred detection keeps working.
+ * Empty/non-JSON bodies fall back to the HTTP status instead of a generic
+ * "Unknown error".
+ */
+function toInvokeFailureError(data: unknown, status: number): Error {
+  if (data instanceof Error) return data;
+  const extracted = extractInvokeErrorMessage(data);
+  const message = extracted || `Request failed (HTTP ${status})`;
+  const error = new Error(message);
+  if (data && typeof data === 'object' && 'detail' in data) {
+    (error as Error & { detail?: unknown }).detail = (data as { detail?: unknown }).detail;
+  }
+  return error;
+}
+
+/**
  * Wrapper for API invoke with standardized error handling
  *
  * @param command - The API command to invoke (mapped to /api/command)
@@ -282,7 +304,7 @@ export async function safeInvoke<T>(
       }
 
       if (!response.ok) {
-        throw data;
+        throw toInvokeFailureError(data, response.status);
       }
 
       // If we were offline and now succeeded, mark online

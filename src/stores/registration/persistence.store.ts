@@ -43,6 +43,13 @@ import { validateIMAPConfig } from './utils/validation';
 import { createLogger } from '../../lib/observability/logger';
 const log = createLogger('PersistenceStore');
 
+/** Coerce a settings value to boolean — accepts real booleans and the
+ * "true"/"false" strings the generic settings table round-trips for keys
+ * outside the backend's bool-coercion list. */
+function asBool(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
 interface PersistenceState {
   settingsLoaded: boolean;
   saveStatus: SaveStatus;
@@ -115,6 +122,14 @@ export const usePersistenceStore = create<PersistenceState>(set => ({
         thirtyThreeMailTemplate: settings.thirtyThreeMailTemplate || '{rnd12}',
         // Load Mail.tm settings (global)
         mailtmEnabled: settings.mailtmEnabled || false,
+        // Load pool-mode toggles (global). Bool coercion is explicit because
+        // the backend settings table is generic key-value: keys outside its
+        // bool-coercion list round-trip as the strings "true"/"false", and a
+        // non-empty string is truthy in JS — which would resurrect a toggle
+        // the user switched off.
+        icloudEnabled: asBool(settings.icloudEnabled),
+        outlookPoolEnabled: asBool((settings as { outlookPoolEnabled?: unknown }).outlookPoolEnabled),
+        domainPoolEnabled: asBool((settings as { domainPoolEnabled?: unknown }).domainPoolEnabled),
         emailGenerationDomain: loadEmailGenerationDomain(),
       };
 
@@ -298,6 +313,11 @@ export const usePersistenceStore = create<PersistenceState>(set => ({
         thirtyThreeMailTemplate: config.imap.thirtyThreeMailTemplate || '{rnd12}',
         // Save Mail.tm settings (global)
         mailtmEnabled: config.imap.mailtmEnabled || false,
+        // Save pool-mode toggles (global) — loadSettings reads these back,
+        // omitting them here silently dropped the selection on reload.
+        icloudEnabled: config.imap.icloudEnabled || false,
+        outlookPoolEnabled: config.imap.outlookPoolEnabled || false,
+        domainPoolEnabled: config.imap.domainPoolEnabled || false,
 
         // Google Sheets integration (plaintext; encryption deferred)
         googleSheetsSpreadsheetId: config.advanced.googleSheetsSpreadsheetId || '',

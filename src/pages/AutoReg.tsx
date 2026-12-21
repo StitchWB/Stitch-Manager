@@ -46,6 +46,44 @@ export function computeEmailDomain(imap: {
   return imap.email?.split('@')[1] || 'example.com';
 }
 
+/**
+ * Identity config adapter for IdentitySystemCard.
+ *
+ * MUST map every pool-mode flag (icloud/outlookPool/domainPool): the card
+ * computes its activeMode from these props, so a missing flag leaves the
+ * mode button dead even though the store value flips correctly.
+ */
+export function buildIdentityConfig(config: {
+  imap: import('../stores/registration/types').IMAPConfig;
+  patterns: { emailCustomPrefix?: string };
+}): IdentityConfig {
+  return {
+    strategy: config.imap.strategy,
+    // Use imap.emailCustomPrefix first (loaded from DB), patterns as fallback
+    emailPattern: config.imap.emailCustomPrefix || config.patterns.emailCustomPrefix || '',
+    server: config.imap.server,
+    port: config.imap.port,
+    email: config.imap.email,
+    password: config.imap.password,
+    gmailBase: config.imap.gmailBase,
+    gmailAlias: config.imap.gmailAlias,
+    gmailAppPassword: config.imap.gmailAppPassword,
+    addyioEnabled: config.imap.addyioEnabled,
+    addyioApiToken: config.imap.addyioApiToken,
+    addyioDomain: config.imap.addyioDomain,
+    addyioAliasFormat: config.imap.addyioAliasFormat,
+    addyioAutoDelete: config.imap.addyioAutoDelete,
+    thirtyThreeMailEnabled: config.imap.thirtyThreeMailEnabled,
+    thirtyThreeMailUsername: config.imap.thirtyThreeMailUsername,
+    thirtyThreeMailDomain: config.imap.thirtyThreeMailDomain,
+    mailtmEnabled: config.imap.mailtmEnabled,
+    icloudEnabled: config.imap.icloudEnabled,
+    outlookPoolEnabled: config.imap.outlookPoolEnabled,
+    domainPoolEnabled: config.imap.domainPoolEnabled,
+    emailGenerationDomain: config.imap.emailGenerationDomain,
+  };
+}
+
 export default function AutoRegNext() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -298,7 +336,11 @@ export default function AutoRegNext() {
       },
       emailDomain,
       useRegistrationV2,
-      canStart,
+      // Hard gate at the single start funnel: every start surface (LaunchPad,
+      // MissionControlHUD, console) flows through handleStart, so gating here
+      // with the EFFECTIVE value closes the bypass where the console path
+      // could launch without a required bootstrap account.
+      canStart: effectiveCanStart,
       launchContext: targetGroupId
         ? { ...launchContext, targetGroupId }
         : (launchContext || undefined),
@@ -438,29 +480,7 @@ export default function AutoRegNext() {
   }, [location.search, config.provider, stableSetProvider, addLog, setKiroBootstrapMode, setLaunchContext, setSelectedAwsBootstrapAccountId]);
 
   // Identity config adapter for IdentitySystemCard
-  const identityConfig: IdentityConfig = {
-    strategy: config.imap.strategy,
-    // Use imap.emailCustomPrefix first (loaded from DB), patterns as fallback
-    emailPattern: config.imap.emailCustomPrefix || config.patterns.emailCustomPrefix || '',
-    server: config.imap.server,
-    port: config.imap.port,
-    email: config.imap.email,
-    password: config.imap.password,
-    gmailBase: config.imap.gmailBase,
-    gmailAlias: config.imap.gmailAlias,
-    gmailAppPassword: config.imap.gmailAppPassword,
-    addyioEnabled: config.imap.addyioEnabled,
-    addyioApiToken: config.imap.addyioApiToken,
-    addyioDomain: config.imap.addyioDomain,
-    addyioAliasFormat: config.imap.addyioAliasFormat,
-    addyioAutoDelete: config.imap.addyioAutoDelete,
-    thirtyThreeMailEnabled: config.imap.thirtyThreeMailEnabled,
-    thirtyThreeMailUsername: config.imap.thirtyThreeMailUsername,
-    thirtyThreeMailDomain: config.imap.thirtyThreeMailDomain,
-    mailtmEnabled: config.imap.mailtmEnabled,
-    icloudEnabled: config.imap.icloudEnabled,
-    emailGenerationDomain: config.imap.emailGenerationDomain,
-  };
+  const identityConfig: IdentityConfig = buildIdentityConfig(config);
 
   // Network config adapter for NetworkCard
   const networkConfig: NetworkConfig = {
@@ -734,7 +754,7 @@ export default function AutoRegNext() {
         failedCount={failedCount}
         activeThreads={activeThreads}
         isRunning={activeThreads > 0}
-        canStart={canStart}
+        canStart={effectiveCanStart && !isStopping}
         activeProvider={activeProvider || undefined}
         onStart={handleStart}
         onClear={clearLogs}
