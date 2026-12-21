@@ -272,6 +272,12 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
   }
 
   if (isJson) {
+    // Provider result blobs are JSON artifacts too — success:false with
+    // token:null must not render as "token received". Only blobs carrying an
+    // actual token value earn the token label.
+    const hasTokenValue =
+      log.message.includes('"token_data"') ||
+      /"(?:refresh_)?token"\s*:\s*"[^"]+/.test(log.message);
     return (
       <div className="flex items-start gap-2 px-3 py-1.5 hover:bg-white/[0.03] transition-colors select-text">
         <div className={cn('shrink-0 mt-0.5', color)}>{icon}</div>
@@ -279,7 +285,8 @@ function CompactLogRow({ log, onCopy, debugMode }: { log: LogEntry; onCopy: (tex
           {formatTime(log.timestamp)}
         </span>
         <span className="text-[11px] text-slate-300 flex-1">
-          {t('logFeed.tokenReceived')} <JsonArtifact message={log.message} onCopy={onCopy} />
+          {t(hasTokenValue ? 'logFeed.tokenReceived' : 'logFeed.runResult')}{' '}
+          <JsonArtifact message={log.message} onCopy={onCopy} />
         </span>
       </div>
     );

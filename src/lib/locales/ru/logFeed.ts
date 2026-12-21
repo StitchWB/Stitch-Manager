@@ -11,6 +11,7 @@ export const logFeed: LogFeedTranslations = {
     showDebugEntries: "Показать записи отладки",
     tokenDataLabel: "данные токена",
     tokenReceived: "Токен получен",
+    runResult: "Результат прогона",
     viewLabel: "[смотреть {label}]",
     waitingForActivity: "..."
   }

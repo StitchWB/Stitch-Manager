@@ -30,29 +30,63 @@ interface MissionControlHUDProps {
   hideLiveStatus?: boolean;
 }
 
-// Parse log message to determine current step
-function parseCurrentStep(logs: LogEntry[], isRunning: boolean): ProcessStep {
-  if (logs.length === 0) return 'init';
+// Parse log messages to determine progress and outcome. Two separate scans:
+// the outcome scan classifies success/failure from summary lines and terminal
+// log levels, the step scan finds the furthest stage reached. Debug lines and
+// JSON result blobs are ignored for step detection — they mention 'token' and
+// 'email' as payload keys even when the run died at init.
+export interface TimelineProgress {
+  step: ProcessStep;
+  failed: boolean;
+}
 
-  // Scan from newest to oldest
+export function parseCurrentStep(logs: LogEntry[], isRunning: boolean): TimelineProgress {
+  if (logs.length === 0) return { step: 'init', failed: false };
+
+  const isArtifact = (log: LogEntry): boolean => {
+    const trimmed = log.message.trimStart();
+    return log.level === 'debug' || trimmed.startsWith('{');
+  };
+
+  // --- outcome scan (newest first) ---
+  let failed = false;
+  let succeeded = false;
   for (let i = logs.length - 1; i >= 0; i--) {
     const msg = logs[i].message.toLowerCase();
-
-    // Success states
-    if (
-      msg.includes('account created') ||
-      msg.includes('registration complete') ||
-      logs[i].level === 'success'
-    ) {
-      return 'done';
+    if (msg.includes('registration complete')) {
+      const createdMatch = logs[i].message.match(/✓\s*(\d+)/);
+      const created = createdMatch ? parseInt(createdMatch[1], 10) : 0;
+      if (created > 0) {
+        succeeded = true;
+      } else {
+        failed = true;
+      }
+      break;
     }
+    if (msg.includes('account created') || logs[i].level === 'success') {
+      succeeded = true;
+      break;
+    }
+    // A terminal error with no later success marks the run failed, unless a
+    // newer summary already classified it.
+    if (!isRunning && logs[i].level === 'error' && i === logs.length - 1) {
+      failed = true;
+    }
+  }
 
-    // Token stage
+  if (succeeded) return { step: 'done', failed: false };
+
+  // --- step scan (newest first, artifacts excluded) ---
+  let step: ProcessStep = 'init';
+  for (let i = logs.length - 1; i >= 0; i--) {
+    if (isArtifact(logs[i])) continue;
+    const msg = logs[i].message.toLowerCase();
+    if (msg.includes('registration complete')) continue;
+
     if (msg.includes('token') || msg.includes('refresh_token') || msg.includes('oauth callback')) {
-      return 'token';
+      step = 'token';
+      break;
     }
-
-    // Verification stage
     if (
       msg.includes('verification') ||
       msg.includes('code found') ||
@@ -60,24 +94,21 @@ function parseCurrentStep(logs: LogEntry[], isRunning: boolean): ProcessStep {
       msg.includes('verify') ||
       msg.includes('allow access')
     ) {
-      return 'verify';
+      step = 'verify';
+      break;
     }
-
-    // Auth stage (filling forms)
     if (
       msg.includes('entering') ||
       msg.includes('typing') ||
       msg.includes('password') ||
-      msg.includes('email') ||
       msg.includes('signup') ||
       msg.includes('sign up') ||
       msg.includes('create account') ||
       msg.includes('form')
     ) {
-      return 'auth';
+      step = 'auth';
+      break;
     }
-
-    // Browser stage
     if (
       msg.includes('browser') ||
       msg.includes('chromium') ||
@@ -86,10 +117,9 @@ function parseCurrentStep(logs: LogEntry[], isRunning: boolean): ProcessStep {
       msg.includes('opening') ||
       msg.includes('window')
     ) {
-      return 'browser';
+      step = 'browser';
+      break;
     }
-
-    // IMAP stage
     if (
       msg.includes('imap') ||
       msg.includes('inbox') ||
@@ -97,19 +127,14 @@ function parseCurrentStep(logs: LogEntry[], isRunning: boolean): ProcessStep {
       msg.includes('connected to imap') ||
       msg.includes('gmail')
     ) {
-      return 'imap';
-    }
-
-    // Init stage
-    if (msg.includes('starting') || msg.includes('registering') || msg.includes('init')) {
-      return 'init';
+      step = 'imap';
+      break;
     }
   }
 
-  // If running but no specific step detected, stay at init
-  if (isRunning) return 'init';
-
-  return 'init';
+  // 'email' keyword intentionally absent from auth detection: it matches
+  // result-blob payloads and ordinary registering lines alike.
+  return { step, failed };
 }
 
 // Parse log message to determine live action
@@ -298,7 +323,7 @@ export function MissionControlHUD({
   hideTimeline = false,
   hideLiveStatus = false,
 }: MissionControlHUDProps) {
-  const currentStep = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
+  const { step: currentStep, failed: runFailed } = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
   const { action, detail } = useMemo(() => parseLiveAction(logs, isRunning), [logs, isRunning]);
   const successAccounts = useMemo(() => extractSuccessAccounts(logs), [logs]);
 
@@ -310,7 +335,7 @@ export function MissionControlHUD({
           className="shrink-0 border-b border-white/5"
           style={{ background: 'rgba(0, 0, 0, 0.3)' }}
         >
-          <ProcessTimeline currentStep={currentStep} />
+          <ProcessTimeline currentStep={currentStep} failed={runFailed} />
         </div>
       )}
 
