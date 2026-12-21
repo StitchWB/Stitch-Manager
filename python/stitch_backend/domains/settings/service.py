@@ -176,6 +176,25 @@ class SettingsService:
 
         return data
 
+    async def get_raw_value(self, key: str, owner_id: int | None = None) -> Any:
+        """Return one unmasked setting value with user-scope precedence.
+
+        ``get_all`` intentionally masks password-class keys for ordinary
+        settings snapshots.  Explicit secret-reveal commands need the stored
+        plaintext instead, while preserving the same scoping rule: a caller's
+        ``u<uid>:<key>`` row wins when present, otherwise the global row is
+        used.  Missing keys return ``None``.
+        """
+        if owner_id is not None:
+            scoped = await self._db.get(Setting, _user_key(owner_id, key))
+            if scoped is not None:
+                return _parse_value(key, scoped.value)
+
+        row = await self._db.get(Setting, key)
+        if row is None:
+            return None
+        return _parse_value(key, row.value)
+
     async def update(
         self, settings: dict[str, Any], owner_id: int | None = None
     ) -> dict[str, Any]:
