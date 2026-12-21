@@ -1,11 +1,59 @@
 import { Pause, ToggleLeft, ToggleRight, ChevronLeft, Settings2 } from 'lucide-react';
 import { t } from '@/lib/i18n';
-import { PIPELINE_STEP_LABEL_KEYS } from '@/constants/providerPipelines';
+import { PIPELINE_STEP_LABEL_KEYS, PROVIDER_PIPELINES } from '@/constants/providerPipelines';
 import { Badge, GlassCard, IconButton, Button } from '@/components/ui';
 import { cn } from '../../lib/utils';
 
 export const STORAGE_KEY_ENABLED = 'pipeline-steps-enabled';
 export const STORAGE_KEY_PAUSE = 'pipeline-steps-pause';
+
+/**
+ * Step ids repeat across provider pipelines (`signup`, `onboarding`, …), so
+ * persisted overrides must always be namespaced by provider. The bare
+ * `step.id` keys are legacy data only; writing them back would leak one
+ * provider's scenario choices into every other provider.
+ */
+export function pipelineOverrideKey(provider: string, stepId: string): string {
+  return `${provider}:${stepId}`;
+}
+
+/**
+ * Convert one legacy global override into independent per-provider copies.
+ * This preserves the user's pre-migration state without preserving the bug:
+ * after migration, editing one provider no longer mutates the others.
+ */
+export function migrateLegacyStepOverride(
+  overrides: Record<string, boolean>,
+  stepId: string,
+): Record<string, boolean> {
+  const legacyValue = overrides[stepId];
+  if (typeof legacyValue !== 'boolean') return overrides;
+
+  const migrated = { ...overrides };
+  for (const [provider, pipeline] of Object.entries(PROVIDER_PIPELINES)) {
+    if (!pipeline.steps.some(step => step.id === stepId)) continue;
+    const scopedKey = pipelineOverrideKey(provider, stepId);
+    if (migrated[scopedKey] === undefined) {
+      migrated[scopedKey] = legacyValue;
+    }
+  }
+  delete migrated[stepId];
+  return migrated;
+}
+
+/** Migrate every known bare step-id key in a stored override map. */
+export function migrateLegacyOverrides(
+  overrides: Record<string, boolean>,
+): Record<string, boolean> {
+  const stepIds = new Set(
+    Object.values(PROVIDER_PIPELINES).flatMap(pipeline => pipeline.steps.map(step => step.id)),
+  );
+  let migrated = overrides;
+  for (const stepId of stepIds) {
+    migrated = migrateLegacyStepOverride(migrated, stepId);
+  }
+  return migrated;
+}
 
 export function loadEnabledOverrides(): Record<string, boolean> {
   try {
@@ -58,7 +106,7 @@ interface PipelineStepSummaryBarProps {
 }
 
 /**
- * Renders a single-row "6/6 · 0 пауз  [Настроить ›]" bar.
+ * Renders a single-row scenario summary with explicit enabled-step count.
  * Used inside the bottom of CommandCenter on all tabs so it never takes
  * up the full panel height.
  */
@@ -78,7 +126,7 @@ export function PipelineStepSummaryBar({
         {t('uiTexts.scenarioLabel')}
       </span>
       <div className="flex items-center gap-1 flex-1 min-w-0">
-        <Badge variant="info" size="sm">{enabledCount}/{steps.length}</Badge>
+        <Badge variant="info" size="sm">{t('uiTexts.stepsEnabledBadge', { enabled: enabledCount, total: steps.length })}</Badge>
         {activePauses > 0 && (
           <Badge variant="warning" size="sm">{activePauses} {activePauses === 1 ? t('uiTexts.pauseSingular') : t('uiTexts.pausePlural')}</Badge>
         )}
@@ -100,6 +148,7 @@ export function PipelineStepSummaryBar({
 // ─── Full editor (replaces tab content area) ─────────────────────────────────
 
 interface PipelineStepConfigPanelProps {
+  provider: string;
   steps: PipelineStepOverride[];
   onChange: (steps: PipelineStepOverride[]) => void;
   onBack: () => void;
@@ -112,6 +161,7 @@ interface PipelineStepConfigPanelProps {
  * extra height to the panel.
  */
 export function PipelineStepConfigPanel({
+  provider,
   steps,
   onChange,
   onBack,
@@ -126,8 +176,9 @@ export function PipelineStepConfigPanel({
     const next = steps.map(step => (step.id === id ? { ...step, enabled: !step.enabled } : step));
     const changed = next.find(step => step.id === id);
     if (changed) {
-      const overrides = loadEnabledOverrides();
-      overrides[id] = changed.enabled;
+      const overrides = migrateLegacyOverrides(loadEnabledOverrides());
+      overrides[pipelineOverrideKey(provider, id)] = changed.enabled;
+      delete overrides[id];
       saveEnabledOverrides(overrides);
     }
     onChange(next);
@@ -137,8 +188,9 @@ export function PipelineStepConfigPanel({
     const next = steps.map(step => (step.id === id ? { ...step, pauseAfter: !step.pauseAfter } : step));
     const changed = next.find(step => step.id === id);
     if (changed) {
-      const overrides = loadPauseOverrides();
-      overrides[id] = changed.pauseAfter;
+      const overrides = migrateLegacyOverrides(loadPauseOverrides());
+      overrides[pipelineOverrideKey(provider, id)] = changed.pauseAfter;
+      delete overrides[id];
       savePauseOverrides(overrides);
     }
     onChange(next);
@@ -153,6 +205,7 @@ export function PipelineStepConfigPanel({
           variant="ghost"
           onClick={onBack}
           title={t('common.back')}
+          aria-label={t('common.back')}
           className="p-1 text-slate-400 hover:text-slate-200"
         >
           <ChevronLeft className="w-3.5 h-3.5" />
@@ -164,7 +217,7 @@ export function PipelineStepConfigPanel({
           </div>
         </div>
         <div className="flex items-center gap-1 shrink-0">
-          <Badge variant="info" size="sm">{enabledCount}/{steps.length}</Badge>
+          <Badge variant="info" size="sm">{t('uiTexts.stepsEnabledBadge', { enabled: enabledCount, total: steps.length })}</Badge>
           {activePauses > 0 && (
             <Badge variant="warning" size="sm">{activePauses}</Badge>
           )}
@@ -202,6 +255,7 @@ export function PipelineStepConfigPanel({
                   onClick={() => togglePause(step.id)}
                   disabled={disabled || !step.enabled}
                   title={step.pauseAfter ? t('uiTexts.unpauseStepTitle') : t('uiTexts.pauseStepTitle')}
+                  aria-label={step.pauseAfter ? t('uiTexts.unpauseStepTitle') : t('uiTexts.pauseStepTitle')}
                   className={cn('p-1', step.pauseAfter ? 'text-amber-400' : 'text-slate-600 hover:text-slate-400')}
                 >
                   <Pause className="w-3.5 h-3.5" />
@@ -212,6 +266,13 @@ export function PipelineStepConfigPanel({
                   onClick={() => toggleEnabled(step.id)}
                   disabled={disabled || (!step.skippable && step.enabled)}
                   title={
+                    !step.skippable && step.enabled
+                      ? t('uiTexts.requiredStepTitle')
+                      : step.enabled
+                        ? t('uiTexts.disableStepTitle')
+                        : t('uiTexts.enableStepTitle')
+                  }
+                  aria-label={
                     !step.skippable && step.enabled
                       ? t('uiTexts.requiredStepTitle')
                       : step.enabled
