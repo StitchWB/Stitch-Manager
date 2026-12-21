@@ -49,10 +49,6 @@ _CHAT_FALLBACK_PROMPT = "ping"
 _CHAT_FALLBACK_TIMEOUT_SECONDS = 10.0
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved."""
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 def _model_list_unusable(status: int | None) -> bool:
     return status is not None and (status in {404, 405} or status >= 500)
@@ -89,7 +85,7 @@ async def _chat_fallback_probe(
                 messages=[{"role": "user", "content": _CHAT_FALLBACK_PROMPT}],
                 stream=False,
                 max_tokens=1,
-                **_proxy_kwargs(proxy_url),
+                proxy_url=proxy_url,
             ),
             timeout=_CHAT_FALLBACK_TIMEOUT_SECONDS,
         )
@@ -168,7 +164,7 @@ async def cmd_test_credential_connection(db: AsyncSession, params: dict) -> dict
         base_url=endpoint.base_url,
         secret=secret,
         default_headers=endpoint.default_headers,
-        **_proxy_kwargs(proxy_url),
+        proxy_url=proxy_url,
     )
     if (
         not probe.success

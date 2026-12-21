@@ -28,10 +28,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved."""
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 class RefreshEndpointQuotaRequest(BaseModel):
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -107,7 +103,7 @@ async def cmd_refresh_endpoint_quota(db: AsyncSession, params: dict) -> dict[str
                     base_url=ep.base_url,
                     secret=secret,
                     default_headers=ep.default_headers,
-                    **_proxy_kwargs(proxy_url),
+                    proxy_url=proxy_url,
                 )
                 return cred, res
             except Exception:

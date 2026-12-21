@@ -74,14 +74,6 @@ def _safe_log(level: int, message: str, *args: Any, **kwargs: Any) -> None:
         pass
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved.
-
-    Keeping the key absent preserves the historical call shape for direct
-    credentials and for lightweight adapter test doubles.
-    """
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 # Credentials in these states are candidates for recovery probing.
 # ponytail: "unknown" is included so a freshly-created credential whose first
@@ -607,7 +599,7 @@ class ProbeWorker:
             base_url=target["base_url"],
             secret=target["secret"],
             default_headers=target["default_headers"],
-            **_proxy_kwargs(target.get("proxy_url")),
+            proxy_url=target.get("proxy_url"),
         )
         return {
             "credential_id": target["credential_id"],
@@ -1311,7 +1303,7 @@ class ProbeWorker:
                     stream=False,
                     default_headers=target["default_headers"],
                     max_tokens=ROLE_PROBE_MAX_TOKENS,
-                    **_proxy_kwargs(target.get("proxy_url")),
+                    proxy_url=target.get("proxy_url"),
                 ),
                 timeout=timeout,
             )
@@ -1747,7 +1739,7 @@ class ProbeWorker:
             base_url=target["base_url"],
             secret=target["secret"],
             default_headers=target["default_headers"],
-            **_proxy_kwargs(target.get("proxy_url")),
+            proxy_url=target.get("proxy_url"),
         )
 
         if probe.success:

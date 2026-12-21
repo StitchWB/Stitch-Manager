@@ -73,10 +73,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved."""
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 RETIREMENT_TTL = VERIFICATION_TTL
 PRUNE_STALE_AFTER = timedelta(days=30)
@@ -678,7 +674,7 @@ class DiscoveryWorker:
             payload = await fetch(
                 probe["base_url"],
                 probe["default_headers"],
-                **_proxy_kwargs(proxy_url),
+                proxy_url=proxy_url,
             )
         except Exception as _exc:
             logger.debug(
@@ -701,7 +697,7 @@ class DiscoveryWorker:
             base_url=probe["base_url"],
             secret=cred["secret"],
             default_headers=probe["default_headers"],
-            **_proxy_kwargs(cred.get("proxy_url")),
+            proxy_url=cred.get("proxy_url"),
         )
         logger.info(
             "DiscoveryWorker: %d models on endpoint %s for credential %s",

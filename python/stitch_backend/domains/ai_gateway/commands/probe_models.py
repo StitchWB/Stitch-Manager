@@ -50,10 +50,6 @@ TEXT_CAP = 300
 DENIED_REASONS = frozenset({"model_not_found", "model_access_denied"})
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved."""
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 def _extract_text(data: Any) -> str | None:
     if not isinstance(data, dict):
@@ -108,7 +104,7 @@ async def _probe_one(
             stream=False,
             default_headers=default_headers,
             max_tokens=max_tokens,
-            **_proxy_kwargs(proxy_url),
+            proxy_url=proxy_url,
         )
     except Exception as exc:
         classified = adapter.classify_error(exc)
@@ -319,7 +315,7 @@ async def _resolve_models(
                     base_url=target["base_url"],
                     secret=target["secret"],
                     default_headers=target["default_headers"],
-                    **_proxy_kwargs(target.get("proxy_url")),
+                    proxy_url=target.get("proxy_url"),
                 )
             except Exception:
                 models = []

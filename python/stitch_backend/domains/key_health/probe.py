@@ -59,10 +59,6 @@ _LOAD_RETRY_DELAY_SECONDS = 0.5
 _pending_tasks: set[asyncio.Task[None]] = set()
 
 
-def _proxy_kwargs(proxy_url: str | None) -> dict[str, str]:
-    """Omit the adapter kwarg unless a per-account proxy was resolved."""
-    return {"proxy_url": proxy_url} if proxy_url else {}
-
 
 async def is_probe_enabled(db: AsyncSession) -> bool:
     """Return the persisted probe flag.  Absent row or unreadable table → off."""
@@ -217,7 +213,7 @@ async def _run_chat_probe(target: dict[str, Any]) -> ProbeResult:
             model=target["model"],
             messages=[{"role": "user", "content": PROBE_MESSAGE}],
             max_tokens=1,
-            **_proxy_kwargs(target.get("proxy_url")),
+            proxy_url=target.get("proxy_url"),
         )
     except httpx.HTTPStatusError as exc:
         status = exc.response.status_code
