@@ -42,6 +42,10 @@ async function fillRequiredFields() {
 }
 
 describe('SubmitPluginModal', () => {
+  // userEvent.type across four fields is slow under parallel-worker CPU
+  // contention; the 5s default flakes in ci-local full runs.
+  jest.setTimeout(30000);
+
   beforeEach(() => {
     jest.clearAllMocks();
     submitPluginMock.mockResolvedValue({ success: true, submission_id: 7 });
