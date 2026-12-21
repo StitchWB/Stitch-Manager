@@ -37,6 +37,9 @@ const config = {
     ],
   },
   transformIgnorePatterns: ['node_modules/(?!(@testing-library)/)'],
+  // Default 5s is too tight for userEvent-heavy component suites under
+  // parallel-worker CPU contention (SubmitPluginModal, ZaiKeysPanel, ...).
+  testTimeout: 30000,
 };
 
 export default config;
