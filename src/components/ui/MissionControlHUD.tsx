@@ -30,7 +30,7 @@ interface MissionControlHUDProps {
   hideLiveStatus?: boolean;
   /** Structured backend progress events — authoritative step state that takes
    * precedence over log-keyword heuristics when present. */
-  structuredProgress?: { step: string; message: string; ts: number } | null;
+  structuredProgress?: StructuredProgress | null;
 }
 
 // Parse log messages to determine progress and outcome. Two separate scans:
@@ -157,6 +157,31 @@ const STRUCTURED_STEP_MAP: Record<string, ProcessStep> = {
 
 export function mapStructuredStep(step: string): ProcessStep | null {
   return STRUCTURED_STEP_MAP[step.toLowerCase()] ?? null;
+}
+
+export interface StructuredProgress {
+  step: string;
+  message: string;
+  ts: number;
+}
+
+/**
+ * Merge structured backend progress with the log heuristic.
+ * Structured events always win: they cannot misfire on payload text.
+ * 'error'/'cancelled' carry no timeline position but force the failure visual.
+ */
+export function resolveTimelineState(
+  logs: LogEntry[],
+  isRunning: boolean,
+  structuredProgress: StructuredProgress | null,
+): TimelineProgress {
+  const heuristic = parseCurrentStep(logs, isRunning);
+  const terminal = structuredProgress?.step.toLowerCase();
+  const failed = heuristic.failed || terminal === 'error' || terminal === 'cancelled';
+  if (!structuredProgress || terminal === 'error' || terminal === 'cancelled') {
+    return { step: heuristic.step, failed };
+  }
+  return { step: mapStructuredStep(structuredProgress.step) ?? heuristic.step, failed };
 }
 
 // Parse log message to determine live action
@@ -346,16 +371,10 @@ export function MissionControlHUD({
   hideLiveStatus = false,
   structuredProgress = null,
 }: MissionControlHUDProps) {
-  const heuristic = useMemo(() => parseCurrentStep(logs, isRunning), [logs, isRunning]);
-  // Structured backend events win over heuristics: they cannot misfire on
-  // payload text. The 'error' step is an explicit failure signal.
-  const currentStep = useMemo(() => {
-    if (!structuredProgress) return heuristic.step;
-    if (structuredProgress.step.toLowerCase() === 'error') return heuristic.step;
-    return mapStructuredStep(structuredProgress.step) ?? heuristic.step;
-  }, [structuredProgress, heuristic.step]);
-  const terminal = structuredProgress?.step.toLowerCase();
-  const runFailed = heuristic.failed || terminal === 'error' || terminal === 'cancelled';
+  const { step: currentStep, failed: runFailed } = useMemo(
+    () => resolveTimelineState(logs, isRunning, structuredProgress),
+    [logs, isRunning, structuredProgress],
+  );
   const { action, detail } = useMemo(() => parseLiveAction(logs, isRunning), [logs, isRunning]);
   const successAccounts = useMemo(() => extractSuccessAccounts(logs), [logs]);
 
