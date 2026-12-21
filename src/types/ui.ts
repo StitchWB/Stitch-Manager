@@ -29,6 +29,7 @@ export interface AccountStatusInfo {
   flowCreditsLimit?: number;
   expiresAt?: string;
   resetsAt?: string;
+  cooldownUntil?: string | null;
   rawResponse?: string;
 }
 

@@ -8,6 +8,7 @@ Ported from Rust ``commands/account/active.rs``.
 
 from __future__ import annotations
 
+import inspect
 import json
 import logging
 from datetime import UTC, datetime
@@ -35,14 +36,49 @@ def _now_sqlite() -> str:
     return datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
 
 
-def _is_token_expired(expires_at: str | None) -> bool:
+def _is_token_expired(expires_at: str | datetime | None) -> bool:
     if not expires_at:
         return True
     try:
-        exp = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        if isinstance(expires_at, datetime):
+            exp = expires_at
+            if exp.tzinfo is None:
+                exp = exp.replace(tzinfo=UTC)
+        else:
+            exp = datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
         return datetime.now(UTC) >= exp
     except (ValueError, TypeError):
         return True
+
+
+def _wire_datetime(value: str | datetime | None) -> str | None:
+    """Return a JSON-safe timestamp while preserving legacy string shapes."""
+    if value is None:
+        return None
+    if isinstance(value, datetime):
+        if value.tzinfo is None:
+            value = value.replace(tzinfo=UTC)
+        return value.astimezone(UTC).isoformat()
+    return str(value)
+
+
+def _parse_status_datetime(value: Any) -> datetime | None:
+    """Parse epoch seconds or an ISO timestamp used by provider status hooks."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(value, tz=UTC)
+    if isinstance(value, str):
+        try:
+            if value.strip().replace(".", "", 1).isdigit():
+                return datetime.fromtimestamp(float(value), tz=UTC)
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+        except (ValueError, OverflowError, OSError):
+            return None
+    return None
 
 
 def _status_info(
@@ -61,13 +97,117 @@ def _status_info(
         "quotaPercent": pct,
         "flowCreditsUsed": None,
         "flowCreditsLimit": None,
-        "expiresAt": expires_at,
+        "expiresAt": _wire_datetime(expires_at),
         "resetsAt": None,
         "rawResponse": raw,
     }
 
 
 # ── check_account_status ─────────────────────────────────────────────────────
+
+# Provider-plugin status hook contract (implemented optionally as
+# ``ProviderClass.check_account_status(account)``):
+#
+#   async-or-sync checker(account: dict) -> {
+#       "is_active": bool,
+#       "plan": str,
+#       "quota_used": number,
+#       "quota_limit": number,
+#       "account_status": "active" | "limit_hit" | "expired" | "banned" | ...,
+#       "resets_at": epoch-seconds | ISO-string | datetime | None,
+#       "cooldown_until": epoch-seconds | ISO-string | datetime | None,
+#       "raw": str | None,
+#       "persist": bool,          # false for transient network/API failures
+#   }
+#
+# The hook is deliberately data-only and provider-neutral: open-core owns the
+# dispatch/persistence shape, while provider plugins own their private wire
+# protocol.  CamelCase aliases are accepted for resilience, but new plugins
+# should emit the snake_case contract above.
+
+
+def _plugin_result_value(result: dict[str, Any], snake: str, camel: str, default: Any = None) -> Any:
+    value = result.get(snake, result.get(camel, default))
+    return default if value is None else value
+
+
+async def _provider_plugin_status(
+    db: AsyncSession, account: dict[str, Any], account_id: int | str
+) -> dict[str, Any] | None:
+    """Run a provider-plugin status checker when one is installed."""
+    provider = str(account.get("provider") or "")
+    if not provider:
+        return None
+    try:
+        from stitch_backend.core.command_registry import scan_providers
+
+        provider_cls = scan_providers().get(provider)
+    except Exception as exc:  # noqa: BLE001 — open-core builds have no provider tree
+        logger.debug("provider status hook lookup failed for %s: %s", provider, exc)
+        return None
+    if provider_cls is None:
+        return None
+    checker = getattr(provider_cls, "check_account_status", None)
+    if not callable(checker):
+        return None
+
+    result = checker(account)
+    if inspect.isawaitable(result):
+        result = await result
+    if not isinstance(result, dict):
+        raise RuntimeError(
+            f"provider {provider!r} status hook returned {type(result).__name__}, expected dict"
+        )
+
+    email = str(account.get("email") or "")
+    expires_at = account.get("expires_at")
+    is_active = bool(_plugin_result_value(result, "is_active", "isActive", False))
+    quota_used = _safe_int(_plugin_result_value(result, "quota_used", "quotaUsed", 0))
+    quota_limit = _safe_int(_plugin_result_value(result, "quota_limit", "quotaLimit", -1), -1)
+    raw = _plugin_result_value(result, "raw", "rawResponse", result.get("error"))
+    resets_dt = _parse_status_datetime(
+        _plugin_result_value(result, "resets_at", "resetsAt")
+    )
+    cooldown_dt = _parse_status_datetime(
+        _plugin_result_value(result, "cooldown_until", "cooldownUntil")
+    )
+
+    status = _status_info(
+        provider,
+        email,
+        is_active,
+        str(result.get("plan") or "Unknown"),
+        quota_used=quota_used,
+        quota_limit=quota_limit,
+        expires_at=expires_at,
+        raw=str(raw) if raw is not None else None,
+    )
+    if resets_dt is not None:
+        status["resetsAt"] = _wire_datetime(resets_dt)
+    if cooldown_dt is not None:
+        status["cooldownUntil"] = _wire_datetime(cooldown_dt)
+    else:
+        status["cooldownUntil"] = None
+
+    if bool(result.get("persist", True)):
+        account_status = str(result.get("account_status") or "")
+        if not account_status:
+            if cooldown_dt is not None and cooldown_dt > datetime.now(UTC):
+                account_status = "limit_hit"
+            elif is_active:
+                account_status = "active"
+            else:
+                account_status = "expired"
+        await _update_account_status(
+            db,
+            account_id,
+            account_status,
+            quota_used=quota_used,
+            quota_limit=quota_limit,
+            cooldown_until=cooldown_dt,
+        )
+    return status
+
 
 async def check_account_status(db: AsyncSession, account_id: int | str) -> dict[str, Any]:
     """Check account status — dispatches to provider-specific handlers."""
@@ -79,6 +219,14 @@ async def check_account_status(db: AsyncSession, account_id: int | str) -> dict[
     email = account.get("email", "")
     token = account.get("token")
     expires_at = account.get("expires_at")
+
+    # Installed provider plugins get first dispatch.  In particular this lets
+    # token-less-expiry providers (session JWTs without a mirrored expires_at
+    # column) validate the credential live instead of being rejected by the
+    # legacy generic expiry gate below.
+    plugin_status = await _provider_plugin_status(db, account, account_id)
+    if plugin_status is not None:
+        return plugin_status
 
     # Token expired?
     if _is_token_expired(expires_at):
@@ -263,6 +411,23 @@ async def clear_account_profile_session(db: AsyncSession, account_id: int | str)
 
 # ── Internal helpers ──────────────────────────────────────────────────────────
 
+def _decrypt_stored_secret(value: Any) -> Any:
+    """Best-effort decode for EncryptedText values read through raw SQL.
+
+    ``SELECT *`` bypasses SQLAlchemy column type deserialization, so Fernet
+    ciphertext otherwise reaches outbound bearer-token checks verbatim.
+    Legacy plaintext and undecryptable values pass through unchanged.
+    """
+    if not isinstance(value, str) or not value.startswith("gAAAAA"):
+        return value
+    try:
+        from stitch_backend.security.fernet_at_rest import decrypt
+
+        return decrypt(value)
+    except Exception:  # noqa: BLE001 — legacy plaintext/wrong-key fallback
+        return value
+
+
 async def _get_account(db: AsyncSession, account_id: int | str) -> dict[str, Any] | None:
     result = await db.execute(
         text("SELECT * FROM accounts WHERE id = :id"), {"id": account_id},
@@ -270,22 +435,36 @@ async def _get_account(db: AsyncSession, account_id: int | str) -> dict[str, Any
     row = result.fetchone()
     if not row:
         return None
-    return dict(row._mapping)
+    account = dict(row._mapping)
+    for key in ("token", "refresh_token", "api_key", "password"):
+        account[key] = _decrypt_stored_secret(account.get(key))
+    return account
+
+
+_COOLDOWN_UNSET = object()
 
 
 async def _update_account_status(
     db: AsyncSession, account_id: int | str, status: str, quota_used: int = 0,
-    quota_limit: int = 0,
+    quota_limit: int = 0, cooldown_until: datetime | None | object = _COOLDOWN_UNSET,
 ) -> None:
     now = _now_sqlite()
-    await db.execute(
-        text(
-            "UPDATE accounts SET status=:s, quota_used=:q, quota_limit=:ql, "
-            "quota_checked_at=:now, last_checked_at=:now, updated_at=:now "
-            "WHERE id=:id"
-        ),
-        {"s": status, "q": quota_used, "ql": quota_limit, "now": now, "id": account_id},
+    sql = (
+        "UPDATE accounts SET status=:s, quota_used=:q, quota_limit=:ql, "
+        "quota_checked_at=:now, last_checked_at=:now, updated_at=:now"
     )
+    params: dict[str, Any] = {
+        "s": status, "q": quota_used, "ql": quota_limit, "now": now, "id": account_id,
+    }
+    if cooldown_until is not _COOLDOWN_UNSET:
+        sql += ", cooldown_until=:cooldown_until"
+        params["cooldown_until"] = (
+            cooldown_until.astimezone(UTC).strftime("%Y-%m-%d %H:%M:%S")
+            if isinstance(cooldown_until, datetime)
+            else None
+        )
+    sql += " WHERE id=:id"
+    await db.execute(text(sql), params)
     await db.flush()
 
 
