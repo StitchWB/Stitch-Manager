@@ -9,6 +9,7 @@ export interface LogFeedTranslations {
     showDebugEntries: string;
     tokenDataLabel: string;
     tokenReceived: string;
+    runResult: string;
     viewLabel: string;
     waitingForActivity: string;
   };
