@@ -45,6 +45,7 @@ export const uiTexts: UiTextsTranslations = {
     scenarioLabel: "Scenario",
     scenarioSteps: "Scenario steps",
     shardDesc: "Engine-level Chromium spoofing (WebGPU/fonts/TLS/QUIC).",
+    stepsEnabledBadge: "{enabled} of {total} steps",
     stepsSummary: "{enabled}/{total} active · pauses: {pauses}",
     test: "Test",
     times: "×{count}",

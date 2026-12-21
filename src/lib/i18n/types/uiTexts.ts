@@ -43,6 +43,7 @@ export interface UiTextsTranslations {
     scenarioLabel: string;
     scenarioSteps: string;
     shardDesc: string;
+    stepsEnabledBadge: string;
     stepsSummary: string;
     test: string;
     times: string;

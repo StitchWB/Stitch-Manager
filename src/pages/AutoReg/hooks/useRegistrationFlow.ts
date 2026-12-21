@@ -108,6 +108,7 @@ export const useRegistrationFlow = ({
     emailDomain,
     useRegistrationV2,
     canStart,
+    startBlockHint,
     addLog,
     addHistoryEntry,
     handleSetActiveThreads,
