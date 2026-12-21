@@ -24,30 +24,18 @@ interface ProviderSelectorProps {
 /** Category display order; unknown categories append after these. */
 const CATEGORY_ORDER = ['ide', 'ai', 'cloud', 'git', 'other'] as const;
 
-/** Deterministic hue for the monogram fallback so long-tail providers are visually distinct. */
-function providerHue(id: string): number {
-  let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 31 + id.charCodeAt(i)) % 360;
-  }
-  return hash;
-}
-
 function ProviderIcon({ id, label, size = 20 }: { id: string; label: string; size?: number }) {
   if (hasProviderIcon(id)) {
     return <ProviderLogo provider={id} size={size} />;
   }
-  const hue = providerHue(id);
   return (
     <div
       style={{
         width: size,
         height: size,
-        backgroundColor: `hsl(${hue} 60% 45% / 0.25)`,
-        color: `hsl(${hue} 90% 72%)`,
         fontSize: Math.max(9, size * 0.42),
       }}
-      className="rounded-md flex items-center justify-center font-bold shrink-0 select-none"
+      className="rounded-md flex items-center justify-center font-bold shrink-0 select-none bg-indigo-500/10 border border-indigo-500/20 text-indigo-300"
     >
       {label.slice(0, 2).toUpperCase()}
     </div>
