@@ -124,7 +124,8 @@ export { Checkbox } from './Checkbox';
 
 export { Radio } from './Radio';
 
-export { ProviderLogo } from './ProviderLogo';
+export { ProviderLogo, hasProviderIcon } from './ProviderLogo';
+export { SearchPaletteDialog } from './SearchPaletteDialog';
 
 export { CommandPalette } from './CommandPalette';
 export { ModuleCard } from './ModuleCard';

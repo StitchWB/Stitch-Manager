@@ -28,6 +28,17 @@ if (typeof globalThis.fetch === 'undefined') {
   }));
 }
 
+// jsdom lacks ResizeObserver, which Radix-based overlays (cmdk Command.Dialog,
+// popovers) require. A no-op stub is enough: layout measurement is irrelevant
+// in jsdom, the observer just has to exist and be callable.
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  (globalThis as any).ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 // React 18: ensure act() environment is enabled for Testing Library.
 // This prevents noisy warnings about updates not wrapped in act(...)
 // when using userEvent and async state updates.

@@ -52,6 +52,16 @@ const fallbackIcons = {
   v0_app: Code2,
 };
 
+/**
+ * True when the provider has a custom PNG icon or a dedicated Lucide
+ * fallback.  Consumers use this to decide between <ProviderLogo> and a
+ * colored-monogram fallback for long-tail providers.
+ */
+export function hasProviderIcon(provider: string): boolean {
+  const p = provider.toLowerCase();
+  return p in providerIcons || p in fallbackIcons;
+}
+
 export function ProviderLogo({ provider, size = 20, className, colored = false }: ProviderLogoProps) {
   const p = provider.toLowerCase();
   const iconSrc = providerIcons[p];

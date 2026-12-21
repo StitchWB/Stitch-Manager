@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
+import { Command } from 'cmdk';
 import { t } from '@/lib/i18n';
-import { ChevronDown, Cpu } from 'lucide-react';
+import { Check, ChevronDown, Cpu, Star } from 'lucide-react';
 
 import { cn } from '../../lib/utils';
 import type { ProviderInfo } from '../../lib/backend';
 import type { ProviderName } from '../../types/ui';
-import { ButtonBase } from '@/components/ui';
+import { ButtonBase, IconButton, ProviderLogo, SearchPaletteDialog, hasProviderIcon } from '@/components/ui';
+import { useUIPreferencesStore } from '../../stores/uiPreferences';
 
 interface ProviderSelectorProps {
   activeProvider: ProviderName;
@@ -19,41 +21,187 @@ interface ProviderSelectorProps {
   providers: ProviderInfo[];
 }
 
+/** Category display order; unknown categories append after these. */
+const CATEGORY_ORDER = ['ide', 'ai', 'cloud', 'git', 'other'] as const;
+
+/** Deterministic hue for the monogram fallback so long-tail providers are visually distinct. */
+function providerHue(id: string): number {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) % 360;
+  }
+  return hash;
+}
+
+function ProviderIcon({ id, label, size = 20 }: { id: string; label: string; size?: number }) {
+  if (hasProviderIcon(id)) {
+    return <ProviderLogo provider={id} size={size} />;
+  }
+  const hue = providerHue(id);
+  return (
+    <div
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: `hsl(${hue} 60% 45% / 0.25)`,
+        color: `hsl(${hue} 90% 72%)`,
+        fontSize: Math.max(9, size * 0.42),
+      }}
+      className="rounded-md flex items-center justify-center font-bold shrink-0 select-none"
+    >
+      {label.slice(0, 2).toUpperCase()}
+    </div>
+  );
+}
+
 export function ProviderSelector({
   activeProvider,
   onProviderChange,
   disabled,
   providers,
 }: ProviderSelectorProps) {
+  const [open, setOpen] = useState(false);
+
+  const favorites = useUIPreferencesStore(state => state.providerPicker?.favorites ?? []);
+  const recents = useUIPreferencesStore(state => state.providerPicker?.recents ?? []);
+  const toggleProviderFavorite = useUIPreferencesStore(state => state.toggleProviderFavorite);
+  const pushProviderRecent = useUIPreferencesStore(state => state.pushProviderRecent);
+
   const selectedProvider = useMemo(
     () => providers.find(provider => provider.id === activeProvider),
     [providers, activeProvider]
   );
-  const [isExpanded, setIsExpanded] = useState(false);
 
-  const handleProviderChange = (provider: ProviderName) => {
-    onProviderChange(provider);
-    setIsExpanded(false);
+  const handleSelect = (providerId: string) => {
+    pushProviderRecent(providerId);
+    onProviderChange(providerId as ProviderName);
+    setOpen(false);
   };
 
+  const { favoriteProviders, recentProviders, categoryGroups, grouped } = useMemo(() => {
+    const byId = new Map(providers.map(provider => [provider.id, provider]));
+    const favoriteList = favorites
+      .map(id => byId.get(id))
+      .filter((provider): provider is ProviderInfo => Boolean(provider));
+    const recentList = recents
+      .map(id => byId.get(id))
+      .filter((provider): provider is ProviderInfo => Boolean(provider));
+
+    const hasCategories = providers.some(provider => provider.category);
+    if (!hasCategories) {
+      const sorted = [...providers].sort((a, b) => a.displayName.localeCompare(b.displayName));
+      return {
+        favoriteProviders: favoriteList,
+        recentProviders: recentList,
+        categoryGroups: [{ key: 'all', label: t('autoReg.providerPicker.allProviders'), items: sorted }],
+        grouped: false,
+      };
+    }
+
+    const labelFor = (category: string) => {
+      switch (category) {
+        case 'ide':
+          return t('autoReg.providerPicker.categoryIde');
+        case 'git':
+          return t('autoReg.providerPicker.categoryGit');
+        case 'cloud':
+          return t('autoReg.providerPicker.categoryCloud');
+        case 'ai':
+          return t('autoReg.providerPicker.categoryAi');
+        default:
+          return t('autoReg.providerPicker.categoryOther');
+      }
+    };
+
+    const byCategory = new Map<string, ProviderInfo[]>();
+    for (const provider of providers) {
+      const category = provider.category && (CATEGORY_ORDER as readonly string[]).includes(provider.category)
+        ? provider.category
+        : 'other';
+      const list = byCategory.get(category) ?? [];
+      list.push(provider);
+      byCategory.set(category, list);
+    }
+
+    const orderedKeys = [
+      ...CATEGORY_ORDER.filter(key => byCategory.has(key)),
+      ...[...byCategory.keys()].filter(key => !(CATEGORY_ORDER as readonly string[]).includes(key)),
+    ];
+
+    return {
+      favoriteProviders: favoriteList,
+      recentProviders: recentList,
+      categoryGroups: orderedKeys.map(key => ({
+        key,
+        label: labelFor(key),
+        items: (byCategory.get(key) ?? []).sort((a, b) => a.displayName.localeCompare(b.displayName)),
+      })),
+      grouped: true,
+    };
+  }, [providers, favorites, recents]);
+
   const activeLabel = selectedProvider?.displayName ?? activeProvider;
-  const activeInitial = activeLabel.slice(0, 2).toUpperCase();
+
+  const renderRow = (provider: ProviderInfo, valuePrefix: string) => {
+    const isActive = activeProvider === provider.id;
+    const isFavorite = favorites.includes(provider.id);
+    return (
+      <Command.Item
+        key={`${valuePrefix}:${provider.id}`}
+        value={`${valuePrefix}:${provider.id}`}
+        keywords={[provider.displayName, provider.id]}
+        onSelect={() => handleSelect(provider.id)}
+        className={cn(
+          'group flex items-center gap-3 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors',
+          'text-slate-300 data-[selected=true]:bg-indigo-600/80 data-[selected=true]:text-white',
+          isActive && 'bg-white/[0.04]'
+        )}
+      >
+        <ProviderIcon id={provider.id} label={provider.displayName} size={22} />
+        <span className="flex-1 min-w-0 truncate font-medium">{provider.displayName}</span>
+        {provider.requiresMachineId && (
+          <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider border bg-indigo-500/10 border-indigo-500/30 text-indigo-300 shrink-0">
+            <Cpu className="w-2.5 h-2.5 inline mr-0.5" />
+            {t('autoReg.requiresMachineId')}
+          </span>
+        )}
+        {isActive && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+        <IconButton
+          size="sm"
+          variant="ghost"
+          aria-label={isFavorite ? t('autoReg.providerPicker.removeFromFavorites') : t('autoReg.providerPicker.addToFavorites')}
+          onClick={event => {
+            event.stopPropagation();
+            toggleProviderFavorite(provider.id);
+          }}
+          className={cn(
+            'shrink-0',
+            isFavorite
+              ? 'text-amber-400 hover:text-amber-300'
+              : 'text-slate-600 opacity-0 group-hover:opacity-100 hover:text-amber-300'
+          )}
+        >
+          <Star className={cn('w-3.5 h-3.5', isFavorite && 'fill-current')} />
+        </IconButton>
+      </Command.Item>
+    );
+  };
 
   return (
     <div className="shrink-0 px-3 pt-3 pb-2">
       <ButtonBase
         type="button"
-        onClick={() => setIsExpanded(expanded => !expanded)}
+        onClick={() => setOpen(true)}
         disabled={disabled}
-        aria-expanded={isExpanded}
+        aria-haspopup="dialog"
         className={cn(
           'w-full flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.025] px-3 py-2.5 text-left transition-colors',
           !disabled && 'hover:bg-white/[0.05] hover:border-white/[0.12]',
           disabled && 'cursor-not-allowed opacity-40'
         )}
       >
-        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 bg-white/5 text-slate-400">
-          {activeInitial}
+        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-white/5">
+          <ProviderIcon id={String(activeProvider)} label={activeLabel} size={22} />
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[10px] uppercase tracking-wider text-slate-500">{t('uiTexts.providerLabel')}</div>
@@ -67,57 +215,40 @@ export function ProviderSelector({
             {t('autoReg.requiresMachineId')}
           </span>
         )}
-        <ChevronDown
-          className={cn('w-4 h-4 text-slate-500 transition-transform', isExpanded && 'rotate-180')}
-        />
+        <ChevronDown className="w-4 h-4 text-slate-500" />
       </ButtonBase>
 
-      {isExpanded && (
-        <div className="mt-2 rounded-xl border border-white/[0.06] bg-white/[0.015] p-2 max-h-[min(60vh,420px)] overflow-y-auto animate-in fade-in slide-in-from-top-1 duration-150">
-          <div className="grid grid-cols-3 gap-1.5">
-            {providers.map(provider => {
-              const isActive = activeProvider === provider.id;
-              const initial = provider.displayName.slice(0, 2).toUpperCase();
-              return (
-                <ButtonBase
-                  key={provider.id}
-                  type="button"
-                  onClick={() => handleProviderChange(provider.id as ProviderName)}
-                  disabled={disabled}
-                  className={cn(
-                    'flex flex-col items-center justify-center gap-1.5 min-h-[76px] px-2 rounded-lg transition-colors',
-                    isActive ? 'bg-white/10 ring-1 ring-white/20' : 'hover:bg-white/5',
-                    disabled && 'opacity-30 cursor-not-allowed'
-                  )}
-                >
-                  <div
-                    className={cn(
-                      'w-7 h-7 rounded-md flex items-center justify-center text-[11px] font-bold',
-                      isActive ? 'bg-indigo-500/20 text-indigo-300' : 'bg-white/5 text-slate-400'
-                    )}
-                  >
-                    {initial}
-                  </div>
-                  <span
-                    className={cn(
-                      'text-[11px] font-medium text-center leading-tight',
-                      isActive ? 'text-white' : 'text-slate-400'
-                    )}
-                  >
-                    {provider.displayName}
-                  </span>
-                  {provider.requiresMachineId && (
-                    <span className="flex items-center gap-0.5 text-[8px] font-bold uppercase tracking-wider text-indigo-400/80">
-                      <Cpu className="w-2 h-2" />
-                      {t('autoReg.requiresMachineId')}
-                    </span>
-                  )}
-                </ButtonBase>
-              );
-            })}
-          </div>
-        </div>
-      )}
+      <SearchPaletteDialog
+        open={open}
+        onOpenChange={setOpen}
+        label={t('uiTexts.providerLabel')}
+        searchPlaceholder={t('autoReg.providerPicker.searchPlaceholder')}
+        footerHint={t('autoReg.providerPicker.footerHint')}
+      >
+        <Command.List className="max-h-[min(55vh,440px)] overflow-y-auto p-2">
+          <Command.Empty className="py-6 text-center text-sm text-slate-500">
+            {t('autoReg.providerPicker.noResults')}
+          </Command.Empty>
+
+          {favoriteProviders.length > 0 && (
+            <Command.Group heading={t('autoReg.providerPicker.favorites')}>
+              {favoriteProviders.map(provider => renderRow(provider, 'fav'))}
+            </Command.Group>
+          )}
+
+          {recentProviders.length > 0 && (
+            <Command.Group heading={t('autoReg.providerPicker.recent')}>
+              {recentProviders.map(provider => renderRow(provider, 'rec'))}
+            </Command.Group>
+          )}
+
+          {categoryGroups.map(group => (
+            <Command.Group key={group.key} heading={group.label}>
+              {group.items.map(provider => renderRow(provider, grouped ? `cat-${group.key}` : 'all'))}
+            </Command.Group>
+          ))}
+        </Command.List>
+      </SearchPaletteDialog>
     </div>
   );
 }
