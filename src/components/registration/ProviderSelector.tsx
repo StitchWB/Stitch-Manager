@@ -152,20 +152,19 @@ export function ProviderSelector({
         keywords={[provider.displayName, provider.id]}
         onSelect={() => handleSelect(provider.id)}
         className={cn(
-          'group flex items-center gap-3 px-3 py-2 rounded-lg text-sm cursor-pointer transition-colors',
-          'text-slate-300 data-[selected=true]:bg-indigo-600/80 data-[selected=true]:text-white',
+          'group flex items-center gap-2 px-2 py-1 rounded-md text-xs cursor-pointer transition-colors',
+          'text-slate-300 data-[selected=true]:bg-white/[0.08] data-[selected=true]:text-white',
           isActive && 'bg-white/[0.04]'
         )}
       >
-        <ProviderIcon id={provider.id} label={provider.displayName} size={22} />
+        <ProviderIcon id={provider.id} label={provider.displayName} size={16} />
         <span className="flex-1 min-w-0 truncate font-medium">{provider.displayName}</span>
         {provider.requiresMachineId && (
-          <span className="px-1.5 py-0.5 rounded-full text-2xs font-bold uppercase tracking-wider border bg-indigo-500/10 border-indigo-500/30 text-indigo-300 shrink-0">
-            <Cpu className="w-2.5 h-2.5 inline mr-0.5" />
-            {t('autoReg.requiresMachineId')}
+          <span title={t('autoReg.requiresMachineId')} className="text-indigo-400/80 shrink-0">
+            <Cpu className="w-3 h-3" />
           </span>
         )}
-        {isActive && <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+        {isActive && <Check className="w-3 h-3 text-emerald-400 shrink-0" />}
         <IconButton
           size="sm"
           variant="ghost"
@@ -181,7 +180,7 @@ export function ProviderSelector({
               : 'text-slate-600 opacity-0 group-hover:opacity-100 hover:text-amber-300'
           )}
         >
-          <Star className={cn('w-3.5 h-3.5', isFavorite && 'fill-current')} />
+          <Star className={cn('w-3 h-3', isFavorite && 'fill-current')} />
         </IconButton>
       </Command.Item>
     );
@@ -225,26 +224,32 @@ export function ProviderSelector({
         searchPlaceholder={t('autoReg.providerPicker.searchPlaceholder')}
         footerHint={t('autoReg.providerPicker.footerHint')}
       >
-        <Command.List className="max-h-[min(55vh,440px)] overflow-y-auto p-2">
+        <Command.List className="flex-1 min-h-0 overflow-y-auto p-1.5">
           <Command.Empty className="py-6 text-center text-sm text-slate-500">
             {t('autoReg.providerPicker.noResults')}
           </Command.Empty>
 
           {favoriteProviders.length > 0 && (
             <Command.Group heading={t('autoReg.providerPicker.favorites')}>
-              {favoriteProviders.map(provider => renderRow(provider, 'fav'))}
+              <div className="grid grid-cols-2 gap-x-1">
+                {favoriteProviders.map(provider => renderRow(provider, 'fav'))}
+              </div>
             </Command.Group>
           )}
 
           {recentProviders.length > 0 && (
             <Command.Group heading={t('autoReg.providerPicker.recent')}>
-              {recentProviders.map(provider => renderRow(provider, 'rec'))}
+              <div className="grid grid-cols-2 gap-x-1">
+                {recentProviders.map(provider => renderRow(provider, 'rec'))}
+              </div>
             </Command.Group>
           )}
 
           {categoryGroups.map(group => (
             <Command.Group key={group.key} heading={group.label}>
-              {group.items.map(provider => renderRow(provider, grouped ? `cat-${group.key}` : 'all'))}
+              <div className="grid grid-cols-2 gap-x-1">
+                {group.items.map(provider => renderRow(provider, grouped ? `cat-${group.key}` : 'all'))}
+              </div>
             </Command.Group>
           ))}
         </Command.List>

@@ -22,6 +22,10 @@ interface SearchPaletteDialogProps {
  * Command-palette style modal: centered overlay with an autofocused search
  * input and a keyboard-navigable result list (cmdk). Used for dense pickers
  * with many options — provider selection, model pickers, quick actions.
+ *
+ * Density matches the cockpit UI: compact input/rows, subtle white/10 active
+ * states instead of loud accent fills. The dialog height is viewport-capped
+ * so the palette never overflows small windows.
  */
 export function SearchPaletteDialog({
   open,
@@ -41,27 +45,26 @@ export function SearchPaletteDialog({
       {/* Backdrop */}
       <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => onOpenChange(false)} />
 
-      {/* Dialog */}
-      <div className="fixed top-[15%] left-1/2 -translate-x-1/2 w-full max-w-xl px-4">
+      {/* Dialog — height capped to viewport, list scrolls internally */}
+      <div className="fixed top-[8%] left-1/2 -translate-x-1/2 w-full max-w-xl px-4 max-h-[84vh] flex flex-col">
         <div
-          className="rounded-xl overflow-hidden shadow-2xl bg-vsc-panel-solid"
-          style={{ border: '1px solid rgba(255,255,255,0.1)' }}
+          className="rounded-xl overflow-hidden shadow-2xl bg-vsc-panel-solid border border-white/[0.07] flex flex-col min-h-0"
         >
           {/* Search input */}
-          <div className="flex items-center px-4 border-b border-white/5">
-            <Search className="w-4 h-4 text-slate-500 mr-3" />
+          <div className="flex items-center gap-2.5 px-3 border-b border-white/5 shrink-0">
+            <Search className="w-3.5 h-3.5 text-slate-500" />
             <Command.Input
               autoFocus
               placeholder={searchPlaceholder}
-              className="w-full h-12 bg-transparent text-sm text-slate-200 placeholder-slate-500 focus:outline-none"
+              className="w-full h-9 bg-transparent text-xs text-slate-200 placeholder-slate-500 focus:outline-none"
             />
-            <kbd className="px-2 py-1 text-[10px] text-slate-500 bg-white/5 rounded">ESC</kbd>
+            <kbd className="px-1.5 py-0.5 text-[9px] text-slate-500 bg-white/5 rounded">ESC</kbd>
           </div>
 
           {children}
 
           {footerHint && (
-            <div className="px-4 py-2 border-t border-white/5 text-[11px] text-slate-600">
+            <div className="px-3 py-1.5 border-t border-white/5 text-[10px] text-slate-600 shrink-0">
               {footerHint}
             </div>
           )}
