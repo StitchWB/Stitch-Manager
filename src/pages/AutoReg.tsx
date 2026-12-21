@@ -284,6 +284,10 @@ export default function AutoRegNext() {
     if (config.imap.mailtmEnabled) {
       return true;
     }
+    // Pool strategies - emails and inbox access are managed backend-side
+    if (config.imap.icloudEnabled || config.imap.outlookPoolEnabled || config.imap.domainPoolEnabled) {
+      return true;
+    }
     // CF-to-IMAP strategy
     if (config.imap.strategy === 'cf-to-imap') {
       return !!(config.imap.emailGenerationDomain && config.imap.server && config.imap.email && (config.imap.password || imapPasswordSet));
@@ -306,6 +310,18 @@ export default function AutoRegNext() {
     }
     return canStart;
   }, [isProfileLaunchForKiro, kiroBootstrapMode, selectedAwsBootstrapAccountId, canStart]);
+
+  const startBlockHint = useMemo(() => {
+    if (
+      canStart &&
+      isProfileLaunchForKiro &&
+      kiroBootstrapMode === 'existing_aws_session' &&
+      selectedAwsBootstrapAccountId === null
+    ) {
+      return 'Select an AWS bootstrap account for the profile launch';
+    }
+    return null;
+  }, [canStart, isProfileLaunchForKiro, kiroBootstrapMode, selectedAwsBootstrapAccountId]);
 
   const awsBootstrapCandidates = useMemo(
     () => allAccounts.filter(a => a.provider === 'aws_builder_id' || a.provider === 'aws'),
@@ -341,6 +357,7 @@ export default function AutoRegNext() {
       // with the EFFECTIVE value closes the bypass where the console path
       // could launch without a required bootstrap account.
       canStart: effectiveCanStart,
+      startBlockHint,
       launchContext: targetGroupId
         ? { ...launchContext, targetGroupId }
         : (launchContext || undefined),

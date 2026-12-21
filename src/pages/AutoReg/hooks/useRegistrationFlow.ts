@@ -13,6 +13,7 @@ interface UseRegistrationFlowProps {
   emailDomain: string;
   useRegistrationV2: boolean;
   canStart: boolean;
+  startBlockHint?: string | null;
   launchContext?: {
     source?: 'profile';
     profileAlias?: string;
@@ -29,6 +30,7 @@ export const useRegistrationFlow = ({
   emailDomain,
   useRegistrationV2,
   canStart,
+  startBlockHint,
   launchContext,
   pipelineStepOverrides,
 }: UseRegistrationFlowProps) => {
@@ -46,7 +48,7 @@ export const useRegistrationFlow = ({
   const handleStart = useCallback(async () => {
     if (!canStart) {
       toast.error('Configuration Required', {
-        description: 'Please configure IMAP settings',
+        description: startBlockHint ?? 'Please configure IMAP settings',
       });
       return;
     }
@@ -162,7 +164,7 @@ export const useRegistrationFlow = ({
       toast.success('Inbox OK', { description: 'Connection successful' });
       return true;
     } catch (e) {
-      addLog({ level: 'error', message: `IMAP error: ${e}` });
+      addLog({ level: 'error', message: `IMAP error: ${e instanceof Error ? e.message : String(e)}` });
       return false;
     }
   }, [config.imap, addLog]);
