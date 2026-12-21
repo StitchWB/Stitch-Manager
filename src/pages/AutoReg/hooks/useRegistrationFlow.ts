@@ -3,6 +3,7 @@ import { toast } from 'sonner';
 import { useRegistrationStore } from '../../../stores/registration';
 import { stopRegistration } from '../../../lib/backend';
 import { testInboxConnection } from '../../../lib/backend/modules/registration';
+import { emailInboxCreateMailTmAccount } from '../../../lib/backend/modules/emailInbox';
 import { runRegistration, cancelActiveRegistrationJob } from '../services';
 import type { RegistrationConfig } from '../../../stores/registration/types';
 import type { PipelineStepOverride } from '../../../components/registration/PipelineStepConfigPanel';
@@ -12,6 +13,7 @@ interface UseRegistrationFlowProps {
   emailDomain: string;
   useRegistrationV2: boolean;
   canStart: boolean;
+  startBlockHint?: string | null;
   launchContext?: {
     source?: 'profile';
     profileAlias?: string;
@@ -28,6 +30,7 @@ export const useRegistrationFlow = ({
   emailDomain,
   useRegistrationV2,
   canStart,
+  startBlockHint,
   launchContext,
   pipelineStepOverrides,
 }: UseRegistrationFlowProps) => {
@@ -45,7 +48,7 @@ export const useRegistrationFlow = ({
   const handleStart = useCallback(async () => {
     if (!canStart) {
       toast.error('Configuration Required', {
-        description: 'Please configure IMAP settings',
+        description: startBlockHint ?? 'Please configure IMAP settings',
       });
       return;
     }
@@ -124,34 +127,44 @@ export const useRegistrationFlow = ({
       }
       const password =
         config.imap.strategy === 'gmail'
-          ? config.imap.gmailAppPassword
+          ? config.imap.gmailAppPassword || '********'
           : config.imap.password || '********';
 
       addLog({ level: 'debug', message: `Testing: server=${server}, user=${user}` });
 
       const useMailTm = Boolean(config.imap.mailtmEnabled);
-      const result = await testInboxConnection(
-        useMailTm
-          ? {
-              provider: 'mail_tm',
-              mailtmAddress: user,
-              mailtmPassword: password,
-            }
-          : {
-              provider: 'imap',
-              imapServer: server,
-              imapPort: config.imap.port,
-              imapUser: user,
-              imapPassword: password,
-              useTls: config.imap.useTLS,
-              mailbox: 'INBOX',
-            }
-      );
+      let result: string;
+      if (useMailTm) {
+        // Mail.tm preflight: the IMAP user/password above are NOT mail.tm
+        // credentials — the backend mail_tm connect logins with the given
+        // address/password pair, so reusing IMAP values tested an unrelated
+        // (usually nonexistent) account. Mail.tm accounts are disposable and
+        // auto-generated, so the correct preflight is a real end-to-end
+        // roundtrip: create a fresh random account, then connect with it.
+        addLog({ level: 'debug', message: 'Mail.tm: creating a disposable test account...' });
+        const mailtmAccount = await emailInboxCreateMailTmAccount();
+        result = await testInboxConnection({
+          provider: 'mail_tm',
+          mailtmAddress: mailtmAccount.address,
+          mailtmPassword: mailtmAccount.password,
+          mailtmBaseUrl: mailtmAccount.baseUrl,
+        });
+      } else {
+        result = await testInboxConnection({
+          provider: 'imap',
+          imapServer: server,
+          imapPort: config.imap.port,
+          imapUser: user,
+          imapPassword: password,
+          useTls: config.imap.useTLS,
+          mailbox: 'INBOX',
+        });
+      }
       addLog({ level: 'success', message: `Inbox: ${result}` });
       toast.success('Inbox OK', { description: 'Connection successful' });
       return true;
     } catch (e) {
-      addLog({ level: 'error', message: `IMAP error: ${e}` });
+      addLog({ level: 'error', message: `IMAP error: ${e instanceof Error ? e.message : String(e)}` });
       return false;
     }
   }, [config.imap, addLog]);

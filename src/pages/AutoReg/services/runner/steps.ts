@@ -33,9 +33,14 @@ export function getIMAPCredentials(config: RegistrationConfig): {
     imapUser = `${imapUser}@gmail.com`;
   }
 
+  // Empty/masked passwords must fall back to the '********' sentinel: the
+  // backend resolves it from the settings DB (_build_imap_config), while an
+  // empty string is falsy in its `server and user and password` gate and
+  // silently yields NO imap config — so a saved gmail app password would
+  // otherwise never reach the provider job.
   const imapPassword =
     config.imap.strategy === 'gmail'
-      ? config.imap.gmailAppPassword
+      ? config.imap.gmailAppPassword || '********'
       : config.imap.password || '********';
 
   return { imapServer, imapUser, imapPassword };
