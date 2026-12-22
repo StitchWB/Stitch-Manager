@@ -3,7 +3,7 @@ import { persist } from 'zustand/middleware';
 import type { ProviderName, Theme, ProviderInfo } from '../types/ui';
 import { ALL_PROVIDER_IDS, PROVIDER_META } from '../constants/providerIds';
 import { PROVIDER_GRADIENTS } from '../constants/providers';
-import { setLocale } from '../lib/i18n';
+import { ensureLocale, setLocale } from '../lib/i18n';
 
 export type Language = 'en' | 'ru' | 'zh';
 
@@ -82,8 +82,13 @@ export const useAppStore = create<AppState>()(
       // Language
       language: initialLanguage,
       setLanguage: language => {
-        setLocale(language);
-        set({ language });
+        // Locale dictionaries are code-split — load the target before
+        // switching so t() never renders raw keys mid-switch.
+        void ensureLocale(language).then(ok => {
+          if (!ok) return;
+          setLocale(language);
+          set({ language });
+        });
       },
 
       // Selected Provider

@@ -6,7 +6,15 @@
 import '@testing-library/jest-dom';
 import { webcrypto } from 'node:crypto';
 import { TextEncoder } from 'node:util';
+import { registerLocale } from '../lib/i18n';
+import { en } from '../lib/locales/en';
+import { ru } from '../lib/locales/ru';
 import { useUISessionStore } from '../stores/uiSession';
+
+// Locale dictionaries are code-split in production; tests need both
+// synchronously so t() resolves inside every suite.
+registerLocale('en', en);
+registerLocale('ru', ru);
 
 // Session-scoped UI state (useUIState 'session') lives in a module-level
 // Zustand store — reset it between tests so state cannot leak across cases.
