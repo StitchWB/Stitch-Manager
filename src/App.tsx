@@ -53,7 +53,7 @@ interface RegistrationStatusResponse {
 }
 
 import Dashboard from './pages/Dashboard';
-import Accounts from './pages/Accounts';
+
 import Login from './pages/Login';
 import Landing from './pages/Landing';
 import CatalogPage from './pages/CatalogPage';
@@ -100,6 +100,7 @@ const PluginPageHost = lazy(() => import('./components/plugin-ui/DeclarativePage
 const NotFound = lazy(() => import('./pages/NotFound'));
 
 // Route prefetchers (idle/low-priority)
+const Accounts = lazy(() => import('./pages/Accounts'));
 const prefetchAccounts = () => import('./pages/Accounts');
 const prefetchScenarios = () => import('./pages/Scenarios');
 const prefetchScheduler = () => import('./pages/Scheduler');

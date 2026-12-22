@@ -7,6 +7,8 @@ import App from './App';
 import './index.css';
 import { installObservabilityHooks } from './lib/observability/install';
 import { AppErrorBoundary } from './components/system/AppErrorBoundary';
+import { ensureLocale, setLocale } from './lib/i18n';
+import { useAppStore } from './stores/app';
 
 installObservabilityHooks();
 
@@ -20,12 +22,26 @@ window.addEventListener('vite:preloadError', event => {
   window.location.reload();
 });
 
-ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
-  <React.StrictMode>
-    <AppErrorBoundary>
-      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <App />
-      </BrowserRouter>
-    </AppErrorBoundary>
-  </React.StrictMode>
-);
+// Locale dictionaries are code-split — load the boot locale before the
+// first render so t() never resolves to raw keys. One small local chunk,
+// typically a few ms; the inactive locale is never fetched.
+void (async () => {
+  const bootLocale = useAppStore.getState().language;
+  // If the active locale chunk fails, fall back to English rather than
+  // rendering raw translation keys.
+  let locale = bootLocale;
+  if (!(await ensureLocale(locale))) {
+    locale = 'en';
+    await ensureLocale(locale);
+  }
+  setLocale(locale);
+  ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(
+    <React.StrictMode>
+      <AppErrorBoundary>
+        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <App />
+        </BrowserRouter>
+      </AppErrorBoundary>
+    </React.StrictMode>
+  );
+})();
