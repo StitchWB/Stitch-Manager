@@ -192,29 +192,44 @@ describe('App /ai route table', () => {
     });
   });
 
+  // Lazy page resolution (React.lazy + Suspense) is worker-load sensitive:
+  // under parallel jest the dynamic import can take seconds. waitFor resolves
+  // immediately once the element appears, so a generous bound costs nothing
+  // in the green case and absorbs loaded runs.
+  const LAZY_RENDER_TIMEOUT = 15_000;
+
   it.each([
     ['/ai/providers', 'ai-providers-page'],
     ['/ai/routing', 'ai-routing-page'],
     ['/ai/monitor', 'ai-monitor-page'],
   ])('renders the split page at %s', async (path, testId) => {
     renderAppAt(path);
-    await waitFor(() => {
-      expect(screen.getByTestId(testId)).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId(testId)).toBeTruthy();
+      },
+      { timeout: LAZY_RENDER_TIMEOUT },
+    );
   });
 
   it('redirects the legacy usage section to monitor', async () => {
     renderAppAt('/ai/usage');
-    await waitFor(() => {
-      expect(screen.getByTestId('ai-monitor-page')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('ai-monitor-page')).toBeTruthy();
+      },
+      { timeout: LAZY_RENDER_TIMEOUT },
+    );
   });
 
   it('renders NotFound for an unknown ai section', async () => {
     renderAppAt('/ai/garbage');
-    await waitFor(() => {
-      expect(screen.getByTestId('not-found-page')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('not-found-page')).toBeTruthy();
+      },
+      { timeout: LAZY_RENDER_TIMEOUT },
+    );
     expect(screen.queryByTestId('ai-providers-page')).toBeNull();
     expect(screen.queryByTestId('ai-routing-page')).toBeNull();
     expect(screen.queryByTestId('ai-monitor-page')).toBeNull();
